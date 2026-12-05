@@ -41,6 +41,39 @@ import Testing
         #expect(read.rawFiles == .embeddedThenRaw)
     }
 
+    // The focus point and the scores are off at first, kept with the other tools, and read back off from settings
+    // an earlier version saved without them; A, ⇧A and Q are the viewer's own (the owner, 2026-12-05).
+    @Test func theFocusPointAndTheScoresAreOffAtFirstAndKept() throws {
+        let shown = PictureToolsShown()
+        #expect(!shown.focusPoint && !shown.scores && !shown[.focusPoint] && !shown[.scores])
+        let before = try JSONDecoder().decode(
+            PictureToolsShown.self,
+            from: Data(#"{"histogram":true,"exposureWarnings":false,"focusPeaking":true,"info":false}"#.utf8))
+        #expect(before.histogram && before.focusPeaking && !before.focusPoint && !before.scores && before.filmstrip)
+        var on = shown
+        on[.focusPoint] = true
+        on[.scores] = true
+        let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(on))
+        #expect(PictureToolsShown.sanitize(saved) == on)
+        #expect(PictureToolsShown.rows.map(\.title).contains("Focus Point"))
+        #expect(PictureToolsShown.rows.map(\.title).contains("Scores"))
+        #expect(on.summary.contains("focus point") && on.summary.contains("scores"))
+        // A change made in one pane reaches the app's tools, the others' turned on meanwhile kept.
+        var app = shown
+        app.histogram = true
+        #expect(
+            on.changes(from: shown, appliedTo: app)
+                == {
+                    var both = on
+                    both.histogram = true
+                    return both
+                }())
+        let resolved = ShortcutCommands.defaultResolved
+        #expect(resolved.viewerCommand(pressed: "A") == .viewerFocusPoint)
+        #expect(resolved.viewerCommand(pressed: "Shift+A") == .viewerZoomToFocusPoint)
+        #expect(resolved.viewerCommand(pressed: "Q") == .viewerScores)
+    }
+
     @Test func eachToolHasItsNameSymbolAndCommand() {
         #expect(Set(PictureTool.allCases.map(\.command)).count == PictureTool.allCases.count)
         for tool in PictureTool.allCases {

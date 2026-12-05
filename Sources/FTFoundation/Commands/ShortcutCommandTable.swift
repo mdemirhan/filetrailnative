@@ -235,10 +235,13 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerZoom200
     case viewerZoomToFace
     case viewerZoomToPreviousFace
+    case viewerZoomToFocusPoint
     case viewerRawPreview
     case viewerHistogram
     case viewerExposureWarnings
     case viewerFocusPeaking
+    case viewerFocusPoint
+    case viewerScores
     case viewerInfo
     case viewerNavigator
     case viewerCompare
@@ -857,11 +860,15 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
         // ⇧ beside Z, as ⇧S is beside S: no other app's key for it to follow.
         ShortcutCommandDefinition(
-            id: .viewerZoomToFace, label: "Zoom to Next Face", group: .viewer, defaults: ["Shift+Z"]),
+            id: .viewerZoomToFace, label: "Zoom to Next Face or Subject", group: .viewer,
+            defaults: ["Shift+Z"]),
         // ⌥ for the other way, as ⌥⇥ goes back where ⇥ goes on in many apps; no command has ⌥⇧Z.
         ShortcutCommandDefinition(
-            id: .viewerZoomToPreviousFace, label: "Zoom to Previous Face", group: .viewer,
+            id: .viewerZoomToPreviousFace, label: "Zoom to Previous Face or Subject", group: .viewer,
             defaults: ["Option+Shift+Z"]),
+        // ⇧ beside A, as ⇧Z is beside Z (the owner, 2026-12-05).
+        ShortcutCommandDefinition(
+            id: .viewerZoomToFocusPoint, label: "Zoom to Focus Point", group: .viewer, defaults: ["Shift+A"]),
         ShortcutCommandDefinition(
             id: .viewerRawPreview, label: "Embedded JPEG", group: .viewer, defaults: ["J"]),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
@@ -870,6 +877,9 @@ extension ShortcutCommands {
         // ⌃P: P is left for a Pick, and no command has ⌃P; never over text being edited, as it shows over a picture.
         ShortcutCommandDefinition(
             id: .viewerFocusPeaking, label: "Focus Peaking", group: .viewer, defaults: ["Ctrl+P"]),
+        // A for the camera's AF point, Q for quality (the owner, 2026-12-05); P was left beside Focus Peaking's ⌃P.
+        ShortcutCommandDefinition(id: .viewerFocusPoint, label: "Focus Point", group: .viewer, defaults: ["A"]),
+        ShortcutCommandDefinition(id: .viewerScores, label: "Scores", group: .viewer, defaults: ["Q"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
         // No key: none was asked for.
         ShortcutCommandDefinition(id: .viewerNavigator, label: "Navigator", group: .viewer, defaults: []),

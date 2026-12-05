@@ -1805,7 +1805,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
         .viewerHistogram,
         .viewerExposureWarnings,
-        .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
+        .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerNavigator,
+        .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
         .viewerSyncPictures, .viewerExtendSelectionRight, .viewerExtendSelectionLeft, .viewerFilmstrip,
         .viewerRotateRight,
         .viewerRotateLeft,
@@ -2507,12 +2508,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 parts.append("\(FormatLocale.count(Int(size.width))) × \(FormatLocale.count(Int(size.height)))")
             }
             if let percent = zoomPercent { parts.append("\(percent)%") }
+            if shownBody == .image, let note = pictures.focusNote { parts.append(note) }
+            if shownBody == .image, let note = pictures.walkNote { parts.append(note) }
         } else if severalLead != nil {
             // With several shown, of the lead, whose name the bar says: a picture's pixels and zoom.
             if let picture = pictures.leadSlot?.imageView, picture.image != nil {
                 let size = picture.pixelSize
                 parts.append("\(FormatLocale.count(Int(size.width))) × \(FormatLocale.count(Int(size.height)))")
                 if let percent = zoomPercent { parts.append("\(percent)%") }
+                if let note = pictures.focusNote { parts.append(note) }
+                if let note = pictures.walkNote { parts.append(note) }
             }
         }
         // No size and no count: the status bar's right side, the selection's, has them, as in every view (the owner,

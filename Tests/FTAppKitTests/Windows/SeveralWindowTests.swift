@@ -746,6 +746,8 @@ extension ExplorerWindowlessTests {
             slots[0].takeFaces([face(at: 0.8, 0.2)])
             slots[1].takeFaces([face(at: 0.1), face(at: 0.31)])
             slots[2].takeFaces([])
+            // A subject of its own is passed over while the lead walks faces: Vision missed its face, most likely.
+            slots[2].takeSubjects([CGRect(x: 0.8, y: 0.8, width: 0.1, height: 0.1)])
             slots[3].takeFaces([face(at: 0.3), face(at: 0.6)])
             func middle(_ index: Int) -> CGPoint { slots[index].imageView.place.middle }
             func near(_ point: CGPoint, _ x: CGFloat, _ y: CGFloat) -> Bool {
@@ -861,5 +863,59 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.overlay(of: third)?.look.cannotShow == true })
             #expect(viewer.pictures.overlay(of: third)?.look.name == "03.jpg" && viewer.showsSeveral)
         }
+
+        // Scores over eleven shown: each picture is scored once, at most four at a time, and says its scores on one
+        // line at its foot, not in a panel; the picture shown alone before, let go behind them, isn't scored.
+        @Test func scoresOverSeveralAreOneLineEachAndFourAtATime() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 11, width: 600, height: 400)
+            let viewer = try await show(pictures, leading: pictures[0], in: tab)
+            let slots = viewer.pictures.severalPictures
+            try #require(slots.count == 11)
+            let counter = ScoringCounter()
+            let hidden = viewer.pictures.main
+            hidden.scorer = { _, _, _, _ in
+                await counter.hiddenScored()
+                return PictureScores(sharpness: 1, quality: nil, faces: [])
+            }
+            for slot in slots {
+                slot.scorer = { _, _, _, _ in
+                    await counter.begin()
+                    try? await Task.sleep(for: .milliseconds(60))
+                    await counter.end()
+                    return PictureScores(sharpness: 75, quality: 64, faces: [])
+                }
+            }
+            try press("q", 12, in: tab)
+            #expect(await waitUntil { slots.allSatisfy { $0.scores != nil } })
+            #expect(await counter.most <= 4)
+            #expect(await counter.total == 11)
+            #expect(slots.allSatisfy { $0.panel.scores.isLine && !$0.panel.scores.isHidden })
+            #expect(slots.allSatisfy { $0.panel.scores.frame.width > 0 })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(await counter.hidden == 0 && hidden.scores == nil)
+            // Turned off: every line goes.
+            try press("q", 12, in: tab)
+            #expect(slots.allSatisfy { $0.panel.scores.isHidden })
+        }
     }
+}
+
+/// How many pictures a test's scorer works on at once, at most, and in all.
+private actor ScoringCounter {
+    private var now = 0
+    private(set) var most = 0
+    private(set) var total = 0
+
+    func begin() {
+        now += 1
+        total += 1
+        most = max(most, now)
+    }
+
+    func end() { now -= 1 }
+
+    private(set) var hidden = 0
+    func hiddenScored() { hidden += 1 }
 }

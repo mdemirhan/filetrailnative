@@ -75,6 +75,8 @@ final class PictureSlot {
     private var detailPeaked: (image: ObjectIdentifier, rect: CGRect, marks: CGImage?)?
     /// The faces found in the picture drawn, in Zoom to Next Face's order: nil until looked for, for this file.
     private var faces: [PictureFace]?
+    /// The areas the camera focused on, as the file records them, left to right: nil until read, for this file.
+    private(set) var focusAreas: [FocusArea]?
     /// How many parts at their own pixels were begun, for a test.
     var partsBegun: Int { detailWork.startedCount }
     /// The part shown now (`partShown`), whether or not it is on the screen yet: where in the picture, at what share
@@ -209,14 +211,21 @@ final class PictureSlot {
             self?.drawPart()
             self?.updateNavigator()
             self?.panel.placeOverlay()
+            self?.panel.pictureMoved()
+            // Fitted again: the subject zoomed to is outlined no more.
+            if let self, self.imageView.fit != .none { self.subjectShown = nil }
             self?.onViewChange()
         }
         imageView.onUserMove = { [weak self] before, began, inverts in self?.onUserMove(before, began, inverts) }
         imageView.onLayout = { [weak self] in
             self?.updateNavigator()
             self?.panel.placeOverlay()
+            self?.panel.pictureMoved()
         }
         panel.navigator.onMove = { [weak self] middle in self?.imageView.move(middle: middle) }
+        // Shown again after being hidden: once this turn is over, as what unhides it often shows another picture at
+        // once (a step, the viewer put away), which wants nothing worked out for this one.
+        panel.onShownAgain = { [weak self] in Task { @MainActor [weak self] in self?.shownAgain() } }
         panel.navigator.onPress = { [weak self] in
             guard let self, let window = self.imageView.window else { return }
             window.makeFirstResponder(self.imageView.keyboardView)
@@ -230,6 +239,7 @@ final class PictureSlot {
     isolated deinit {
         restWork?.cancel()
         placeWork?.cancel()
+        scoring?.task.cancel()
         if let path { loader.stopListening(path, token) }
         loader.forgetSlot(ObjectIdentifier(self))
     }
@@ -297,8 +307,25 @@ final class PictureSlot {
         peakingWork.cancel()
         peaked = nil
         detailPeaked = nil
-        // Another file's faces, or this one's before it changed on disk (cropped, turned), are found again.
+        // Read again, what was found of the picture stays on screen and is taken back once the file is read, where it
+        // is the same picture: its date, size and turn unchanged (its sidecar's stars changed, say). Otherwise, and
+        // for another file, its faces, focus areas, subjects and scores are found again.
+        // Read again again before the first was read: what was kept the first time is kept still.
+        findingsKept = again && drawn != nil ? (findingsKept ?? found) : nil
         faces = nil
+        subjects = nil
+        focusAreas = nil
+        focusReading = nil
+        scoring?.task.cancel()
+        scoring = nil
+        scores = nil
+        if findingsKept == nil {
+            subjectShown = nil
+            panel.marks.focus = []
+            isSharper = false
+            panel.marks.faces = []
+            panel.scores.isHidden = true
+        }
         self.rawFiles = rawFiles
         // The same file read again shows the version it showed; another starts as `rawFiles` says.
         if !again {
@@ -348,6 +375,7 @@ final class PictureSlot {
         loader.move(old, to: new)
         loader.stopListening(old, token)
         token = nil
+        let wasReadNow = isReadNow
         shows += 1
         let number = shows
         path = new
@@ -371,6 +399,16 @@ final class PictureSlot {
         guard shows == number else { return loader.stopListening(new, token) }
         self.token = token
         settled()
+        // The picture drawn is the same file's under its new name, where it was the file's as it is now: one still
+        // being drawn anew (read again as it changed) stays not yet read.
+        if wasReadNow { drawnShows = shows }
+        // Work begun under the old name was let go with the count: begun again under the new one, where it is wanted
+        // (what was found already is kept, the same file's).
+        scoring?.task.cancel()
+        scoring = nil
+        focusReading = nil
+        showFocus()
+        updateScores()
     }
 
     /// The date the disk gives the file shown, read off the main thread, for a picture shown before its file was
@@ -434,6 +472,7 @@ final class PictureSlot {
         // a smaller RAW rendering kept would say the RAW is rendered already.
         versions = versions.standsIn ? made : made.adding(versions)
         if madeAgainIfChanged() { return }
+        takeBackFindings()
         // RAW Only, and the RAW couldn't be rendered: its embedded JPEG, not read until now, shows in its place.
         if isUnsupported, !versions.embeddedTried, let path {
             loader.load(path, wants: currentWants, ahead: false)
@@ -515,11 +554,13 @@ final class PictureSlot {
                 imageView.show(place: (imageView.scale, middle))
             }
             drawn = picture
+            drawnShows = shows
             if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
             panel.placeOverlay()
             onFirstDrawn()
         } else {
             drawn = picture
+            drawnShows = shows
             if header.pixelSize != imageView.pixelSize {
                 // Changed on disk to another size: shown anew at the zoom it had.
                 imageView.show(picture, pixelSize: header.pixelSize, kept: imageView.fit, scale: imageView.scale)
@@ -1019,7 +1060,7 @@ final class PictureSlot {
     /// again larger (the RAW rendered after its embedded JPEG) keeps the faces of the first, the same scene.
     func findFaces() async -> [PictureFace] {
         if let faces { return faces }
-        guard let drawn, path != nil else { return [] }
+        guard let drawn, path != nil, isReadNow else { return [] }
         let number = shows
         let looking: Task<[PictureFace], Never>
         if let running = facesLooking, running.shows == number {
@@ -1039,11 +1080,368 @@ final class PictureSlot {
         return faces ?? found
     }
 
+    // MARK: What was found, kept through a read again
+
+    /// What was found of a picture, with what says whether it is still the same picture: kept through a read again,
+    /// and handed by Compare's Make Select and Swap to the other slot that shows its file (`takeHanded`).
+    struct Findings {
+        var path: String?
+        var faces: [PictureFace]?
+        var subjects: [CGRect]?
+        var focusAreas: [FocusArea]?
+        var focusKnowsCamera: Bool
+        var scores: PictureScores?
+        var modified: Date?
+        var header: PictureHeader?
+    }
+
+    /// What was found of the picture shown before it was read again, until the file is read: taken back where it is
+    /// the same picture (`takeBackFindings`).
+    private var findingsKept: Findings?
+
+    /// What was found of the picture shown: its faces, subjects, focus areas and scores.
+    var found: Findings {
+        Findings(
+            path: path, faces: faces, subjects: subjects, focusAreas: focusAreas, focusKnowsCamera: focusKnowsCamera,
+            scores: scores, modified: versions.modified, header: header)
+    }
+
+    /// `handed`, what another slot found of the file this one now shows (Compare's Make Select and Swap, which move a
+    /// file from one side to the other): taken where it is of this file and nothing is found of it yet, so the select
+    /// made of the candidate isn't scored, read or looked at again.
+    func takeHanded(_ handed: Findings) {
+        guard let path, let from = handed.path, samePath(path, from) else { return }
+        // Of the file as it was: changed on disk since (both dates known and apart), found anew.
+        if let was = handed.modified, let now = versions.modified, was != now { return }
+        if faces == nil { faces = handed.faces }
+        if subjects == nil { subjects = handed.subjects }
+        if focusAreas == nil, let areas = handed.focusAreas {
+            focusAreas = areas
+            focusKnowsCamera = handed.focusKnowsCamera
+        }
+        if scores == nil, let handedScores = handed.scores {
+            scoring?.task.cancel()
+            scoring = nil
+            scores = handedScores
+        }
+        showFocus()
+        updateScores()
+        onScores()
+    }
+
+    /// The file read again was read: what was found before is taken back where its date, size and turn are as they
+    /// were, so a sidecar's stars changing doesn't blank and work out again the same scores and marks; otherwise it
+    /// is let go, and the marks and the scores shown with it, to be found anew.
+    private func takeBackFindings() {
+        guard let kept = findingsKept, let header = versions.header else { return }
+        findingsKept = nil
+        let same =
+            kept.modified == versions.modified && kept.header?.pixelSize == header.pixelSize
+            && kept.header?.sidecarTurn == header.sidecarTurn
+        guard same else {
+            subjectShown = nil
+            panel.marks.focus = []
+            isSharper = false
+            panel.marks.faces = []
+            panel.scores.isHidden = true
+            onScores()
+            return
+        }
+        if faces == nil { faces = kept.faces }
+        if subjects == nil { subjects = kept.subjects }
+        if focusAreas == nil, let areas = kept.focusAreas {
+            focusAreas = areas
+            focusKnowsCamera = kept.focusKnowsCamera
+        }
+        if scores == nil { scores = kept.scores }
+        showFocus()
+        updateScores()
+        onScores()
+    }
+
+    // MARK: The focus point
+
+    /// Whether the file shown is read as it is now: false while a file changed on disk is read again, its old picture
+    /// still drawn, so nothing is found of the old picture and kept as the new one's (its faces, focus areas,
+    /// subjects, scores). Its picture, once drawn, runs the tools again.
+    var isReadNow: Bool { versions.header != nil && drawnShows == shows }
+    /// The count of pictures shown (`shows`) when the picture drawn was drawn: a file read again keeps its old picture
+    /// drawn, under a new count, until the new one is drawn.
+    private var drawnShows = -1
+
+    /// Whether the picture is on screen: the picture shown alone stays drawn, hidden, behind several shown, and has
+    /// nothing worked out for it then (`shownAgain`).
+    private var isOnScreen: Bool { !panel.isHiddenOrHasHiddenAncestor }
+
+    // (`isReadNow` above is read with the picture drawn's count, set where it is drawn and where its file moves.)
+
+    /// The picture is on screen again (several shown gave way to it): what its tools want and wasn't worked out while
+    /// it was hidden is now.
+    func shownAgain() {
+        showFocus()
+        updateScores()
+    }
+
+    /// `found` taken as the areas the file's camera focused on, as if its file had recorded them: a test seam, for
+    /// pictures made without them.
+    func takeFocusAreas(_ found: [FocusArea], knowsCamera: Bool = true) {
+        focusAreas = found
+        focusKnowsCamera = knowsCamera
+        showFocus()
+    }
+
+    /// How the areas the camera focused on are read from the file at a URL, turned by a sidecar's turn where one is
+    /// given: from its header, off the main thread; a test gives its own.
+    var focusReader: @Sendable (URL, PictureHeader) async -> FocusReading = { url, header in
+        await PictureWork.run { PictureReader.focusAreas(url, header: header) }
+    }
+    /// The focus areas being read for the picture shown (`shows`): a ⇧A pressed again meanwhile waits for them.
+    private var focusReading: (shows: Int, task: Task<FocusReading, Never>)?
+    /// Whether the reader knows where the file's camera records its focus point (`FocusReading.knowsCamera`).
+    private var focusKnowsCamera = false
+
+    /// The areas the camera focused on, as the file records them, read the first time they are asked for (Focus Point
+    /// turned on, ⇧A) and kept with the file: none before the picture is drawn, or where the file says nothing of it.
+    func findFocus() async -> [FocusArea] {
+        if let focusAreas { return focusAreas }
+        guard drawn != nil, let path, isReadNow, let header = versions.header else { return [] }
+        let number = shows
+        let reading: Task<FocusReading, Never>
+        if let running = focusReading, running.shows == number {
+            reading = running.task
+        } else {
+            let url = DiskPath(path).url(isDirectory: false)
+            let reader = focusReader
+            reading = Task { await reader(url, header) }
+            focusReading = (number, reading)
+        }
+        let found = await reading.value
+        // Another picture shown meanwhile, or this one read again as it changed on disk: what was read is of a
+        // picture no longer shown.
+        guard shows == number else { return [] }
+        if focusReading?.shows == number { focusReading = nil }
+        if focusAreas == nil {
+            focusAreas = found.areas
+            focusKnowsCamera = found.knowsCamera
+        }
+        return focusAreas ?? found.areas
+    }
+
+    /// The places a walk of `kind` goes to in the picture drawn, in its order, as shares of the picture upright: its
+    /// faces' eyes, or, where it has no face and `subjects` allows, its subjects; or the middles of the areas its
+    /// camera focused on.
+    func findSpots(_ kind: ViewerPictures.SpotKind, subjects: Bool = true) async -> [ViewerPictures.Spot] {
+        switch kind {
+        case .faces:
+            let faces = await findFaces()
+            if !faces.isEmpty || !subjects { return faces.map { ViewerPictures.Spot(target: $0.target) } }
+            return await findSubjects().map {
+                ViewerPictures.Spot(target: CGPoint(x: $0.midX, y: $0.midY), subject: $0)
+            }
+        case .focus:
+            return await findFocus().map { ViewerPictures.Spot(target: $0.target) }
+        }
+    }
+
+    // MARK: Subjects
+
+    /// The subjects Vision's attention saliency finds in the picture drawn, the largest first: nil until looked for
+    /// (⇧Z on a picture with no face), for this file.
+    private var subjects: [CGRect]?
+    /// `found` taken as the picture's subjects: a test seam.
+    func takeSubjects(_ found: [CGRect]) { subjects = found }
+    /// How subjects are found in a picture drawn: by Vision, off the main thread; a test gives its own.
+    var subjectFinder: @Sendable (CGImage) async -> [CGRect] = { image in
+        await PictureWork.run { SubjectFinder.subjects(in: image) }
+    }
+    /// The subjects being looked for in the picture shown (`shows`).
+    private var subjectsLooking: (shows: Int, task: Task<[CGRect], Never>)?
+
+    /// The subjects of the picture drawn, found off the main thread the first time they are asked for and kept with
+    /// the file: none before it is drawn, or where Vision finds none.
+    func findSubjects() async -> [CGRect] {
+        if let subjects { return subjects }
+        guard let drawn, path != nil, isReadNow else { return [] }
+        let number = shows
+        let looking: Task<[CGRect], Never>
+        if let running = subjectsLooking, running.shows == number {
+            looking = running.task
+        } else {
+            let image = drawn.image
+            let finder = subjectFinder
+            looking = Task { await finder(image) }
+            subjectsLooking = (number, looking)
+        }
+        let found = await looking.value
+        guard shows == number else { return [] }
+        if subjectsLooking?.shows == number { subjectsLooking = nil }
+        if subjects == nil { subjects = found }
+        return subjects ?? found
+    }
+
+    /// The subject ⇧Z zoomed to, outlined while the picture stays zoomed in; nil fitted again, or with none.
+    var subjectShown: CGRect? {
+        didSet { if subjectShown != oldValue { panel.marks.subject = subjectShown } }
+    }
+
+    /// What the status bar says of the subject zoomed to: "Subject 1 of 2 · no faces"; nil with none.
+    var subjectNote: String? {
+        guard let subjectShown, let subjects, let index = subjects.firstIndex(of: subjectShown) else { return nil }
+        return "Subject \(index + 1) of \(subjects.count) · no faces"
+    }
+
+    /// What the status bar says of the focus point while it is on and the file was read: that the file records none,
+    /// or, for a camera the reader doesn't know (a Nikon, a Fuji, a Canon CR3), that its point wasn't read.
+    var focusNote: String? {
+        guard tools.focusPoint, drawn != nil, focusAreas?.isEmpty == true else { return nil }
+        return focusKnowsCamera ? "No focus point recorded" : "Focus point not read for this camera"
+    }
+
+    /// The focus areas drawn over the picture while Focus Point is on, read first where they aren't yet, only while
+    /// the picture is on screen and read as it is now; none with it off.
+    private func showFocus() {
+        guard tools.focusPoint, drawn != nil else {
+            panel.marks.focus = []
+            return
+        }
+        if let focusAreas {
+            panel.marks.focus = focusAreas.map(\.box)
+            return
+        }
+        guard isOnScreen, isReadNow else { return }
+        let number = shows
+        Task { [weak self] in
+            _ = await self?.findFocus()
+            guard let self, self.shows == number, self.tools.focusPoint, let areas = self.focusAreas else { return }
+            self.panel.marks.focus = areas.map(\.box)
+            // The status bar says where the file records none.
+            self.onChange()
+        }
+    }
+
+    // MARK: Scores
+
+    /// The scores of the picture drawn (Q): nil until worked out, for this file.
+    private(set) var scores: PictureScores?
+    /// The scores being worked out for the picture shown (`shows`).
+    private var scoring: (shows: Int, task: Task<Void, Never>)?
+    /// Among several shown: Scores says one line at the picture's foot, not its panel.
+    var scoresAsLine = false {
+        didSet { if scoresAsLine != oldValue { showScores() } }
+    }
+    /// The sharper of Compare's two by `PictureScores.sharperBy`: its panel says "Sharper".
+    var isSharper = false {
+        didSet { if isSharper != oldValue { showScores() } }
+    }
+    /// Its scores came: Compare's two are weighed against each other.
+    var onScores: () -> Void = {}
+    /// How a picture shown is scored, from the file, its header, the picture drawn and the areas its camera focused
+    /// on: a copy of it at the size scores are worked out at (`PictureReader.scored`), scored off the main thread; a
+    /// test gives its own.
+    var scorer: @Sendable (URL, PictureHeader, CGImage, [FocusArea]) async -> PictureScores = {
+        url, header, image, focus in
+        await PictureWork.run {
+            PictureScorer.scores(of: PictureReader.scored(url, header: header, drawn: image), focus: focus)
+        }
+    }
+    /// How long a picture is shown before it is scored: a step through pictures, an arrow held down, scores none of
+    /// those passed, only the one it stops on.
+    static let scoringRest = Duration.milliseconds(150)
+
+    /// `found` taken as the picture's scores, as if they were worked out: a test seam.
+    func takeScores(_ found: PictureScores) {
+        scoring?.task.cancel()
+        scoring = nil
+        scores = found
+        showScores()
+        onScores()
+    }
+
+    /// With Scores on, the picture drawn is scored, once, after a rest, when its turn among the pictures scored comes
+    /// (`ScoringLimit`), only while it is on screen and read as it is now; what is scored shows. Off, nothing is
+    /// worked out and nothing shows.
+    private func updateScores() {
+        guard tools.scores, drawn != nil else {
+            scoring?.task.cancel()
+            scoring = nil
+            showScores()
+            return
+        }
+        showScores()
+        guard scores == nil, scoring?.shows != shows, isOnScreen, isReadNow else { return }
+        startScoring()
+    }
+
+    private func startScoring() {
+        guard let path, drawn != nil else { return }
+        let number = shows
+        let url = DiskPath(path).url(isDirectory: false)
+        let scorer = scorer
+        let task = Task { [weak self] in
+            try? await Task.sleep(for: Self.scoringRest)
+            guard let self, !Task.isCancelled, self.shows == number, self.tools.scores else { return }
+            // The picture drawn once the rest is over: the one the screen holds, not a stand-in drawn before it (a
+            // picture opened alone from several shown starts from the place's smaller one).
+            guard let header = self.versions.header, let image = self.drawn?.image else {
+                if self.scoring?.shows == number { self.scoring = nil }
+                return
+            }
+            // Hidden during the rest (several shown over it): begun again once shown again.
+            guard self.isOnScreen else {
+                if self.scoring?.shows == number { self.scoring = nil }
+                return
+            }
+            let focus = await self.findFocus()
+            guard !Task.isCancelled, self.shows == number else { return }
+            let found = await ScoringLimit.shared.run { [weak self] () async -> PictureScores? in
+                // Cancelled while it waited its turn (Scores turned off and on, another picture): none.
+                guard !Task.isCancelled else { return nil }
+                // Still wanted when its turn comes: another picture shown meanwhile, or Scores turned off, wants none.
+                let wanted = await MainActor.run {
+                    self.map { $0.shows == number && $0.tools.scores && $0.isOnScreen } ?? false
+                }
+                guard wanted else { return nil }
+                return await scorer(url, header, image, focus)
+            }
+            guard let found, !Task.isCancelled, self.shows == number else {
+                // Declined when its turn came (hidden behind several meanwhile): begun again once shown again. One
+                // cancelled was replaced already by whoever cancelled it: its record isn't this task's to clear.
+                if !Task.isCancelled, self.scoring?.shows == number {
+                    self.scoring = nil
+                    // Shown again while it declined: begun again now, as `shownAgain` found it still under way.
+                    self.updateScores()
+                }
+                return
+            }
+            self.scoring = nil
+            self.scores = found
+            self.showScores()
+            self.onScores()
+        }
+        scoring = (number, task)
+    }
+
+    /// The scores shown, or "Scoring…" while they are worked out, with the faces' boxes over the picture: the panel,
+    /// or the line among several shown; nothing with Scores off.
+    private func showScores() {
+        guard tools.scores, drawn != nil else {
+            panel.scores.isHidden = true
+            panel.marks.faces = []
+            return
+        }
+        panel.scores.show(scores, isLine: scoresAsLine, isSharper: isSharper)
+        panel.scores.isHidden = false
+        panel.marks.faces = scores?.faces ?? []
+        panel.placeScores()
+    }
+
     // MARK: The tools
 
     private func toolsChanged() {
         panel.histogram.isHidden = !tools.histogram || drawn == nil
         panel.info.isHidden = !tools.info || drawn == nil
+        showFocus()
+        updateScores()
         updateNavigator()
         showInfo()
         updatePeaking()

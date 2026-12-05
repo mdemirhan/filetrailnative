@@ -123,6 +123,92 @@ enum PictureReader {
         return (header, jpeg)
     }
 
+    /// The areas the camera focused on, as the file at `url` records them (`FocusAreas`), turned upright as the
+    /// picture is drawn: by a sidecar's turn where `header` gives one, else by the file's orientation, with
+    /// whether the reader knows where its camera records them. Its header and its maker's notes are read, a few KB,
+    /// never its pixels.
+    static func focusAreas(_ url: URL, header: PictureHeader) -> FocusReading {
+        let sidecarTurn = header.sidecarTurn
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions), CGImageSourceGetCount(source) > 0,
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else {
+            // A picture ImageIO doesn't read (an SVG AppKit draws) has no camera to record a point; a RAW from a camera
+            // macOS doesn't know may, unread.
+            return FocusReading(areas: [], knowsCamera: !header.isRaw)
+        }
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+        let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
+        func numbers(_ value: Any?) -> [Int]? { (value as? [NSNumber])?.map(\.intValue) }
+        let facts = FocusAreas.Facts(
+            make: tiff[kCGImagePropertyTIFFMake] as? String, model: tiff[kCGImagePropertyTIFFModel] as? String,
+            subjectArea: numbers(exif[kCGImagePropertyExifSubjectArea]),
+            subjectLocation: numbers(exif[kCGImagePropertyExifSubjectLocation]),
+            storedSize: CGSize(width: width, height: height),
+            orientation: sidecarTurn.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1)
+        guard let bytes = FileBytes(url: url) else {
+            return FocusReading(areas: FocusAreas.exifAreas(facts), knowsCamera: false)
+        }
+        var reading = FocusAreas.reading(bytes, facts: facts)
+        reading.areas.sort { ($0.target.x, $0.target.y) < ($1.target.x, $1.target.y) }
+        return reading
+    }
+
+    /// The copy of the picture Scores works on, `PictureScores.scoredSide` pixels on its longest side whatever size it
+    /// is shown at, upright as it is drawn: a RAW's embedded JPEG where it has one that large (the same whichever
+    /// version is drawn), else `drawn` made smaller, or decoded again at that size where `drawn` is smaller (one of
+    /// several shown).
+    static func scored(_ url: URL, header: PictureHeader, drawn: CGImage) -> CGImage {
+        let side = PictureScores.scoredSide
+        // A RAW macOS can't decode draws its embedded JPEG already, found by scanning the file: scored as drawn,
+        // rather than the file scanned again.
+        if header.isRaw, !header.readsInImageIO { return shrunk(drawn, to: side) }
+        // A RAW's embedded JPEG, where it is large enough and framed as the picture drawn (a camera's crop or aspect
+        // setting can frame it otherwise, which would put the faces' boxes off over the RAW rendered).
+        if header.isRaw, let embedded = embedded(url, header: header, longestSide: side)?.image,
+            max(embedded.width, embedded.height) >= side * 2 / 3,
+            abs(CGFloat(embedded.width) / CGFloat(embedded.height) - CGFloat(drawn.width) / CGFloat(drawn.height))
+                < 0.01 * CGFloat(drawn.width) / CGFloat(drawn.height)
+        {
+            return shrunk(embedded, to: side)
+        }
+        // Drawn smaller than the copy (one of several shown, a small pane) and the file larger: decoded again at
+        // the copy's size, where ImageIO decodes a smaller picture without the whole (a JPEG, a HEIF); a PNG or a
+        // TIFF would be decoded whole, so the picture drawn is scored as it is.
+        let fileSide = Int(max(header.pixelSize.width, header.pixelSize.height))
+        let drawnSide = max(drawn.width, drawn.height)
+        if !header.isRaw, drawnSide < min(side, fileSide), decodesSmall(url),
+            let decoded = rendered(url, header: header, longestSide: side, hdr: false)?.image
+        {
+            return shrunk(decoded, to: side)
+        }
+        return shrunk(drawn, to: side)
+    }
+
+    /// Whether ImageIO decodes the file at `url` at a smaller size without decoding it whole: a JPEG, a HEIF.
+    private static func decodesSmall(_ url: URL) -> Bool {
+        guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        return type.conforms(to: .jpeg) || type.conforms(to: .heif) || type.conforms(to: .heic)
+    }
+
+    /// `image` no larger than `side` on its longest side, in 8 bits of sRGB: as it is where it is that small already.
+    static func shrunk(_ image: CGImage, to side: Int) -> CGImage {
+        let longest = max(image.width, image.height)
+        guard longest > side else { return image }
+        let scale = CGFloat(side) / CGFloat(longest)
+        let width = max(1, Int((CGFloat(image.width) * scale).rounded()))
+        let height = max(1, Int((CGFloat(image.height) * scale).rounded()))
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
+    }
+
     /// What the EXIF and TIFF fields say of how it was taken.
     static func facts(_ properties: [CFString: Any]) -> PictureFacts {
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]

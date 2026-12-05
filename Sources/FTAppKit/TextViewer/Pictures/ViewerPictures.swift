@@ -38,11 +38,12 @@ final class ViewerPictures {
     /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
     /// once it is drawn: the two go on as they were shown.
     private var selectView: SelectView?
-    /// Where ⇧Z's walk through the faces is, nil before it, once the guide fits again, or once other pictures show.
+    /// Where ⇧Z's walk through the faces, or ⇧A's through the focus areas, is: nil before it, once the guide fits
+    /// again, or once other pictures show.
     private(set) var faceWalk: FaceWalk?
-    /// The place among the guide's faces of the face it went to last.
+    /// The place among the guide's faces, or its focus areas, of the one it went to last.
     var faceRank: Int? { faceWalk?.rank }
-    /// ⇧Z looking for faces.
+    /// ⇧Z or ⇧A looking for faces or focus areas.
     private var facesWork: Task<Void, Never>?
     /// The names Compare's captions show.
     private var captionNames: (select: String, candidate: String)?
@@ -79,7 +80,7 @@ final class ViewerPictures {
     /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, the picture the
     /// zoom acts on among several shown, `zoomTarget`), or it moved: the bars say its zoom.
     var onZoomChange: () -> Void = {}
-    /// The beep of ⇧Z finding no face, or no picture drawn yet to look in; a test listens for it.
+    /// The beep of ⇧Z finding no face, or ⇧A no focus point, or no picture drawn yet to look in; a test listens for it.
     var faceBeep: () -> Void = { NSSound.beep() }
 
     /// The picture of `slot` zooms to the pane's last zoom and place, and tells it of a zoom chosen and of where the
@@ -113,6 +114,7 @@ final class ViewerPictures {
         candidate = PictureSlot(panel: stage.candidate, loader: loader)
         for slot in [main, candidate] {
             slot.onChange = { [weak self] in self?.onChange() }
+            slot.onScores = { [weak self] in self?.weighSharpness() }
             slot.onViewChange = { [weak self, weak slot] in self?.viewChanged(of: slot) }
             slot.onUserMove = { [weak self, weak slot] before, began, inverts in
                 self?.userMoved(slot, before: before, began: began, inverts: inverts)
@@ -178,10 +180,19 @@ final class ViewerPictures {
                 main.drawn == nil && taken != nil
                 ? taken : SelectView(rotation: view.rotation, fit: view.fit, place: view.place)
         }
+        // Make Select and Swap move a file from one side to the other: what each side found of its file goes with it.
+        let handing = keepsCompare && isComparing && !again
+        if handing { findingsHanded = [main.found, candidate.found] }
         main.show(
             path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, middle: middle, again: again)
+        if handing { for findings in findingsHanded { main.takeHanded(findings) } }
+        weighSharpness()
         keepWanted()
     }
+
+    /// What the select and the candidate had found of their files as Make Select or Swap moved them, for the slot each
+    /// file goes to next; let go after the candidate's next step.
+    private var findingsHanded: [PictureSlot.Findings] = []
 
     /// The picture shown, begun before its file was read, was read with the date `modified`: one made of the file
     /// as it was before is made again.
@@ -217,6 +228,7 @@ final class ViewerPictures {
     /// Nothing shown: another kind of file is.
     func clear() {
         wholeHandedOver = nil
+        findingsHanded = []
         if isComparing { endCompare() }
         main.clear()
         candidate.clear(keepingBehind: false)
@@ -238,6 +250,8 @@ final class ViewerPictures {
         facesWork = nil
         facePresses = 0
         facePressesGuide = nil
+        // What Make Select or Swap handed over is of the files shown before.
+        findingsHanded = []
         keepWanted()
     }
 
@@ -322,6 +336,11 @@ final class ViewerPictures {
             path, modified: nil, rawFiles: settings.rawFiles, fit: syncs ? main.imageView.fit : kept.fit,
             scale: syncs ? 1 : kept.scale, middle: syncs ? nil : kept.middle, handed: handed)
         candidate.confirmWithDisk()
+        // Swap: the old select, now the candidate, keeps what was found of it.
+        for findings in findingsHanded { candidate.takeHanded(findings) }
+        findingsHanded = []
+        // The candidate stepped to isn't scored yet: neither is the sharper until it is.
+        weighSharpness()
         keepWanted()
         onChange()
     }
@@ -334,14 +353,29 @@ final class ViewerPictures {
         captionNames = nil
         stage.comparing = false
         wholeHandedOver = nil
+        // What Make Select or Swap handed over is Compare's alone.
+        findingsHanded = []
         // The candidate's pictures, the one kept of the file it showed before too, are let go with it.
         candidate.clear(keepingBehind: false)
         main.panel.caption.isHidden = true
         candidate.panel.caption.isHidden = true
         main.panel.needsLayout = true
         candidate.panel.needsLayout = true
+        weighSharpness()
         keepWanted()
         onChange()
+    }
+
+    /// Compare's two weighed against each other once both are scored: the sharper by `PictureScores.sharperBy` says
+    /// so on its panel; neither without Compare.
+    func weighSharpness() {
+        guard isComparing, let select = main.scores?.sharpness, let other = candidate.scores?.sharpness else {
+            main.isSharper = false
+            candidate.isSharper = false
+            return
+        }
+        main.isSharper = select - other >= PictureScores.sharperBy
+        candidate.isSharper = other - select >= PictureScores.sharperBy
     }
 
     /// The names over the two pictures.
@@ -458,30 +492,55 @@ final class ViewerPictures {
         }
     }
 
-    // MARK: Faces and Sync Pictures
+    // MARK: Faces, the focus point and Sync Pictures
 
-    /// Where ⇧Z's walk is: how many steps it has gone (back below 0), the guide's face's place among its faces (none
-    /// for a guide with none), and the pictures it walks, which another set starts over.
+    /// What ⇧Z and ⇧A walk through: the faces (Zoom to Next Face, ⌥⇧Z back) or the areas the camera focused on (Zoom
+    /// to Focus Point).
+    enum SpotKind: Equatable, Sendable {
+        case faces
+        case focus
+    }
+
+    /// A place a walk goes to: where it centers, as a share of the picture upright, and the subject's box where it is
+    /// one (⇧Z on a picture with no face).
+    struct Spot: Equatable, Sendable {
+        var target: CGPoint
+        var subject: CGRect?
+    }
+
+    /// Where a walk is: what it walks, how many steps it has gone (back below 0), the guide's spot's place among its
+    /// spots (none for a guide with none), whether the guide walks its subjects for want of a face (the others then
+    /// walk theirs too; with the guide on faces, one with no face stays on the guide's place, as before subjects), and
+    /// the pictures it walks, which another set starts over.
     struct FaceWalk: Equatable {
+        var kind = SpotKind.faces
         var step: Int
         var rank: Int?
+        var walksSubjects = false
         var pictures: Set<DiskPath>
     }
 
-    /// The pictures ⇧Z walks over several shown, another set of which starts the walk over; none alone and in Compare,
+    /// The picture the bars tell of: Compare's candidate, the lead among several, else the picture shown.
+    private var namedSlot: PictureSlot? { showsSeveral ? leadSlot : isComparing ? candidate : main }
+
+    /// What the status bar says of the subject ⇧Z zoomed to in the picture the bars tell of: "Subject 1 of 2 · no
+    /// faces".
+    var walkNote: String? { namedSlot?.subjectNote }
+
+    /// The pictures a walk goes over several shown, another set of which starts the walk over; none alone and in Compare,
     /// where the walk goes on as the candidate steps and through Make Select and Swap, and another file shown starts it
     /// over (`show`).
     private var walkedPictures: Set<DiskPath> {
         showsSeveral ? Set(shownTogether.compactMap(\.path).map(DiskPath.init)) : []
     }
 
-    /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04), the picture Z zooms (`zoomTarget`): the
+    /// The picture whose spots a walk goes through (the owner, 2026-12-04), the picture Z zooms (`zoomTarget`): the
     /// select, or the lead among several shown (the first drawn where the lead is no picture), the others going to
-    /// their face for the walk's count; with Sync Pictures off, the one the keys act on alone.
+    /// their own spot for the walk's count; with Sync Pictures off, the one the keys act on alone.
     private var faceGuide: PictureSlot? { syncs ? zoomTarget : keyTarget }
 
-    /// The pictures drawn that follow the guide to their own faces with Sync Pictures on: Compare's candidate,
-    /// the other pictures shown together.
+    /// The pictures drawn that follow the guide to their own spots with Sync Pictures on: Compare's candidate, the
+    /// other pictures shown together.
     private func faceFollowers(of guide: PictureSlot) -> [PictureSlot] {
         guard syncs else { return [] }
         return shownTogether.filter { $0 !== guide && $0.drawn != nil }
@@ -494,81 +553,96 @@ final class ViewerPictures {
         return isComparing ? candidate : main
     }
 
-    /// ⇧Z and ⌥⇧Z: a step on through the faces, or back, centered on their eyes, round from the last to the first
-    /// and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane,
-    /// else 100% (`ViewerImageView.zoomTarget`). The guide goes to its own face at the walk's step; in Compare and with
-    /// several shown, with Sync Pictures on, each other picture to its own face at the step, round its own faces, one
-    /// with none to the guide's spot (`PictureFaces.face(at:among:)`, the owner, 2026-12-05), and they then move
-    /// together with the differences kept. No face in any picture walked: a beep.
-    func zoomToFace(by step: Int) {
+    /// ⇧Z and ⌥⇧Z: a step on through the faces, or back (`zoomToSpot`).
+    func zoomToFace(by step: Int) { zoomToSpot(.faces, by: step) }
+
+    /// ⇧Z and ⌥⇧Z, and ⇧A: a step on through the faces, or back, centered on their eyes, or through the areas the
+    /// camera focused on, centered on each, round from the last to the first and back (the owner, 2026-12-04). Zoomed
+    /// in already, at that zoom; fitted, at the zoom last chosen in the pane, else 100%
+    /// (`ViewerImageView.zoomTarget`), as Z zooms. The guide goes to its own spot at the walk's step; in Compare and
+    /// with several shown, with Sync Pictures on, each other picture to its own spot at the step, round its own spots,
+    /// one with none to the guide's place (`PictureFaces.index(at:count:)`, the owner, 2026-12-05), and they then move
+    /// together with the differences kept. A walk of the other kind starts over. None in any picture walked: a beep.
+    func zoomToSpot(_ kind: SpotKind, by step: Int) {
         guard let guide = faceGuide, guide.drawn != nil else { return faceBeep() }
-        // Fitted again since (Z, a click): the walk starts over.
+        // Fitted again since (Z, a click): the walk starts over. One of the other kind goes on until this one finds a
+        // spot to go to (`goToSpot`): a ⇧A that finds no focus point leaves a walk through the faces as it was.
         if guide.imageView.fit != .none { faceWalk = nil }
-        // Presses made before the faces are found add up: each is a step, however fast they come; those made for
-        // another guide (the lead moved meanwhile) are let go.
+        // Presses made before the spots are found add up: each is a step, however fast they come; those made for
+        // another guide (the lead moved meanwhile) or of another kind are let go.
         facesWork?.cancel()
-        if facePressesGuide != ObjectIdentifier(guide) { facePresses = 0 }
+        if facePressesGuide != ObjectIdentifier(guide) || facePressesKind != kind { facePresses = 0 }
         facePressesGuide = ObjectIdentifier(guide)
+        facePressesKind = kind
         facePresses += step
         let shown = [guide] + faceFollowers(of: guide)
         let paths = shown.map(\.path)
         let zoomed = guide.imageView.fit == .none
         facesWork = Task { [weak self] in
-            let found = await Self.faces(of: shown)
+            let found = await Self.spots(kind, of: shown)
             guard let self, !Task.isCancelled else { return }
             let steps = self.facePresses
             self.facePresses = 0
-            // Fitted again (Z, a click) while the faces were looked for: the fit stands.
+            // Fitted again (Z, a click) while the spots were looked for: the fit stands.
             guard self.faceGuide === guide, paths.elementsEqual(shown.map(\.path), by: Self.same), steps != 0,
                 !zoomed || guide.imageView.fit == .none
             else {
                 return
             }
-            self.goToFace(by: steps, in: shown, found: found)
+            self.goToSpot(kind, by: steps, in: shown, found: found)
         }
     }
 
-    /// The steps of ⇧Z and ⌥⇧Z pressed since the faces were last gone to, and the guide they were pressed for.
+    /// The steps of ⇧Z, ⌥⇧Z or ⇧A pressed since the spots were last gone to, and the guide and the kind they were
+    /// pressed for.
     private var facePresses = 0
     private var facePressesGuide: ObjectIdentifier?
+    private var facePressesKind = SpotKind.faces
 
-    /// The faces of each of `slots`, looked for side by side.
-    private static func faces(of slots: [PictureSlot]) async -> [[PictureFace]] {
-        // Each begun before any is waited for: Vision works on them together, off the main thread.
-        let looking = slots.map { slot in Task { await slot.findFaces() } }
-        var found: [[PictureFace]] = []
+    /// The spots of `kind` of each of `slots`, the guide's first: the others' subjects only where the guide walks its
+    /// own for want of a face, so a frame in which Vision missed the face stays on the guide's place.
+    private static func spots(_ kind: SpotKind, of slots: [PictureSlot]) async -> [[Spot]] {
+        guard let guide = slots.first else { return [] }
+        let first = await guide.findSpots(kind)
+        let subjects = first.first?.subject != nil
+        // The others begun together, off the main thread.
+        let looking = slots.dropFirst().map { slot in Task { await slot.findSpots(kind, subjects: subjects) } }
+        var found = [first]
         for each in looking { found.append(await each.value) }
         return found
     }
 
-    /// Takes the walk a step of `step` on, the guide `shown`'s first, each slot's faces in `found` in order: each to its
-    /// own face at the new step (`PictureFaces.face(at:among:)`); the guide with none zooms in place, another with none
-    /// goes to the guide's spot.
-    private func goToFace(by step: Int, in shown: [PictureSlot], found: [[PictureFace]]) {
-        guard let guide = shown.first, let faces = found.first, found.contains(where: { !$0.isEmpty }) else {
+    /// Takes the walk a step of `step` on, the guide `shown`'s first, each slot's spots in `found` in order: each to its
+    /// own spot at the new step; the guide with none zooms in place, another with none goes to the guide's place.
+    private func goToSpot(_ kind: SpotKind, by step: Int, in shown: [PictureSlot], found: [[Spot]]) {
+        guard let guide = shown.first, let spots = found.first, found.contains(where: { !$0.isEmpty }) else {
             return faceBeep()
         }
-        let next = PictureFaces.walk(from: faceWalk?.step, by: step)
-        let rank = PictureFaces.index(at: next, count: faces.count)
-        let face = rank.map { faces[$0] }
-        faceWalk = FaceWalk(step: next, rank: rank, pictures: walkedPictures)
+        // A walk of the other kind until now starts over.
+        let next = PictureFaces.walk(from: faceWalk?.kind == kind ? faceWalk?.step : nil, by: step)
+        let rank = PictureFaces.index(at: next, count: spots.count)
+        let spot = rank.map { spots[$0] }
+        faceWalk = FaceWalk(
+            kind: kind, step: next, rank: rank, walksSubjects: spots.first?.subject != nil, pictures: walkedPictures)
         let view = guide.imageView
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
         syncing = true
         if showsSeveral { guide.rendersRaw() }
-        view.show(place: (scale, face.map { PictureFaces.middle(of: $0, turned: view.rotation) } ?? view.place.middle))
-        for (slot, faces) in zip(shown.dropFirst(), found.dropFirst()) {
+        view.show(place: (scale, spot.map { view.rotation.shown($0.target) } ?? view.place.middle))
+        guide.subjectShown = spot?.subject
+        for (slot, spots) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
-            // One with no face goes to the guide's spot.
-            let own = PictureFaces.face(at: next, among: faces)
-            let middle = own.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
+            // One with none goes to the guide's place.
+            let own = PictureFaces.index(at: next, count: spots.count).map { spots[$0] }
+            let middle = own.map { imageView.rotation.shown($0.target) } ?? view.place.middle
             if showsSeveral { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
+            slot.subjectShown = own?.subject
         }
         syncing = false
-        // A picture drawn while the faces were looked for, which opened fitted as the guide was: to its face too.
+        // A picture drawn while the spots were looked for, which opened fitted as the guide was: to its spot too.
         for slot in faceFollowers(of: guide) where !shown.contains(where: { $0 === slot }) {
             openSynced(slot)
             centerOnOwnFace(slot)
@@ -577,26 +651,26 @@ final class ViewerPictures {
         onChange()
     }
 
-    /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming in among several
-    /// shown): centered on its face at the walk's step (`PictureFaces.face(at:among:)`), once found; with none, it
-    /// stays where Sync Pictures put it.
+    /// `slot`, drawn after a walk went to a spot (Compare's candidate stepped to, a picture coming in among several
+    /// shown): centered on its own spot at the walk's step, once found; with none, it stays where Sync Pictures put it.
     private func centerOnOwnFace(_ slot: PictureSlot) {
         guard syncs, let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else {
             return
         }
         let path = slot.path
         Task { [weak self] in
-            let faces = await slot.findFaces()
+            let spots = await slot.findSpots(walk.kind, subjects: walk.walksSubjects)
             guard let self, self.syncs, Self.same(slot.path, path), self.faceWalk == walk, let guide = self.faceGuide,
                 guide !== slot,
                 guide.imageView.fit == .none,
-                let own = PictureFaces.face(at: walk.step, among: faces)
+                let own = PictureFaces.index(at: walk.step, count: spots.count).map({ spots[$0] })
             else { return }
             guard self.shownTogether.contains(where: { $0 === slot }) else { return }
             let view = slot.imageView
             self.syncing = true
             if self.showsSeveral { slot.rendersRaw() }
-            view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
+            view.show(place: (guide.imageView.scale, view.rotation.shown(own.target)))
+            slot.subjectShown = own.subject
             self.syncing = false
             self.onChange()
         }
@@ -609,24 +683,25 @@ final class ViewerPictures {
 
     /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
-        // Several shown: their pictures zoom and turn together, the navigator, the warnings and focus peaking on each,
-        // J on every RAW; the histogram and the info are off.
+        // Several shown: their pictures zoom and turn together, the navigator, the warnings, focus peaking, the focus
+        // point and the scores on each, J on every RAW; the histogram and the info are off.
         if command == .viewerSyncPictures { return showsTogether }
         if showsSeveral {
-            if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking].contains(command) {
+            if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores]
+                .contains(command)
+            {
                 return showsPicture
             }
             if command == .viewerRawPreview { return severalPictures.contains { $0.drawn != nil && $0.switchesRaw } }
             // With Sync Pictures off the keys act on the lead alone: on a lead that isn't a picture, none of them.
             return [
-                .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRotateRight,
-                .viewerRotateLeft,
+                .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
+                .viewerRotateRight, .viewerRotateLeft,
             ].contains(command) && (syncs ? showsPicture : leadSlot?.drawn != nil)
         }
         return switch command {
-        case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerHistogram,
-            .viewerExposureWarnings,
-            .viewerFocusPeaking,
+        case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
+            .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores,
             .viewerInfo,
             .viewerNavigator, .viewerRotateRight, .viewerRotateLeft:
             showsPicture
@@ -636,6 +711,10 @@ final class ViewerPictures {
         default: false
         }
     }
+
+    /// What the status bar says of the focus point of the picture the bars tell of (the candidate in Compare, the lead
+    /// among several): that its file records none, while Focus Point is on.
+    var focusNote: String? { namedSlot?.focusNote }
 
     /// Whether `tool` is on now, for its checkmark.
     func isOn(_ tool: PictureTool) -> Bool {
@@ -652,6 +731,7 @@ final class ViewerPictures {
         case .viewerZoomActual: actualSizeAtLastPlace()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
+        case .viewerZoomToFocusPoint: zoomToSpot(.focus, by: 1)
         case .viewerRawPreview: switchRaw()
         case .viewerRotateRight, .viewerRotateLeft: turn(right: command == .viewerRotateRight)
         default: break
@@ -1043,6 +1123,7 @@ final class ViewerPictures {
         let slot = PictureSlot(panel: panel, loader: loader)
         // Shown with others, a picture is small: each has the part shown made, not its whole.
         slot.makesWholes = false
+        slot.scoresAsLine = true
         slot.tools = severalTools
         slot.imageView.keepsMiddleWhenResized = true
         slot.imageView.fitMargin = 0
@@ -1131,7 +1212,8 @@ final class ViewerPictures {
         tiles = [:]
         for slot in severalSlots where slot.path != nil { slot.clear() }
         stage.showSeveral([])
-        // Shown alone again: zoomed in, it asks for its whole again.
+        // Shown alone again: zoomed in, it asks for its whole again; its tools work out what they want of it as its
+        // panel shows again (`PicturePanel.onShownAgain`).
         main.makesWholes = true
         keepWanted()
         onChange()

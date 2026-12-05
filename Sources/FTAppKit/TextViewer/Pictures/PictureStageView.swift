@@ -2,11 +2,13 @@
 import AppKit
 import FTFoundation
 
-/// A picture and what is drawn over it: the histogram at its top right, what it says of how it was taken over its
-/// foot, the navigator at its top left while it is zoomed past the pane, and in Compare its caption at its top left,
-/// the navigator under it.
+/// A picture and what is drawn over it: the marks on it (the focus point), the histogram at its top right, what it
+/// says of how it was taken over its foot, the navigator at its top left while it is zoomed past the pane, and in
+/// Compare its caption at its top left, the navigator under it.
 final class PicturePanel: NSView {
     let imageView = ViewerImageView()
+    let marks = PictureMarksView()
+    let scores = PictureScoresView()
     let histogram = PictureHistogramView()
     let info = PictureInfoView()
     let navigator = PictureNavigatorView()
@@ -30,7 +32,11 @@ final class PicturePanel: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [imageView, info, histogram, navigator, caption, overlay] as [NSView] { addSubview(view) }
+        for view in [imageView, marks, info, histogram, scores, navigator, caption, overlay] as [NSView] {
+            addSubview(view)
+        }
+        marks.picture = imageView
+        scores.isHidden = true
         overlay.isHidden = true
         histogram.isHidden = true
         info.isHidden = true
@@ -43,12 +49,22 @@ final class PicturePanel: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// The panel, or a view it is in, was hidden and shows again (several shown give way to the picture alone, a
+    /// pane's cell laid out at last): its slot runs the tools a hidden picture had nothing worked out for.
+    var onShownAgain: () -> Void = {}
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        onShownAgain()
+    }
+
     override func layout() {
         super.layout()
         imageView.frame =
             overlay.isHidden
             ? bounds
             : NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - captionBelow))
+        marks.frame = imageView.frame
         info.frame = bounds
         overlay.frame = bounds
         placeOverlay()
@@ -59,6 +75,44 @@ final class PicturePanel: NSView {
         // Under the caption Compare shows, or where it would be, at the panel's size now.
         if let shown = navigatorShown, !navigator.isHidden, !placeNavigator(shown: shown) { navigator.clear() }
         placeHistogram()
+    }
+
+    /// The picture moved, zoomed, turned or was laid out: its marks follow it, and the line of scores at its foot.
+    func pictureMoved() {
+        marks.pictureMoved()
+        if scores.isLine { placeScores() }
+    }
+
+    /// The scores: as a panel at the top right, under the histogram where it shows, under Compare's caption and the
+    /// navigator where the panel is too narrow beside them; as one line at the right of the picture's foot as it is
+    /// drawn, among several shown.
+    func placeScores() {
+        guard !scores.isHidden else { return }
+        let size = scores.wantedSize
+        let margin = Self.margin
+        let frame: NSRect
+        if scores.isLine {
+            let drawn = convert(imageView.pictureFrame, from: imageView)
+            guard !drawn.isEmpty else {
+                scores.frame = .zero
+                return
+            }
+            // Over the caption's band where captions are On Top, and clear of the stars at the bottom left: the overlay
+            // laid out first, so its stars are as wide as they are drawn for this place.
+            overlay.layoutSubtreeIfNeeded()
+            let width = min(size.width, max(0, drawn.width - 16 - overlay.footStarsWidth))
+            frame = NSRect(
+                x: drawn.maxX - width - 8, y: drawn.maxY - overlay.footBand - size.height - 8, width: width,
+                height: size.height)
+        } else {
+            let left = bounds.width - size.width - margin
+            var top = histogram.isHidden ? margin : histogram.frame.maxY + 8
+            for view in [caption, navigator] as [NSView] where !view.isHidden && view.frame.maxX + margin > left {
+                top = max(top, view.frame.maxY + 8)
+            }
+            frame = NSRect(x: left, y: top, width: size.width, height: size.height)
+        }
+        if scores.frame != frame { scores.frame = frame }
     }
 
     /// Shown with other items, where the picture is drawn, for its ring, stars, ✕ and caption: as the image view draws it, fitted
@@ -86,6 +140,7 @@ final class PicturePanel: NSView {
         }
         let frame = NSRect(x: left, y: top, width: size.width, height: size.height)
         if histogram.frame != frame { histogram.frame = frame }
+        placeScores()
     }
 
     /// Hides the navigator, the picture fitting the pane again or the tool turned off, and gives the histogram its

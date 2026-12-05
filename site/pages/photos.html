@@ -26,7 +26,10 @@ navTitle: Photos
   <tbody>
     <tr><td><kbd>Z</kbd></td><td>Zoom in, to the zoom you last chose (100% at first), and back to fit</td></tr>
     <tr><td><kbd>⌃Z</kbd></td><td>Zoom to 100%, and back to fit</td></tr>
-    <tr><td><kbd>⇧Z</kbd></td><td>Zoom to the next face's eyes; <kbd>⌥⇧Z</kbd> the one before</td></tr>
+    <tr><td><kbd>⇧Z</kbd></td><td>Zoom to the next face's eyes, or the next subject where there's no face; <kbd>⌥⇧Z</kbd> the one before</td></tr>
+    <tr><td><kbd>A</kbd></td><td>Focus point: where the camera focused, marked in yellow</td></tr>
+    <tr><td><kbd>⇧A</kbd></td><td>Zoom to where the camera focused</td></tr>
+    <tr><td><kbd>Q</kbd></td><td>Scores: sharpness, faces, closed eyes and quality</td></tr>
     <tr><td><kbd>H</kbd></td><td>Histogram</td></tr>
     <tr><td><kbd>E</kbd></td><td>Exposure warnings</td></tr>
     <tr><td><kbd>⌃P</kbd></td><td>Focus peaking: the edges in focus marked in green</td></tr>
@@ -36,6 +39,9 @@ navTitle: Photos
   </tbody>
 </table>
 <p>Click a point to zoom right there, and drag to move around. Hold the mouse down on a photo for a loupe that follows the pointer and springs back when you let go. Zoomed in, a small overview at the top left shows where you are: drag its box to move.</p>
+<h3 id="focus-and-scores">Where it's in focus, and who blinked</h3>
+<p><kbd>A</kbd> marks where the camera focused with yellow brackets, as Sony's ARW and JPEG files, Canon's CR2 and JPEG files and iPhones record it, and <kbd>⇧A</kbd> zooms straight there, at the zoom <kbd>Z</kbd> uses. The status bar says when a photo doesn't record it (one exported from another app, say), or comes from a camera whose point File Trail doesn't read yet (Nikon, Fuji, Canon's CR3).</p>
+<p><kbd>Q</kbd> scores the photos on screen: how sharp each is where it matters (the eyes of its largest face, or where the camera focused), how many faces it has and which have an eye closed, in orange, and its quality as macOS rates it. It works on your Mac, only on the photos you're looking at, and only while it's on.</p>
 <aside class="tip"><p><strong>Every one of these keys can be changed</strong> in Settings → Shortcuts → Viewer. The viewer's Picture menu lists them all, and a right-click on its bar chooses which buttons it shows.</p></aside>
 
 <h2>Compare two shots</h2>
@@ -51,7 +57,7 @@ navTitle: Photos
     <tr><td><kbd>⌥</kbd>-click or drag</td><td>The other way from Sync Pictures, for that click or drag</td></tr>
   </tbody>
 </table>
-<p>So a whole burst is narrowed to its best frame in one pass: keep pressing <kbd>S</kbd> on the better one. At the last shot <kbd>S</kbd> stops; if the last is the better one, <kbd>⇧S</kbd> makes it the select. The filmstrip marks the select with an “S”. With three or more photos selected, <kbd>→</kbd> and <kbd>←</kbd> step the candidate through just those. From any other view, <kbd>⌃⌘Y</kbd> switches to the Viewer in Compare, the selected photos first.</p>
+<p>With Scores on (<kbd>Q</kbd>), each side has its own panel, and the sharper of the two says “Sharper”. So a whole burst is narrowed to its best frame in one pass: keep pressing <kbd>S</kbd> on the better one. At the last shot <kbd>S</kbd> stops; if the last is the better one, <kbd>⇧S</kbd> makes it the select. The filmstrip marks the select with an “S”. With three or more photos selected, <kbd>→</kbd> and <kbd>←</kbd> step the candidate through just those. From any other view, <kbd>⌃⌘Y</kbd> switches to the Viewer in Compare, the selected photos first.</p>
 
 <h2>See several at once</h2>
 <p>Select several photos and press <kbd>Space</kbd>: the Viewer shows everything selected side by side, up to twelve, as large as they can be. Past twelve, the last place says how many more, and a click on it shows the next ones.</p>
@@ -59,7 +65,7 @@ navTitle: Photos
 <ul>
   <li><kbd>⌫</kbd> or a photo's ✕ takes it out of the selection, and the rest grow to fill the room. The tag keys and <kbd>⌘⌫</kbd> act on everything selected, as in a list.</li>
   <li>With Sync Pictures on (<kbd>L</kbd>), <kbd>Z</kbd>, <kbd>⌘+</kbd>, <kbd>⌘−</kbd> or a click zooms them all together, and a drag moves them all; hold <kbd>⌥</kbd> to zoom or move just one. <kbd>⇧Z</kbd> takes each to its next face.</li>
-  <li>Exposure Warnings (<kbd>E</kbd>) and Focus Peaking (<kbd>⌃P</kbd>) show on every photo, to compare clipping and sharpness across a burst.</li>
+  <li>Exposure Warnings (<kbd>E</kbd>), Focus Peaking (<kbd>⌃P</kbd>) and the focus point (<kbd>A</kbd>) show on every photo, to compare clipping and sharpness across a burst, and Scores (<kbd>Q</kbd>) puts a line of its own on each.</li>
   <li><kbd>⇧→</kbd> adds the next file to the selection and <kbd>⇧←</kbd> takes the last one back; <kbd>⌘</kbd>-click in the filmstrip adds or removes one, and a click there shows one alone.</li>
 </ul>
 

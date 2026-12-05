@@ -50,3 +50,29 @@ enum FaceFinder {
         return CGPoint(x: box.minX + sum.x / count * box.width, y: box.minY + sum.y / count * box.height)
     }
 }
+
+/// Finds the subjects of a picture drawn, where Vision's attention saliency says the eye goes, for ⇧Z on a picture with
+/// no face: on the Mac, nothing sent anywhere. Run off the main thread.
+enum SubjectFinder {
+    /// The subjects of `image`, upright as it is drawn, the largest first, as shares of its width and height from its
+    /// top left; none where Vision finds none or can't look.
+    nonisolated static func subjects(in image: CGImage) -> [CGRect] {
+        let request = VNGenerateAttentionBasedSaliencyImageRequest()
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        do {
+            try handler.perform([request])
+        } catch {
+            return []
+        }
+        let objects = request.results?.first?.salientObjects ?? []
+        return
+            objects
+            .map {
+                CGRect(
+                    x: $0.boundingBox.minX, y: 1 - $0.boundingBox.maxY, width: $0.boundingBox.width,
+                    height: $0.boundingBox.height)
+            }
+            .filter { $0.width > 0 && $0.height > 0 }
+            .sorted { $0.width * $0.height > $1.width * $1.height }
+    }
+}

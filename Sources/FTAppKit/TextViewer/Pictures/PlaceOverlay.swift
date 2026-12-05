@@ -30,7 +30,12 @@ final class PlaceOverlay: NSView {
     }
 
     var look = Look() {
-        didSet { if look != oldValue { lookChanged() } }
+        didSet {
+            guard look != oldValue else { return }
+            lookChanged()
+            // What the panel places at the picture's foot (Scores' line) keeps clear of the caption and the stars.
+            superview?.needsLayout = true
+        }
     }
     /// Where the picture is drawn in the panel, fitted or zoomed: what the ring goes round and the parts sit on; empty
     /// before it is drawn, when none of them shows. For a picture that can't be drawn, the room it would have.
@@ -43,6 +48,21 @@ final class PlaceOverlay: NSView {
     }
     /// The ✕ was pressed.
     var onTakeOut: () -> Void = {}
+
+    /// How high the caption's band over the picture's foot is, where captions are On Top: what is placed at the foot
+    /// (Scores' line) sits above it. 0 with the caption below, or none, or the overlay hidden.
+    var footBand: CGFloat {
+        guard !isHidden, look.captions != .none, look.captionPlace == .over else { return 0 }
+        let lines: CGFloat = look.captions == .details && !(look.details ?? "").isEmpty ? 2 : 1
+        return lines * 17 + 8
+    }
+
+    /// How wide the stars at the picture's bottom left are, with their room to the edge, where they sit on the
+    /// picture's foot (not on a caption's line): what is placed at the foot's right (Scores' line) keeps clear of them.
+    var footStarsWidth: CGFloat {
+        guard !isHidden, look.rating != nil, !(look.captions != .none && look.captionPlace == .over) else { return 0 }
+        return stars.badgeSize.width + 16
+    }
     /// Where the pointer is, in the window; nil with none over it (a window not on screen).
     var pointer: () -> NSPoint? = { nil }
     /// The pointer is over the item: its ✕ shows, lead or not (the owner, 2026-12-04, as Lightroom's Survey view has it).

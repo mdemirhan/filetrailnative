@@ -110,17 +110,21 @@ struct ViewerHeaderLayoutTests {
         header.layoutSubtreeIfNeeded()
         // Sync Pictures shows only with pictures shown together.
         #expect(!shownTool(.sync, in: header))
-        let tools = try PictureTool.allCases.filter { $0 != .sync }.map {
+        // Scores is Show in Toolbar's to tick (the owner, 2026-12-05): not on the default bar.
+        #expect(!shownTool(.scores, in: header))
+        let tools = try PictureTool.allCases.filter { $0 != .sync && $0 != .scores }.map {
             try frame("textViewer.tool.\($0.rawValue)", in: header)
         }
-        // Histogram, Warnings, Focus Peaking and Info together; Compare and Filmstrip together, a group's gap apart.
+        // Histogram, Warnings, Focus Peaking, Focus Point and Info together; Compare and Filmstrip together, a group's
+        // gap apart.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
                 && near(tools[1].maxX + style.inGroupGap, tools[2].minX)
-                && near(tools[2].maxX + style.inGroupGap, tools[3].minX))
-        #expect(near(tools[3].maxX + style.groupGap, tools[4].minX))
-        #expect(near(tools[4].maxX + style.inGroupGap, tools[5].minX))
+                && near(tools[2].maxX + style.inGroupGap, tools[3].minX)
+                && near(tools[3].maxX + style.inGroupGap, tools[4].minX))
+        #expect(near(tools[4].maxX + style.groupGap, tools[5].minX))
+        #expect(near(tools[5].maxX + style.inGroupGap, tools[6].minX))
         #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
@@ -231,7 +235,7 @@ struct ViewerHeaderLayoutTests {
         #expect(button("zoomOut")?.isEnabled == false && button("zoomIn")?.isEnabled == true)
         #expect(button("rotateRight")?.toolTip == "Rotate Right (R)")
         #expect(
-            button("zoomToFace")?.toolTip == "Zoom to Next Face (⇧Z); Option-click for the previous face"
+            button("zoomToFace")?.toolTip == "Zoom to Next Face or Subject (⇧Z); Option-click for the previous one"
                 && button("zoomToFace")?.isEnabled == true)
         button("zoomLevel")?.performClick(nil)
         button("rotateRight")?.performClick(nil)
@@ -375,7 +379,8 @@ struct ViewerHeaderLayoutTests {
         }
         #expect(view("pictureMenu", in: header)?.accessibilityLabel() == "Picture")
         #expect(header.pictureMenuTitles.contains("Rotate Right") && !header.menuTitles.contains("Rotate Right"))
-        #expect(header.menuTitles.contains("Zoom to Next Face") && !header.pictureMenuTitles.contains("Zoom In"))
+        #expect(
+            header.menuTitles.contains("Zoom to Next Face or Subject") && !header.pictureMenuTitles.contains("Zoom In"))
 
         // Several shown together: the menus, the faces, the zoom, the warnings and focus peaking; no histogram and no
         // info, which are off there (the owner, 2026-12-05).
@@ -537,17 +542,20 @@ struct ViewerHeaderLayoutTests {
         let menu = try #require(header.menu(for: event))
         #expect(
             menu.items.map(\.title) == [
-                "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
-                "Embedded JPEG", "Compare, Sync and Selection", "Compare", "Make Select",
+                "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Scores",
+                "Info over Picture", "Navigator", "Embedded JPEG", "Compare, Sync and Selection", "Compare",
+                "Make Select",
                 "Swap Select and Candidate",
-                "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
+                "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces and Subjects",
+                "Zoom to Focus Point",
+                "Zoom", "Rotate",
                 "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
             ])
         func checked(_ menu: NSMenu) -> [String] { menu.items.filter { $0.state == .on }.map(\.title) }
         #expect(
             checked(menu) == [
-                "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Compare", "Sync Pictures",
-                "Zoom to Faces", "Zoom", "Rotate", "Filmstrip",
+                "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture", "Compare",
+                "Sync Pictures", "Zoom to Faces and Subjects", "Zoom", "Rotate", "Filmstrip",
             ])
         #expect(menu.items.last?.isEnabled == false)
         let unticked = try choosing("Rotate", in: menu, of: header, from: shown.settings)

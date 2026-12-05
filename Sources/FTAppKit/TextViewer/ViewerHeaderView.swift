@@ -93,23 +93,31 @@ final class ViewerHeaderView: NSView {
 
     /// The picture's zooms, which ⋯ lists after the zoom's steps.
     static let pictureZooms: [ShortcutCommandID] = [
-        .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace,
+        .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
     ]
 
-    /// The Picture menu's tools, a group between separators each: how the picture is looked at, Compare's moves and
-    /// Sync Pictures, the selection's, the turn. What RAW files show follows them.
+    /// The Picture menu's tools, a group between separators each: how the picture is looked at, where it is in focus
+    /// and how it scores, Compare's moves and Sync Pictures, the selection's, the turn. What RAW files show follows
+    /// them.
     static let pictureMenuGroups: [[ShortcutCommandID]] = [
         [
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
             .viewerRawPreview,
         ],
+        [.viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
         [.viewerExtendSelectionRight, .viewerExtendSelectionLeft],
         [.viewerRotateRight, .viewerRotateLeft],
     ]
 
-    /// Every picture tool the two menus and the bar list, each with its state and its key (`State.tools`).
-    static let menuTools: [ShortcutCommandID] = pictureZooms + pictureMenuGroups.flatMap { $0 } + [.viewerFilmstrip]
+    /// Every picture tool the two menus and the bar list, each once, with its state and its key (`State.tools`): Zoom
+    /// to Focus Point is in both menus, with the picture's zooms in ⋯ and with the focus point in the Picture menu.
+    static let menuTools: [ShortcutCommandID] = {
+        var seen = Set<ShortcutCommandID>()
+        return (pictureZooms + pictureMenuGroups.flatMap { $0 } + [.viewerFilmstrip]).filter {
+            seen.insert($0).inserted
+        }
+    }()
 
     struct Position: Equatable {
         var index: Int
@@ -172,7 +180,7 @@ final class ViewerHeaderView: NSView {
         pictureMenuButton.isHidden ? [] : pictureMenuButton.menu?.items.map(\.title) ?? []
     }
     private let closeButton = NSButton()
-    /// Zoom to Next Face, before the zoom, for a picture: ⌥-click for the previous face, as ⌥⇧Z is.
+    /// Zoom to Next Face or Subject, before the zoom, for a picture: ⌥-click for the previous one, as ⌥⇧Z is.
     private let facesButton = NSButton()
     /// Zoom Out, the zoom (100% or Fit, as Z), Zoom In: for a picture, a PDF or a document that zooms.
     private let zoomOutButton = NSButton()
@@ -213,6 +221,8 @@ final class ViewerHeaderView: NSView {
         case .histogram: toolButtons[.histogram].map { [$0] } ?? []
         case .exposureWarnings: toolButtons[.exposureWarnings].map { [$0] } ?? []
         case .focusPeaking: toolButtons[.focusPeaking].map { [$0] } ?? []
+        case .focusPoint: toolButtons[.focusPoint].map { [$0] } ?? []
+        case .scores: toolButtons[.scores].map { [$0] } ?? []
         case .info: toolButtons[.info].map { [$0] } ?? []
         case .compare: toolButtons[.compare].map { [$0] } ?? []
         case .sync: toolButtons[.sync].map { [$0] } ?? []
@@ -221,7 +231,7 @@ final class ViewerHeaderView: NSView {
         case .zoom: zoomGroup
         case .rotate: rotateGroup
         case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
-            .swapCompare, .extendSelection, .nextAfterTagKey:
+            .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom:
             itemButtons[item] ?? []
         }
     }
@@ -233,10 +243,10 @@ final class ViewerHeaderView: NSView {
     /// clusters. The menus are one of their own.
     private func cluster(_ item: ViewerToolbarItem) -> Int {
         switch item {
-        case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview: 0
+        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview: 0
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
         case .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .filmstrip, .nextAfterTagKey: 2
-        case .faces, .zoom: 3
+        case .faces, .focusZoom, .zoom: 3
         case .rotate: 4
         }
     }
@@ -331,7 +341,8 @@ final class ViewerHeaderView: NSView {
         zoomLevelButton.action = #selector(zoomLevelPressed)
         addSubview(zoomLevelButton)
         configure(
-            facesButton, symbol: "person.crop.rectangle", tip: "Zoom to Next Face", action: #selector(facesPressed))
+            facesButton, symbol: "person.crop.rectangle", tip: "Zoom to Next Face or Subject",
+            action: #selector(facesPressed))
         makeItemButtons()
         configure(rotateLeftButton, symbol: "rotate.left", tip: "Rotate Left", action: #selector(rotateLeft))
         configure(rotateRightButton, symbol: "rotate.right", tip: "Rotate Right", action: #selector(rotateRight))
@@ -414,6 +425,11 @@ final class ViewerHeaderView: NSView {
                     .makeSelect, symbol: "checkmark.rectangle", tip: label(.viewerMakeSelect),
                     press: command(.viewerMakeSelect))
             ],
+            .focusZoom: [
+                button(
+                    .focusZoom, symbol: "plus.viewfinder", tip: label(.viewerZoomToFocusPoint),
+                    press: command(.viewerZoomToFocusPoint))
+            ],
             .swapCompare: [
                 button(
                     .swapCompare, symbol: "arrow.left.arrow.right", tip: label(.viewerSwapCompare),
@@ -465,10 +481,10 @@ final class ViewerHeaderView: NSView {
     private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
         switch item {
         case .histogram, .info, .makeSelect, .swapCompare: state.pictureBar.map { !$0.several } ?? false
-        case .exposureWarnings, .focusPeaking, .rawPreview, .compare:
+        case .exposureWarnings, .focusPeaking, .focusPoint, .scores, .rawPreview, .compare:
             state.pictureBar != nil
         // Several shown too.
-        case .faces, .navigator, .rotate, .extendSelection: state.pictureMenu
+        case .faces, .focusZoom, .navigator, .rotate, .extendSelection: state.pictureMenu
         // With two pictures or more shown together, Compare's or several selected.
         case .sync: state.tools[.viewerSyncPictures]?.enabled == true
         case .zoom: state.zoom != nil && !state.isText
@@ -505,6 +521,7 @@ final class ViewerHeaderView: NSView {
         show(.openInEditor, key: nil)
         for (item, id) in [
             (ViewerToolbarItem.makeSelect, ShortcutCommandID.viewerMakeSelect), (.swapCompare, .viewerSwapCompare),
+            (.focusZoom, .viewerZoomToFocusPoint),
         ] {
             show(item, enabled: tool(id).enabled, key: next.keys.tools[id])
         }
@@ -609,8 +626,8 @@ final class ViewerHeaderView: NSView {
         // The faces: ⌥-click is the previous face.
         facesButton.isEnabled = next.tools[.viewerZoomToFace]?.enabled ?? false
         facesButton.toolTip =
-            Tooltips.format("Zoom to Next Face", shortcutLabel: next.keys.tools[.viewerZoomToFace])
-            + "; Option-click for the previous face"
+            Tooltips.format("Zoom to Next Face or Subject", shortcutLabel: next.keys.tools[.viewerZoomToFace])
+            + "; Option-click for the previous one"
         // Each item ticked where it applies; the zoom's three also with `showZoom`, which a zoom alone changes.
         let ticked = ViewerToolbar.shown(next.settings.toolbarItems)
         for item in ViewerToolbarItem.allCases {
@@ -972,14 +989,17 @@ final class ViewerHeaderView: NSView {
             }
         }
         // Focus Peaking first, then the buttons Show in Toolbar adds to the default's, Rotate, text's buttons, the
-        // zoom's steps, the faces, the zoom, Source or Preview, the badge, Find, the picture's tools, Sync Pictures, the filmstrip,
-        // Compare, the file's tags with its stars, the place among the folder's files and its steps.
+        // zoom's steps, the faces, the zoom, Source or Preview, the badge, Find, the picture's tools (the focus point
+        // first), Sync Pictures, the filmstrip, Compare, the file's tags with its stars, the place among the folder's
+        // files and its steps.
         let leftOut: [[NSView]] = [
-            controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.makeSelect),
+            controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.scores),
+            controls(.focusZoom), controls(.makeSelect),
             controls(.swapCompare), controls(.extendSelection), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
             controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],
-            [previewSwitch], [spinner, badge], controls(.find), controls(.info), controls(.exposureWarnings),
+            [previewSwitch], [spinner, badge], controls(.find), controls(.focusPoint), controls(.info),
+            controls(.exposureWarnings),
             controls(.histogram), controls(.sync), controls(.filmstrip), controls(.compare), [tagsView, ratingLabel],
             [positionLabel],
             [previousButton, nextButton],

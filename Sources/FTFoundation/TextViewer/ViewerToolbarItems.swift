@@ -16,13 +16,13 @@ public enum ViewerFileKind: Sendable, Equatable, CaseIterable {
 /// case order is the bar's order from left to right, and Show in Toolbar's within each section.
 public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable {
     // The picture's tools.
-    case histogram, exposureWarnings, focusPeaking, info, navigator, rawPreview
+    case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, navigator, rawPreview
     // Text's.
     case find, wrapLines, lineNumbers, textSize, openInEditor
     // Compare's, Sync Pictures and the selection's, then what every file in the Viewer has.
     case compare, makeSelect, swapCompare, sync, extendSelection, filmstrip, nextAfterTagKey
     // The zoom and the turn.
-    case faces, zoom, rotate
+    case faces, focusZoom, zoom, rotate
 
     /// Its name in Show in Toolbar.
     public var label: String {
@@ -30,6 +30,8 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .histogram: "Histogram"
         case .exposureWarnings: "Exposure Warnings"
         case .focusPeaking: "Focus Peaking"
+        case .focusPoint: "Focus Point"
+        case .scores: "Scores"
         case .info: "Info over Picture"
         case .navigator: "Navigator"
         case .rawPreview: "Embedded JPEG"
@@ -45,7 +47,8 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .extendSelection: "Extend Selection"
         case .filmstrip: "Filmstrip"
         case .nextAfterTagKey: "Show Next File After a Tag Key"
-        case .faces: "Zoom to Faces"
+        case .faces: "Zoom to Faces and Subjects"
+        case .focusZoom: "Zoom to Focus Point"
         case .zoom: "Zoom"
         case .rotate: "Rotate"
         }
@@ -54,8 +57,8 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     /// The kinds of file whose bar it can be on, and whose Show in Toolbar lists it.
     public var kinds: Set<ViewerFileKind> {
         switch self {
-        case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview, .compare, .makeSelect,
-            .swapCompare, .sync, .extendSelection, .faces, .rotate:
+        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
+            .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .faces, .focusZoom, .rotate:
             [.picture]
         case .wrapLines, .lineNumbers, .textSize: [.text]
         // And a document Quick Look shows with text to find in it.
@@ -68,10 +71,12 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         }
     }
 
-    /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, Compare,
-    /// Sync Pictures and the filmstrip, the faces, the zoom and the turn.
+    /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, the focus
+    /// point among them (the owner, 2026-12-05; Scores and Zoom to Focus Point are left to Show in Toolbar, the bar
+    /// being full), Compare, Sync Pictures and the filmstrip, the faces, the zoom and the turn.
     public static let defaults: Set<ViewerToolbarItem> = [
-        .histogram, .exposureWarnings, .focusPeaking, .info, .compare, .sync, .filmstrip, .faces, .zoom, .rotate,
+        .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .compare, .sync, .filmstrip, .faces, .zoom,
+        .rotate,
     ]
 }
 
@@ -84,11 +89,12 @@ public struct ViewerToolbarSection: Sendable, Equatable {
     public static let all: [ViewerToolbarSection] = [
         ViewerToolbarSection(
             title: "Picture Tools",
-            items: [.histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview]),
+            items: [.histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview]
+        ),
         ViewerToolbarSection(
             title: "Compare, Sync and Selection", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSelection]),
         ViewerToolbarSection(title: "Text", items: [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor]),
-        ViewerToolbarSection(title: "Zoom and Turn", items: [.faces, .zoom, .rotate]),
+        ViewerToolbarSection(title: "Zoom and Turn", items: [.faces, .focusZoom, .zoom, .rotate]),
         ViewerToolbarSection(title: "Every File", items: [.filmstrip, .nextAfterTagKey]),
     ]
 

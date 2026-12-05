@@ -208,12 +208,17 @@
           {
             "group": "photos",
             "shortcut": "Shift+Z",
-            "description": "Zoom the picture in a file shown to its next face’s eyes, keeping its zoom"
+            "description": "Zoom the picture to its next face’s eyes, or its next subject where it has none"
           },
           {
             "group": "photos",
             "shortcut": "Option+Shift+Z",
-            "description": "Zoom the picture in a file shown to its previous face’s eyes, keeping its zoom"
+            "description": "Zoom the picture to its previous face’s eyes, or its previous subject"
+          },
+          {
+            "group": "photos",
+            "shortcut": "Shift+A",
+            "description": "Zoom the picture in a file shown to where its camera focused, at the zoom Z uses"
           },
           {
             "group": "photos",
@@ -231,6 +236,16 @@
             "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
           },
           {"group": "photos", "shortcut": "Ctrl+P", "description": "Mark the edges in focus over the picture in green"},
+          {
+            "group": "photos",
+            "shortcut": "A",
+            "description": "Show or hide where the camera focused, over the picture"
+          },
+          {
+            "group": "photos",
+            "shortcut": "Q",
+            "description": "Show or hide the sharpness, faces, closed eyes and quality of the pictures shown"
+          },
           {
             "group": "photos",
             "shortcut": "I",
@@ -1640,12 +1655,17 @@
           {
             "group": "photos",
             "shortcut": "Shift+Z",
-            "description": "Zoom the picture in a file shown to its next face’s eyes, keeping its zoom"
+            "description": "Zoom the picture to its next face’s eyes, or its next subject where it has none"
           },
           {
             "group": "photos",
             "shortcut": "Option+Shift+Z",
-            "description": "Zoom the picture in a file shown to its previous face’s eyes, keeping its zoom"
+            "description": "Zoom the picture to its previous face’s eyes, or its previous subject"
+          },
+          {
+            "group": "photos",
+            "shortcut": "Shift+A",
+            "description": "Zoom the picture in a file shown to where its camera focused, at the zoom Z uses"
           },
           {
             "group": "photos",
@@ -1663,6 +1683,16 @@
             "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
           },
           {"group": "photos", "shortcut": "Ctrl+P", "description": "Mark the edges in focus over the picture in green"},
+          {
+            "group": "photos",
+            "shortcut": "A",
+            "description": "Show or hide where the camera focused, over the picture"
+          },
+          {
+            "group": "photos",
+            "shortcut": "Q",
+            "description": "Show or hide the sharpness, faces, closed eyes and quality of the pictures shown"
+          },
           {
             "group": "photos",
             "shortcut": "I",

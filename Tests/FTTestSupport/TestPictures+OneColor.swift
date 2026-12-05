@@ -35,6 +35,8 @@ extension TestPictures {
         public var iso = 100
         public var focalLength = 35.0
         public var taken = "2026:05:01 10:20:30"
+        /// EXIF's SubjectArea, where the camera focused, in the picture's pixels; none written when nil.
+        public var subjectArea: [Int]?
 
         public init() {}
     }
@@ -74,6 +76,11 @@ extension TestPictures {
                 kCGImagePropertyExifFocalLength: exif.focalLength,
                 kCGImagePropertyExifDateTimeOriginal: exif.taken,
             ]
+            if let area = exif.subjectArea {
+                var dictionary = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+                dictionary[kCGImagePropertyExifSubjectArea] = area
+                properties[kCGImagePropertyExifDictionary] = dictionary
+            }
         }
         CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { return nil }

@@ -156,6 +156,19 @@ final class ViewerImageView: NSScrollView {
         return convert(canvas.bounds, from: canvas).intersection(bounds)
     }
 
+    /// `share`, a box of the picture upright as shares of its width and height from its top left, where it is drawn in
+    /// this view now, turned and zoomed as the picture is: outside the view where that part of the picture isn't
+    /// shown.
+    func rect(ofUprightShare share: CGRect) -> NSRect {
+        let one = rotation.shown(CGPoint(x: share.minX, y: share.minY))
+        let other = rotation.shown(CGPoint(x: share.maxX, y: share.maxY))
+        let size = canvas.bounds.size
+        let turned = NSRect(
+            x: min(one.x, other.x) * size.width, y: min(one.y, other.y) * size.height,
+            width: abs(one.x - other.x) * size.width, height: abs(one.y - other.y) * size.height)
+        return convert(turned, from: canvas)
+    }
+
     /// Shows `picture`, `pixelSize` pixels upright, as it opens, or at `kept`, the zoom the picture before it had; the
     /// rotation goes back upright.
     func show(_ picture: DecodedPicture?, pixelSize: NSSize, kept: Fit, scale: CGFloat) {

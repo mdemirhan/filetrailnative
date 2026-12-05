@@ -43,14 +43,14 @@ extension TextViewerController {
         return pictures.applies(command, canCompare: command == .viewerCompare && canCompare())
     }
 
-    /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, L, R and ⇧R, ⇧→ and ⇧←, the navigator and the
-    /// filmstrip. False when it doesn't apply now, for the key to beep.
+    /// Runs a picture tool's command: Z, ⇧Z, ⇧A, J, H, E, ⌃P, A, Q, I, C, L, R and ⇧R, ⇧→ and ⇧←, the navigator and
+    /// the filmstrip. False when it doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
         switch command {
-        case .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerFilmstrip,
-            .viewerSyncPictures:
+        case .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores,
+            .viewerInfo, .viewerFilmstrip, .viewerSyncPictures:
             guard let tool = PictureTool.allCases.first(where: { $0.command == command }) else { return false }
             var next = settings
             next.pictureTools[tool].toggle()

@@ -212,3 +212,142 @@ final class PictureCaption: PictureHUD {
 
     var fittingWidth: CGFloat { ceil(text.intrinsicContentSize.width) + 20 }
 }
+
+/// What Scores says of the picture (Q): as a panel at its top right, under the histogram, with the picture shown
+/// alone and in Compare (each half its own, "Sharper" on the sharper); as one line at its foot's right among several
+/// shown, where a panel would cover a small place, as the histogram would. "Scoring…" until its scores come.
+final class PictureScoresView: PictureHUD {
+    /// The panel's width, and the height of its title and of each of its lines.
+    static let width: CGFloat = 244
+    private static let titleHeight: CGFloat = 26
+    private static let lineHeight: CGFloat = 19
+
+    private lazy var title = label(12, .semibold)
+    private lazy var sharper = label(11, .semibold)
+    private lazy var names = (0..<4).map { _ in label(12) }
+    private lazy var values = (0..<4).map { _ in label(12) }
+    private let bar = ScoreBar()
+    /// The one line among several shown, and "Scoring…".
+    private lazy var line = label(12)
+
+    /// The scores shown; nil while they are worked out.
+    private(set) var scores: PictureScores?
+    /// One line, among several shown; else the panel.
+    private(set) var isLine = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setAccessibilityIdentifier("textViewer.scores")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        title.stringValue = "Scores"
+        sharper.stringValue = "Sharper"
+        sharper.textColor = .controlAccentColor
+        sharper.alignment = .right
+        sharper.isHidden = true
+        for (name, text) in zip(names, ["Sharpness", "Quality", "Faces", "Eyes closed"]) {
+            name.stringValue = text
+            name.textColor = .secondaryLabelColor
+        }
+        addSubview(bar)
+        line.textColor = .labelColor
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Shows `scores`, nil while they are worked out, on one line (`isLine`) or as the panel; `isSharper`: the
+    /// sharper of Compare's two.
+    func show(_ scores: PictureScores?, isLine: Bool, isSharper: Bool) {
+        self.scores = scores
+        self.isLine = isLine
+        sharper.isHidden = !isSharper || isLine || scores == nil
+        let panel = !isLine && scores != nil
+        title.isHidden = isLine
+        for view in names + values + [bar] as [NSView] { view.isHidden = !panel }
+        line.isHidden = panel
+        if let scores {
+            values[0].stringValue = "\(scores.sharpness) \(scores.sharpnessWord)"
+            bar.score = scores.sharpness
+            values[1].stringValue = scores.quality.map(String.init) ?? "—"
+            values[2].stringValue = scores.faces.isEmpty ? "None" : "\(scores.faces.count)"
+            values[3].stringValue = scores.eyesClosed > 0 ? "\(scores.eyesClosed) of \(scores.faces.count)" : "None"
+            values[3].textColor = scores.eyesClosed > 0 ? .systemOrange : .labelColor
+            // No faces, no closed eyes to tell of.
+            names[3].isHidden = !panel || scores.faces.isEmpty
+            values[3].isHidden = names[3].isHidden
+            line.stringValue = scores.line
+        } else {
+            line.stringValue = "Scoring…"
+        }
+        line.textColor = scores == nil ? .secondaryLabelColor : .labelColor
+        setAccessibilityLabel(scores.map { Self.spoken($0, isSharper: isSharper && !isLine) } ?? "Scoring")
+        needsLayout = true
+    }
+
+    /// What VoiceOver says of `scores`: every line of the panel, and "Sharper" where it says so.
+    static func spoken(_ scores: PictureScores, isSharper: Bool) -> String {
+        var parts = ["Scores", "Sharpness \(scores.sharpness), \(scores.sharpnessWord)"]
+        if let quality = scores.quality { parts.append("Quality \(quality)") }
+        let count = scores.faces.count
+        parts.append(count == 0 ? "No faces" : count == 1 ? "1 face" : "\(count) faces")
+        if !scores.faces.isEmpty {
+            parts.append(scores.eyesClosed > 0 ? "\(scores.eyesClosed) with eyes closed" : "No eyes closed")
+        }
+        if isSharper { parts.append("Sharper") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// The size it takes: the panel's, or the line's.
+    var wantedSize: NSSize {
+        if isLine || scores == nil {
+            let width = ceil(line.intrinsicContentSize.width) + 20
+            return isLine ? NSSize(width: width, height: 25) : NSSize(width: Self.width, height: 25 + Self.titleHeight)
+        }
+        let lines = scores?.faces.isEmpty == false ? 4 : 3
+        return NSSize(width: Self.width, height: Self.titleHeight + CGFloat(lines) * Self.lineHeight + 10)
+    }
+
+    override func layout() {
+        super.layout()
+        if isLine {
+            line.frame = NSRect(x: 10, y: 4, width: max(0, bounds.width - 20), height: 17)
+            return
+        }
+        let sharperWidth = ceil(sharper.intrinsicContentSize.width)
+        sharper.frame = NSRect(x: bounds.width - 12 - sharperWidth, y: 8, width: sharperWidth, height: 17)
+        title.frame = NSRect(x: 12, y: 8, width: max(0, sharper.frame.minX - 20), height: 17)
+        if scores == nil {
+            line.frame = NSRect(x: 12, y: Self.titleHeight + 2, width: bounds.width - 24, height: 17)
+            return
+        }
+        // The names in a column, the values in the next; Sharpness's bar before its value.
+        let valuesLeft: CGFloat = 96
+        let barWidth: CGFloat = 56
+        for index in 0..<4 {
+            let top = Self.titleHeight + CGFloat(index) * Self.lineHeight
+            names[index].frame = NSRect(x: 12, y: top, width: valuesLeft - 16, height: 17)
+            let left = index == 0 ? valuesLeft + barWidth + 8 : valuesLeft
+            values[index].frame = NSRect(x: left, y: top, width: bounds.width - left - 12, height: 17)
+        }
+        bar.frame = NSRect(x: valuesLeft, y: Self.titleHeight + 6, width: barWidth, height: 6)
+    }
+}
+
+/// A score from 0 to 100 as a bar: green for Sharp, yellow for Soft, orange for Blurry, with the word beside it.
+private final class ScoreBar: NSView {
+    var score = 0 {
+        didSet { if score != oldValue { needsDisplay = true } }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let track = NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
+        NSColor.white.withAlphaComponent(0.18).setFill()
+        track.fill()
+        let filled = NSRect(
+            x: 0, y: 0, width: max(bounds.height, bounds.width * CGFloat(min(100, max(0, score))) / 100),
+            height: bounds.height)
+        let color: NSColor = score >= 60 ? .systemGreen : score >= 35 ? .systemYellow : .systemOrange
+        color.setFill()
+        NSBezierPath(roundedRect: filled, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+    }
+}

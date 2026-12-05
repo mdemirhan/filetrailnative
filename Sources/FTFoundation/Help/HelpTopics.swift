@@ -743,7 +743,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Faces",
                             description:
-                                "{viewerZoomToFace} zooms the picture to the next face’s eyes, and {viewerZoomToPreviousFace} to the one before."
+                                "{viewerZoomToFace} zooms the picture to the next face’s eyes, and {viewerZoomToPreviousFace} to the one before; a picture with no face, to its subjects."
                         ),
                         HelpRow(
                             label: "Histogram and exposure",
@@ -751,6 +751,16 @@ extension HelpContent {
                                 "{viewerHistogram} shows the histogram; {viewerExposureWarnings} marks blown highlights in red and blocked shadows in blue."
                         ),
                         HelpRow(label: "Focus", description: "{viewerFocusPeaking} marks the edges in focus in green."),
+                        HelpRow(
+                            label: "Focus point",
+                            description:
+                                "{viewerFocusPoint} marks where the camera focused, as Sony ARW and JPEG, Canon CR2 and JPEG, and iPhone files record it; {viewerZoomToFocusPoint} zooms there."
+                        ),
+                        HelpRow(
+                            label: "Scores",
+                            description:
+                                "{viewerScores} scores the pictures shown: how sharp each is where it matters, its faces with closed eyes in orange, and its quality."
+                        ),
                         HelpRow(
                             label: "Info",
                             description: "{viewerInfo} shows the camera, lens, exposure and time over the picture."),
@@ -1211,10 +1221,13 @@ extension HelpContent {
             group: .photos, .command(.viewerZoom200), "Show the picture, PDF or document in the viewer at 200%"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoomToFace),
-            "Zoom the picture in a file shown to its next face’s eyes, keeping its zoom"),
+            "Zoom the picture to its next face’s eyes, or its next subject where it has none"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoomToPreviousFace),
-            "Zoom the picture in a file shown to its previous face’s eyes, keeping its zoom"),
+            "Zoom the picture to its previous face’s eyes, or its previous subject"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerZoomToFocusPoint),
+            "Zoom the picture in a file shown to where its camera focused, at the zoom Z uses"),
         HelpShortcutItem(
             group: .photos, .command(.viewerRawPreview),
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
@@ -1225,6 +1238,11 @@ extension HelpContent {
             "Mark the picture’s blown highlights in red and blocked shadows in blue"),
         HelpShortcutItem(
             group: .photos, .command(.viewerFocusPeaking), "Mark the edges in focus over the picture in green"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerFocusPoint), "Show or hide where the camera focused, over the picture"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerScores),
+            "Show or hide the sharpness, faces, closed eyes and quality of the pictures shown"),
         HelpShortcutItem(
             group: .photos, .command(.viewerInfo),
             "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
