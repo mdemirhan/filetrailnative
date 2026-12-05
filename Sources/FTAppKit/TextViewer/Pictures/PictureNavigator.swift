@@ -17,12 +17,34 @@ enum PictureNavigatorGeometry {
 
     /// The overview's size for a picture `shown` on screen in a pane of `room`, or nil when the pane is too small.
     static func overviewSize(shown: CGSize, room: CGSize) -> CGSize? {
-        guard shown.width > 0, shown.height > 0 else { return nil }
         let longest = min(longestSide, min(room.width, room.height) * roomShare)
         guard longest >= shortestLongSide else { return nil }
+        return overviewSize(shown: shown, longest: longest)
+    }
+
+    /// The overview's size for a picture `shown` on screen, its longest side `longest`: the picture's shape, wide for a
+    /// landscape, tall for a portrait.
+    static func overviewSize(shown: CGSize, longest: CGFloat) -> CGSize? {
+        guard shown.width > 0, shown.height > 0, longest > 0 else { return nil }
         let scale = longest / max(shown.width, shown.height)
         return CGSize(
             width: max(1, (shown.width * scale).rounded()), height: max(1, (shown.height * scale).rounded()))
+    }
+
+    /// Pictures shown together have overviews of one longest side (the owner, 2026-12-05): `roomShare` of the
+    /// smallest place's shorter side, kept between these, so every picture zoomed shows its navigator, all alike, the
+    /// small places not swamped; a picture alone, or in Compare, takes its own share of its pane.
+    static let togetherShortest: CGFloat = 56
+    static let togetherLongest: CGFloat = 120
+    /// The most of a place's shorter side the overview may take: a smallest place too small for `togetherShortest`
+    /// by it has none on any picture.
+    static let togetherMostShare: CGFloat = 0.45
+
+    /// The longest side of the overviews of pictures shown together, `side` the smallest place's shorter side; nil
+    /// where that place can't hold the shortest, and none shows.
+    static func sharedLongest(smallestSide side: CGFloat) -> CGFloat? {
+        guard side > 0, togetherShortest <= side * togetherMostShare else { return nil }
+        return min(togetherLongest, max(togetherShortest, side * roomShare))
     }
 
     /// The part on screen, `visible` in the picture's points (as the picture's view has them, from its top left), as a
@@ -117,6 +139,12 @@ final class PictureNavigatorView: PictureHUD {
     /// The panel's size for a picture `shown` points on screen in a pane of `room`; nil when it has no room.
     static func panelSize(shown: CGSize, room: CGSize) -> CGSize? {
         guard let size = PictureNavigatorGeometry.overviewSize(shown: shown, room: room) else { return nil }
+        return CGSize(width: size.width + 2 * inset, height: size.height + 2 * inset)
+    }
+
+    /// The panel's size for a picture `shown` points on screen, its overview's longest side `longest`.
+    static func panelSize(shown: CGSize, longest: CGFloat) -> CGSize? {
+        guard let size = PictureNavigatorGeometry.overviewSize(shown: shown, longest: longest) else { return nil }
         return CGSize(width: size.width + 2 * inset, height: size.height + 2 * inset)
     }
 

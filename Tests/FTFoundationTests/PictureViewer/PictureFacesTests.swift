@@ -26,18 +26,17 @@ struct PictureFacesTests {
         #expect(PictureFaces.ordered([apart, small]) == [small, apart])
     }
 
-    // From none to the first, or back to the last; on round from the last to the first and back; no face, none.
-    @Test func theWalkGoesRound() {
-        #expect(PictureFaces.step(from: nil, by: 1, count: 3) == 0)
-        #expect(PictureFaces.step(from: nil, by: -1, count: 3) == 2)
-        #expect(PictureFaces.step(from: 0, by: 1, count: 3) == 1)
-        #expect(PictureFaces.step(from: 2, by: 1, count: 3) == 0)
-        #expect(PictureFaces.step(from: 0, by: -1, count: 3) == 2)
-        #expect(PictureFaces.step(from: 1, by: -1, count: 3) == 0)
-        #expect(PictureFaces.step(from: 0, by: 1, count: 1) == 0)
-        // A rank past the faces found (a candidate with fewer) starts again.
-        #expect(PictureFaces.step(from: 4, by: 1, count: 3) == 0)
-        #expect(PictureFaces.step(from: nil, by: 1, count: 0) == nil)
+    // The walk counts its steps: the first forward is 0, the first back -1; each picture takes the face at the step
+    // round its own faces, the last going back from the first; no face, none.
+    @Test func theWalkGoesRoundEachPicturesFaces() {
+        #expect(PictureFaces.walk(from: nil, by: 1) == 0 && PictureFaces.walk(from: nil, by: -1) == -1)
+        #expect(PictureFaces.walk(from: 2, by: 1) == 3 && PictureFaces.walk(from: 0, by: -1) == -1)
+        // Presses that came together: two forward from the start, the second face; two back, the one before the last.
+        #expect(PictureFaces.walk(from: nil, by: 2) == 1 && PictureFaces.walk(from: nil, by: -2) == -2)
+        #expect((0..<5).map { PictureFaces.index(at: $0, count: 3) } == [0, 1, 2, 0, 1])
+        #expect((0..<3).map { PictureFaces.index(at: $0, count: 1) } == [0, 0, 0])
+        #expect(PictureFaces.index(at: -1, count: 3) == 2 && PictureFaces.index(at: -4, count: 3) == 2)
+        #expect(PictureFaces.index(at: 0, count: 0) == nil)
     }
 
     // Centered on the eyes where they were found, else the face's middle; in the picture as it shows, turned.
@@ -84,14 +83,6 @@ struct PictureFacesTests {
         let near = face(0.41, 0.4, 0.1, eyes: CGPoint(x: 0.46, y: 0.45))
         #expect(PictureFaces.match(middle, among: [moved, near]) == near)
         #expect(PictureFaces.match(middle, among: []) == nil)
-    }
-
-    // The walk goes on in another picture from its face nearest the one it was on, however far.
-    @Test func theWalkGoesOnFromTheNearestFace() {
-        let faces = [face(0.1, 0.4, 0.1), face(0.4, 0.4, 0.1), face(0.7, 0.4, 0.1)]
-        #expect(PictureFaces.nearest(to: CGPoint(x: 0.5, y: 0.1), among: faces) == 1)
-        #expect(PictureFaces.nearest(to: CGPoint(x: 0.95, y: 0.9), among: faces) == 2)
-        #expect(PictureFaces.nearest(to: CGPoint(x: 0.5, y: 0.5), among: []) == nil)
     }
 
     // In Compare each picture is centered on its own face, its eyes: the subject that moved lines up.

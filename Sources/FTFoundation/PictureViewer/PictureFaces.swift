@@ -42,29 +42,33 @@ public enum PictureFaces {
         }
     }
 
-    /// The rank a step of `step` (1 the next, -1 the one before) goes to from `rank` among `count` faces, round from
-    /// the last to the first and back (the owner, 2026-12-04): from none, the first, or the last going back. None
-    /// without a face.
-    public static func step(from rank: Int?, by step: Int, count: Int) -> Int? {
-        guard count > 0 else { return nil }
-        guard let rank, rank < count else { return step < 0 ? count - 1 : 0 }
-        return ((rank + step) % count + count) % count
+    /// The walk's step after `step` more from `from` (nil before it): the first step forward is 0, the first back -1,
+    /// so two forward from the start are at 1.
+    public static func walk(from: Int?, by step: Int) -> Int {
+        guard let from else { return step > 0 ? step - 1 : step }
+        return from + step
     }
 
-    /// The place among `faces` of the one whose eyes are nearest `point`, a share of the picture's width and height,
-    /// however far: where the walk goes on from when another picture guides it (Make Select, another picture made the
-    /// lead among several shown). None without a face.
-    public static func nearest(to point: CGPoint, among faces: [PictureFace]) -> Int? {
-        faces.indices.min { one, other in
-            distance(faces[one].target, point) < distance(faces[other].target, point)
-        }
+    /// The place among `count` faces of a walk at `step`, round from the last to the first and back; nil with none.
+    public static func index(at step: Int, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        return (step % count + count) % count
+    }
+
+    /// The face of a picture shown with the guide that ⇧Z's walk at `step` goes to, `faces` the picture's own (the
+    /// owner, 2026-12-05): the one in the spot of the guide's `face` (`match`), as a subject in a burst stands in the
+    /// same place whether or not each frame's every face was found; else its own face at the walk's step, round its
+    /// own faces, so every picture with a face shows one; none for a picture with none, which goes to the guide's spot.
+    public static func face(at step: Int, guideFace face: PictureFace?, among faces: [PictureFace]) -> PictureFace? {
+        if let face, let same = match(face, among: faces) { return same }
+        return index(at: step, count: faces.count).map { faces[$0] }
     }
 
     /// The face of another picture shown with the guide's that is the same person as `face` (the owner, 2026-12-04,
     /// replacing the face of the same rank, which a face missed in one picture moved on by one for every face after
     /// it): of `faces`, the one whose eyes are nearest `face`'s, by the share of each picture's width and height, and
     /// no further from them across than the wider of the two faces and up or down than the taller. None nearer: the
-    /// picture follows the guide where Sync Pictures puts it.
+    /// picture goes to its own face at the walk's step (`face(at:guideFace:among:)`).
     public static func match(_ face: PictureFace, among faces: [PictureFace]) -> PictureFace? {
         var best: (face: PictureFace, distance: CGFloat)?
         for other in faces {
@@ -78,11 +82,6 @@ public enum PictureFaces {
             if distance < best?.distance ?? .infinity { best = (other, distance) }
         }
         return best?.face
-    }
-
-    private static func distance(_ one: CGPoint, _ other: CGPoint) -> CGFloat {
-        let (x, y) = (one.x - other.x, one.y - other.y)
-        return x * x + y * y
     }
 
     /// The middle of what shows, as a share of the picture as it shows turned by `rotation`, to center `face`.

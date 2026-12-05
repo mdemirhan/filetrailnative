@@ -38,9 +38,9 @@ final class ViewerPictures {
     /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
     /// once it is drawn: the two go on as they were shown.
     private var selectView: SelectView?
-    /// The face ⇧Z went to last in the picture guiding the walk, nil before it or once the guide fits again.
+    /// Where ⇧Z's walk through the faces is, nil before it, once the guide fits again, or once other pictures show.
     private(set) var faceWalk: FaceWalk?
-    /// The place of that face among the guide's faces.
+    /// The place among the guide's faces of the face it went to last.
     var faceRank: Int? { faceWalk?.rank }
     /// ⇧Z looking for faces.
     private var facesWork: Task<Void, Never>?
@@ -121,7 +121,7 @@ final class ViewerPictures {
         candidate.onFirstDrawn = { [weak self] in
             guard let self, self.isComparing else { return }
             self.openSynced(self.candidate)
-            // A step of the candidate goes to its own face nearest the select's, while the select is on its face.
+            // A step of the candidate goes to its face for the walk's count, while the select is on its face.
             self.centerOnOwnFace(self.candidate)
         }
         main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
@@ -160,9 +160,10 @@ final class ViewerPictures {
     ) {
         if !again, !keepsCompare, isComparing { endCompare() }
         if !again {
-            // Make Select and Swap go on from the new select's face nearest the one the walk was on.
+            // Make Select and Swap go on with the walk, the new select at its face for the walk's step.
             if !keepsCompare { faceWalk = nil }
             facesWork?.cancel()
+            facePresses = 0
         }
         // Taken before the slot shows the new select, which may come at once from what is kept of it; one not drawn yet
         // (a link's original found as it is read) keeps what was taken as it was begun.
@@ -439,15 +440,25 @@ final class ViewerPictures {
 
     // MARK: Faces and Sync Pictures
 
-    /// The face ⇧Z went to last in the picture guiding the walk, and its place among that picture's faces.
+    /// Where ⇧Z's walk is: how many steps it has gone (back below 0), the face the guide went to and its place among
+    /// the guide's faces (none for a guide with none), and the pictures it walks, which another set starts over.
     struct FaceWalk: Equatable {
-        var face: PictureFace
-        var rank: Int
+        var step: Int
+        var face: PictureFace?
+        var rank: Int?
+        var pictures: Set<DiskPath>
+    }
+
+    /// The pictures ⇧Z walks over several shown, another set of which starts the walk over; none alone and in Compare,
+    /// where the walk goes on as the candidate steps and through Make Select and Swap, and another file shown starts it
+    /// over (`show`).
+    private var walkedPictures: Set<DiskPath> {
+        showsSeveral ? Set(shownTogether.compactMap(\.path).map(DiskPath.init)) : []
     }
 
     /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04), the picture Z zooms (`zoomTarget`): the
     /// select, or the lead among several shown (the first drawn where the lead is no picture), the others going to
-    /// their own face nearest its face; with Sync Pictures off, the one the keys act on alone.
+    /// their face for the walk's count; with Sync Pictures off, the one the keys act on alone.
     private var faceGuide: PictureSlot? { syncs ? zoomTarget : keyTarget }
 
     /// The pictures drawn that follow the guide to their own faces with Sync Pictures on: Compare's candidate,
@@ -464,26 +475,43 @@ final class ViewerPictures {
         return isComparing ? candidate : main
     }
 
-    /// ⇧Z and ⌥⇧Z: the guide's next face, or the one before, centered on its eyes, round from the last to the first
+    /// ⇧Z and ⌥⇧Z: a step on through the faces, or back, centered on their eyes, round from the last to the first
     /// and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane,
-    /// else 100% (`ViewerImageView.zoomTarget`). In Compare and with several shown, with Sync Pictures on, each other picture goes
-    /// to its own face nearest the guide's, so a subject that moved lines up, and they then move together with the
-    /// differences kept; one with no face near goes to the guide's place. The guide with no face: a beep.
+    /// else 100% (`ViewerImageView.zoomTarget`). The guide goes to its own face at the walk's step; in Compare and with
+    /// several shown, with Sync Pictures on, each other picture to its face in the spot of the guide's, else its own
+    /// face at the walk's step, else the guide's spot (`PictureFaces.face(at:guideFace:among:)`, the owner, 2026-12-05), and they
+    /// then move together with the differences kept. No face in any picture walked: a beep.
     func zoomToFace(by step: Int) {
         guard let guide = faceGuide, guide.drawn != nil else { return faceBeep() }
         // Fitted again since (Z, a click): the walk starts over.
         if guide.imageView.fit != .none { faceWalk = nil }
+        // Presses made before the faces are found add up: each is a step, however fast they come; those made for
+        // another guide (the lead moved meanwhile) are let go.
         facesWork?.cancel()
+        if facePressesGuide != ObjectIdentifier(guide) { facePresses = 0 }
+        facePressesGuide = ObjectIdentifier(guide)
+        facePresses += step
         let shown = [guide] + faceFollowers(of: guide)
         let paths = shown.map(\.path)
+        let zoomed = guide.imageView.fit == .none
         facesWork = Task { [weak self] in
             let found = await Self.faces(of: shown)
-            guard let self, !Task.isCancelled, self.faceGuide === guide,
-                paths.elementsEqual(shown.map(\.path), by: Self.same)
-            else { return }
-            self.goToFace(by: step, in: shown, found: found)
+            guard let self, !Task.isCancelled else { return }
+            let steps = self.facePresses
+            self.facePresses = 0
+            // Fitted again (Z, a click) while the faces were looked for: the fit stands.
+            guard self.faceGuide === guide, paths.elementsEqual(shown.map(\.path), by: Self.same), steps != 0,
+                !zoomed || guide.imageView.fit == .none
+            else {
+                return
+            }
+            self.goToFace(by: steps, in: shown, found: found)
         }
     }
+
+    /// The steps of ⇧Z and ⌥⇧Z pressed since the faces were last gone to, and the guide they were pressed for.
+    private var facePresses = 0
+    private var facePressesGuide: ObjectIdentifier?
 
     /// The faces of each of `slots`, looked for side by side.
     private static func faces(of slots: [PictureSlot]) async -> [[PictureFace]] {
@@ -494,37 +522,44 @@ final class ViewerPictures {
         return found
     }
 
-    /// Goes to the face a step of `step` from the one the walk is on, among the faces of the guide, `shown`'s first;
-    /// each other of `shown` to its own face nearest it, by `found`, each slot's faces in order.
+    /// Takes the walk a step of `step` on, the guide `shown`'s first, each slot's faces in `found` in order: the guide to
+    /// its own face at the new step, where it zooms in place with none; each other as `face(at:guideFace:among:)` says.
     private func goToFace(by step: Int, in shown: [PictureSlot], found: [[PictureFace]]) {
-        guard let guide = shown.first, let faces = found.first else { return }
-        // Another guide since (Make Select, another picture made the lead): on from its face nearest.
-        let from = faceWalk.flatMap { PictureFaces.nearest(to: $0.face.target, among: faces) }
-        guard let next = PictureFaces.step(from: from, by: step, count: faces.count) else { return faceBeep() }
-        let face = faces[next]
-        faceWalk = FaceWalk(face: face, rank: next)
+        guard let guide = shown.first, let faces = found.first, found.contains(where: { !$0.isEmpty }) else {
+            return faceBeep()
+        }
+        let next = PictureFaces.walk(from: faceWalk?.step, by: step)
+        let rank = PictureFaces.index(at: next, count: faces.count)
+        let face = rank.map { faces[$0] }
+        faceWalk = FaceWalk(step: next, face: face, rank: rank, pictures: walkedPictures)
         let view = guide.imageView
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
         syncing = true
         if showsSeveral { guide.rendersRaw() }
-        view.show(place: (scale, PictureFaces.middle(of: face, turned: view.rotation)))
+        view.show(place: (scale, face.map { PictureFaces.middle(of: $0, turned: view.rotation) } ?? view.place.middle))
         for (slot, faces) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
-            // One with no face near goes to the guide's place.
-            let own = PictureFaces.match(face, among: faces)
+            // One with no face goes to the guide's spot.
+            let own = PictureFaces.face(at: next, guideFace: face, among: faces)
             let middle = own.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
             if showsSeveral { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
         }
         syncing = false
+        // A picture drawn while the faces were looked for, which opened fitted as the guide was: to its face too.
+        for slot in faceFollowers(of: guide) where !shown.contains(where: { $0 === slot }) {
+            openSynced(slot)
+            centerOnOwnFace(slot)
+        }
         stage.needsLayout = true
         onChange()
     }
 
-    /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming in among several shown):
-    /// centered on its own face nearest the guide's, once found; none near, it stays where Sync Pictures put it.
+    /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming in among several
+    /// shown): centered on its face as the walk's step has it (`PictureFaces.face(at:guideFace:among:)`), once found; with none, it
+    /// stays where Sync Pictures put it.
     private func centerOnOwnFace(_ slot: PictureSlot) {
         guard syncs, let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else {
             return
@@ -532,9 +567,10 @@ final class ViewerPictures {
         let path = slot.path
         Task { [weak self] in
             let faces = await slot.findFaces()
-            guard let self, Self.same(slot.path, path), self.faceWalk == walk, let guide = self.faceGuide,
+            guard let self, self.syncs, Self.same(slot.path, path), self.faceWalk == walk, let guide = self.faceGuide,
                 guide !== slot,
-                guide.imageView.fit == .none, let own = PictureFaces.match(walk.face, among: faces)
+                guide.imageView.fit == .none,
+                let own = PictureFaces.face(at: walk.step, guideFace: walk.face, among: faces)
             else { return }
             guard self.shownTogether.contains(where: { $0 === slot }) else { return }
             let view = slot.imageView
@@ -781,11 +817,18 @@ final class ViewerPictures {
         if !showsSeveral { faceWalk = nil }
         showsSeveral = true
         leadPath = lead
+        let pictures = entries.filter(\.isPicture).map(\.path)
+        // Another set of pictures shown (the selection changed, a page turned, one taken out) starts it over, before
+        // any picture coming in goes to its face; the lead moving among the same ones goes on with it.
+        if let walk = faceWalk, walk.pictures != Set(pictures.map(DiskPath.init)) {
+            faceWalk = nil
+            facesWork?.cancel()
+            facePresses = 0
+        }
         // The file shown alone before, hidden behind them, asks for no whole while they show.
         main.makesWholes = false
         // No file is stepped to from here: those made ready ahead are let go, those not begun never made.
         ahead = []
-        let pictures = entries.filter(\.isPicture).map(\.path)
         while severalSlots.count < pictures.count { severalSlots.append(makeSeveralSlot()) }
         // Each picture shown already keeps its slot, matched by its path; the others take the slots left.
         var free = severalSlots[...]
@@ -898,6 +941,17 @@ final class ViewerPictures {
     /// The places were laid out again: a picture whose place grew past what it was made for is made again larger.
     private func placesLaidOut() {
         for slot in severalPictures { slot.roomMayHaveGrown() }
+        // One size of navigator for every picture shown, by the smallest place (the owner, 2026-12-05).
+        let sides: [CGFloat] = severalPictures.map { slot in
+            let panel = slot.panel
+            return min(panel.bounds.width, panel.bounds.height - panel.captionBelow)
+        }
+        let smallest = sides.filter { $0 > 0 }.min()
+        let longest: CGFloat = smallest.flatMap { PictureNavigatorGeometry.sharedLongest(smallestSide: $0) } ?? 0
+        for slot in severalPictures where slot.panel.navigatorLongest != longest {
+            slot.panel.navigatorLongest = longest
+            slot.navigatorRoomChanged()
+        }
         for tile in tilesShown where tile.pictureRect.width >= 1 {
             tile.roomMayHaveGrown(to: previewPixels(placeRoom(points: tile.pictureRect.size).size))
         }
@@ -1009,7 +1063,7 @@ final class ViewerPictures {
         guard let slot, !placingSeveral else { return }
         // As the others show, with Sync Pictures on.
         openSynced(slot)
-        // Zoomed to a face: on its own face nearest the lead's.
+        // Zoomed to a face: on its face for the walk's count.
         centerOnOwnFace(slot)
     }
 

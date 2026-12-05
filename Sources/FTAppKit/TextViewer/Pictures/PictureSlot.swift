@@ -1082,6 +1082,9 @@ final class PictureSlot {
             drawn.image, shown: imageView.shownSize, rotation: imageView.rotation, share: imageView.visibleShare)
     }
 
+    /// The room the navigator is sized by changed (the places of several shown laid out again): shown again by it.
+    func navigatorRoomChanged() { updateNavigator() }
+
     private func showAnalysis() {
         panel.histogram.histogram = analysis?.histogram
         imageView.marks = tools.exposureWarnings ? analysis?.marks : nil

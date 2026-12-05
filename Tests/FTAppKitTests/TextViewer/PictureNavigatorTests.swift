@@ -62,6 +62,23 @@ import Testing
                 == CGRect(x: 44, y: 44, width: 88, height: 22))
     }
 
+    // Pictures shown together share one longest side: 30% of the smallest place's shorter side, at least 56 and at
+    // most 120 points; none where the smallest place can't hold 56 in 45% of its shorter side. Each overview keeps
+    // its picture's shape at that side.
+    @Test func picturesShownTogetherShareOneSize() {
+        #expect(Geometry.sharedLongest(smallestSide: 300) == 90)
+        #expect(Geometry.sharedLongest(smallestSide: 1000) == 120)
+        #expect(Geometry.sharedLongest(smallestSide: 150) == 56, "30% would be 45: the shortest")
+        #expect(Geometry.sharedLongest(smallestSide: 120) == nil, "56 is more than 45% of 120")
+        #expect(Geometry.sharedLongest(smallestSide: 0) == nil)
+        #expect(
+            Geometry.overviewSize(shown: CGSize(width: 6000, height: 4000), longest: 90)
+                == CGSize(width: 90, height: 60))
+        #expect(
+            Geometry.overviewSize(shown: CGSize(width: 4000, height: 6000), longest: 90)
+                == CGSize(width: 60, height: 90))
+    }
+
     // A place in the overview gives the place of the picture to show, held where the mark was taken, and never past
     // the picture's edges.
     @Test func aPlaceInTheOverviewMovesThePictureThereWithinItsEdges() {

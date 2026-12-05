@@ -22,6 +22,11 @@ final class PicturePanel: NSView {
     static let captionHeight: CGFloat = 27
     /// The picture's size on screen the navigator was last shown for, turned as it is.
     private var navigatorShown: CGSize?
+    /// Shown with other pictures, the longest side every one's overview takes, 0 for none
+    /// (`PictureNavigatorGeometry.sharedLongest`); nil alone or in Compare, where the panel's own room decides.
+    var navigatorLongest: CGFloat? {
+        didSet { if navigatorLongest != oldValue { needsLayout = true } }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -103,7 +108,10 @@ final class PicturePanel: NSView {
     private func placeNavigator(shown: CGSize) -> Bool {
         let top = caption.isHidden ? Self.margin : Self.margin + Self.captionHeight + 8
         let room = NSSize(width: bounds.width, height: bounds.height - top)
-        guard let size = PictureNavigatorView.panelSize(shown: shown, room: room) else { return false }
+        let sized =
+            navigatorLongest.map { PictureNavigatorView.panelSize(shown: shown, longest: $0) }
+            ?? PictureNavigatorView.panelSize(shown: shown, room: room)
+        guard let size = sized else { return false }
         let frame = NSRect(x: Self.margin, y: top, width: size.width, height: size.height)
         if navigator.frame != frame { navigator.frame = frame }
         return true

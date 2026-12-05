@@ -505,6 +505,84 @@ extension ExplorerWindowlessTests {
             #expect(shown.filter { $0 !== leadView }.allSatisfy { $0.fit != .none })
         }
 
+        // ⇧Z over several, the lead guiding (the owner, 2026-12-05): the lead walks its faces; a picture with a face in
+        // the spot of the lead's takes that face; one whose faces are elsewhere takes its own at the walk's step, round
+        // its faces; one with none goes to the lead's spot. Other pictures shown, or the lead fitted again, start the
+        // walk over.
+        @Test func zoomToFaceLandsEveryPictureWithAFaceOnOne() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 4, width: 1600, height: 1200)
+            let viewer = try await show(pictures, leading: pictures[3], in: tab)
+            func face(at x: CGFloat, _ y: CGFloat = 0.5) -> PictureFace {
+                PictureFace(box: CGRect(x: x - 0.03, y: y - 0.05, width: 0.06, height: 0.08), eyes: CGPoint(x: x, y: y))
+            }
+            let slots = viewer.pictures.severalPictures
+            try #require(slots.count == 4 && slots[3] === viewer.pictures.leadSlot)
+            slots[0].takeFaces([face(at: 0.8, 0.2)])
+            slots[1].takeFaces([face(at: 0.31)])
+            slots[2].takeFaces([])
+            slots[3].takeFaces([face(at: 0.3), face(at: 0.6)])
+            func middle(_ index: Int) -> CGPoint { slots[index].imageView.place.middle }
+            func near(_ point: CGPoint, _ x: CGFloat, _ y: CGFloat) -> Bool {
+                abs(point.x - x) < 0.01 && abs(point.y - y) < 0.01
+            }
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { viewer.pictures.faceRank == 0 })
+            #expect(near(middle(3), 0.3, 0.5), "the lead on its first face")
+            #expect(near(middle(1), 0.31, 0.5), "a face in the lead's spot")
+            #expect(near(middle(0), 0.8, 0.2), "its own face, elsewhere")
+            #expect(near(middle(2), middle(3).x, middle(3).y), "no face: the lead's spot")
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { viewer.pictures.faceRank == 1 })
+            #expect(near(middle(3), 0.6, 0.5))
+            #expect(near(middle(0), 0.8, 0.2) && near(middle(1), 0.31, 0.5), "each its one face, round")
+            #expect(near(middle(2), 0.6, 0.5))
+            // Round to the lead's first face again.
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { viewer.pictures.faceRank == 0 })
+            // Fitted again: the walk starts over, at the first face.
+            try press("z", 6, in: tab)
+            #expect(await waitUntil { viewer.pictures.faceRank == nil })
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { viewer.pictures.faceRank == 0 })
+            // One taken out, other pictures shown: it starts over too, at once, so the next ⇧Z is the first face
+            // again rather than the second.
+            viewer.pictures.overlay(of: pictures[2])?.onTakeOut()
+            #expect(await waitUntil { viewer.pictures.severalPictures.count == 3 })
+            #expect(viewer.pictures.faceRank == nil)
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { viewer.pictures.faceRank == 0 })
+        }
+
+        // Zoomed, every picture shown together has its navigator, all of one longest side, a landscape's wide and a
+        // portrait's tall, sized by the smallest place, not each by its own (the owner, 2026-12-05).
+        @Test func everyPictureZoomedShowsItsNavigatorAtOneSize() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let wide = harness.folder.appending("w.jpg")
+            let tall = harness.folder.appending("t.jpg")
+            try TestPictures.writeJPEG(width: 3000, height: 2000, color: .blue, to: wide)
+            try TestPictures.writeJPEG(width: 2000, height: 3000, color: .red, to: tall)
+            let (tab, pictures) = try await folder(harness, count: 3, width: 3000, height: 2000)
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: self.real(harness, "t.jpg")) != nil })
+            let all = pictures + [real(harness, "t.jpg"), real(harness, "w.jpg")]
+            let viewer = try await show(all, in: tab)
+            try press("z", 6, in: tab)
+            let slots = viewer.pictures.severalPictures
+            #expect(await waitUntil { slots.allSatisfy { !$0.panel.navigator.isHidden } })
+            try #require(tab.window).layoutIfNeeded()
+            let longest = try #require(slots.first?.panel.navigatorLongest)
+            #expect(longest >= 56 && longest <= 120)
+            for slot in slots {
+                let size = slot.panel.navigator.overviewSize
+                #expect(abs(max(size.width, size.height) - longest) <= 1, "\(size) of \(longest)")
+            }
+            let tallSlot = try #require(
+                slots.first { $0.path.map { samePath($0, self.real(harness, "t.jpg")) } == true })
+            #expect(tallSlot.panel.navigator.overviewSize.height > tallSlot.panel.navigator.overviewSize.width)
+        }
+
         // MARK: What goes on around them
 
         // Every file moved to the Trash, folders left: nothing is selected, and the Viewer says so, the items gone no

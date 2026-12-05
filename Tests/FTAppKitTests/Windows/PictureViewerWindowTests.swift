@@ -1908,6 +1908,31 @@ extension ExplorerWindowlessTests {
             #expect(viewer.pictures.faceRank == nil && slot.imageView.fit != .none)
         }
 
+        // Zoomed in, ⇧Z, then Z fitting the picture while Vision still looks at it: the fit stands, the faces found
+        // after it don't zoom the picture back in.
+        @Test func aFitWhileTheFacesAreLookedForStands() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .blue, to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let gate = FacesGate()
+            let face = PictureFace(box: CGRect(x: 0.6, y: 0.4, width: 0.1, height: 0.1))
+            slot.faceFinder = { _ in await gate.look(finding: [face]) }
+            #expect(viewer.zoom(to: 2))
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { gate.looks == 1 })
+            try press("z", 6, in: tab)
+            #expect(slot.imageView.fit != .none)
+            gate.open()
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(slot.imageView.fit != .none && viewer.pictures.faceRank == nil)
+        }
+
         // ⇧Z goes round the faces at the zoom the picture has, ⌥⇧Z the other way; a picture fitted takes the zoom last
         // chosen in the pane, at first 100%.
         @Test func theFacesGoRoundAtTheZoomChosen() async throws {
@@ -1980,9 +2005,10 @@ extension ExplorerWindowlessTests {
             PictureFace(box: CGRect(x: x - 0.03, y: 0.45, width: 0.06, height: 0.08), eyes: CGPoint(x: x, y: 0.5))
         }
 
-        // In Compare the candidate goes to its own face nearest the select's, not the one of the same rank: one face
-        // missed in the candidate leaves it linked on that face and on the right person after it.
-        @Test func compareGoesToTheCandidatesNearestFace() async throws {
+        // In Compare the candidate goes to its face in the spot of the select's, not the one of the same rank: one face
+        // missed in the candidate leaves it on the right person after it; where its face was missed, the candidate
+        // goes to its own face at the walk's step rather than nowhere (the owner, 2026-12-05).
+        @Test func compareGoesToTheSamePersonElseItsOwnFaceInTurn() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tab(harness, last: "2.jpg") {
@@ -2002,14 +2028,51 @@ extension ExplorerWindowlessTests {
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(abs(gap() - 0.02) < 0.002)
-            // The middle face, missed in the candidate: it goes to the select's place.
+            // The middle face, missed in the candidate: its own face at the second step, its second, at 0.63.
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
-            #expect(abs(gap()) < 0.002)
+            #expect(abs(gap() - 0.13) < 0.002, "\(gap())")
             // The face after it is still the same person's.
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 2 })
             #expect(abs(gap() - 0.03) < 0.002)
+        }
+
+        // In Compare the walk goes on as the candidate steps and through Make Select: the count isn't started over by
+        // another candidate, nor by the candidate made the select (the owner, 2026-12-05).
+        @Test func compareGoesOnCountingAsTheCandidateSteps() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "3.jpg") {
+                for name in ["1.jpg", "2.jpg", "3.jpg"] {
+                    try TestPictures.writeJPEG(
+                        width: 1600, height: 1200, color: .blue, to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let pictures = viewer.pictures
+            #expect(await waitUntil { pictures.main.drawn != nil })
+            let three = [face(at: 0.2), face(at: 0.5), face(at: 0.8)]
+            let one = [face(at: 0.35)]
+            pictures.main.faceFinder = { _ in three }
+            pictures.candidate.faceFinder = { _ in one }
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 0 })
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
+            // Another candidate: the next ⇧Z is the third face, not the first again.
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.comparePath == real(harness, "3.jpg") && pictures.candidate.drawn != nil })
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 2 })
+            // The candidate made the select: ⌥⇧Z goes back to the second face of the new select, as the count says.
+            try press("s", 1, in: tab)
+            #expect(await waitUntil { pictures.main.path == viewer.path && pictures.main.drawn != nil })
+            #expect(viewer.path == real(harness, "3.jpg") && pictures.faceRank == 2)
+            try press("Z", 6, [.shift, .option], in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
         }
 
         // MARK: The selection
