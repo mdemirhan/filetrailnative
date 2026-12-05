@@ -53,10 +53,12 @@ A version comes from git: a release is a commit tagged `vX.Y.Z`, and any other b
 To make a release:
 
 ```bash
-scripts/release.sh <major|minor|patch|X.Y.Z> --notes <file> [--yes] [--dry-run]
+scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
+scripts/release.sh notes X.Y.Z
+scripts/release.sh publish X.Y.Z [--yes]
 ```
 
-From a clean `main` that is already on GitHub, with the test fixtures built, it:
+From a clean checkout of the commit that is `main` on GitHub, with the test fixtures built, it:
 
 1. runs `scripts/ci.sh --full` with the large-file tests, the release-only tests and the fuzz tests at more cases, from a seed of the day;
 2. runs the tests of real windows;
@@ -65,11 +67,14 @@ From a clean `main` that is already on GitHub, with the test fixtures built, it:
 5. pushes the tag, and makes a draft GitHub release with the disk image and the ZIP.
 
 A failure before the push takes back the tag.
-It stops if an earlier release was left unfinished, and it never publishes: read the draft over, then press Publish release on GitHub.
+It stops if an earlier release was left unfinished.
 
-The notes are written for people before the release starts, in a Markdown file outside the checkout (or under `build/`), and named with `--notes <file>`.
-They become both the draft's text and the tag's message, so `git show vX.Y.Z` keeps them.
-The tag gets the file as it is when the commit is tagged: change the notes in the file, not on GitHub, or the tag and the release page will differ.
+The notes are `docs/releases/X.Y.Z.md`, written for people and committed to `main`; the guide's What's New page is made from the same files.
+They aren't needed to start: the draft gets them when the commit checked has them, and a line saying they are coming otherwise.
+`notes X.Y.Z` puts them on the release as `main` on GitHub has them, and again after a correction to the file; `publish X.Y.Z` publishes the draft only when its text is that file.
+Change the notes in the file, never on GitHub, or the release page and What's New will differ.
+The checkout needs no branch: `git worktree add --detach <folder> origin/main` makes one for the run, so `main` can take the notes while it goes on.
+How an agent makes a release, step by step, is in [process/releases.md](process/releases.md).
 The first release is asked for by exact version, as there is nothing yet for `major`, `minor` or `patch` to count from.
 `--dry-run` only says what it would release and what would stop it.
 

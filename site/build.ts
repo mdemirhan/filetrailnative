@@ -1,6 +1,7 @@
-// Builds File Trail's help site from site/pages into build/site (or the folder given): each page wrapped in
-// site/template.html, its screenshots taken from docs/screenshots (the README's, committed) or build/help-shots (the
-// guide's own, which only the published site keeps) and made into WebP for the web, its links checked.
+// Builds File Trail's help site from site/pages, docs/features.md (All Features) and docs/releases (What's New) into
+// build/site (or the folder given): each page wrapped in site/template.html, its screenshots taken from docs/screenshots
+// (the README's, committed) or build/help-shots (the guide's own, which only the published site keeps) and made into
+// WebP for the web, its links checked.
 // Usage: bun site/build.ts [--allow-missing] [out-folder]
 // --allow-missing, for looking at it locally only: a picture not taken yet shows as a box naming it instead of failing.
 // A page is HTML with a header comment of `key: value` lines (title, description, nav, navTitle, layout). These
@@ -42,7 +43,7 @@ type Page = {
 };
 
 const problems: string[] = [];
-/// Each screenshot a page shows, by name, and the PNG it is made from.
+/// Each screenshot a page shows, by name, and the PNG it is made from (or the WebP published before, see shotImage).
 const usedShots = new Map<string, string>();
 const missingShots = new Set<string>();
 
@@ -71,9 +72,49 @@ function pngSize(path: string): { width: number; height: number } {
   return { width: header.readUInt32BE(0), height: header.readUInt32BE(4) };
 }
 
+/// A WebP's size in pixels, from its header: a lossy, lossless or extended one.
+function webpSize(data: Buffer): { width: number; height: number } {
+  const kind = data.toString("ascii", 12, 16);
+  if (kind === "VP8X") return { width: data.readUIntLE(24, 3) + 1, height: data.readUIntLE(27, 3) + 1 };
+  if (kind === "VP8L") {
+    const bits = data.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
+}
+
+/// The guide's own pictures as last published, for a checkout that didn't take them (build/help-shots is in the
+/// checkout where scripts/readme-screenshots.sh --guide ran): gh-pages, or GitHub's copy of it, has each as the WebP
+/// the site shows. One taken here since is used instead.
+const publishedRef = ["gh-pages", "origin/gh-pages"].find(
+  (ref) => spawnSync("git", ["rev-parse", "--verify", "--quiet", ref], { cwd: root }).status === 0,
+);
+const publishedShots = new Set(
+  publishedRef
+    ? spawnSync("git", ["ls-tree", "--name-only", `${publishedRef}:img`], { cwd: root, encoding: "utf8" })
+        .stdout.split("\n")
+        .filter((name) => name.endsWith(".webp"))
+        .map((name) => name.slice(0, -".webp".length))
+    : [],
+);
+const fromPublished = new Set<string>();
+
 /// The screenshot as the page shows it: its WebP's path and its size in points (the PNGs are taken at 2x).
 function shotImage(name: string, page: string): { src: string; width: number; height: number } | undefined {
   const png = shotsDirs.map((dir) => join(dir, `${name}.png`)).find(existsSync);
+  if (!png && publishedShots.has(name)) {
+    const webp = join(cacheDir, "published", `${name}.webp`);
+    if (!existsSync(webp)) {
+      const run = spawnSync("git", ["show", `${publishedRef}:img/${name}.webp`], { cwd: root, maxBuffer: 1 << 28 });
+      if (run.status !== 0) throw new Error(`git couldn't read ${name}.webp from ${publishedRef}`);
+      mkdirSync(join(cacheDir, "published"), { recursive: true });
+      writeFileSync(webp, run.stdout);
+    }
+    usedShots.set(name, webp);
+    fromPublished.add(name);
+    const size = webpSize(readFileSync(webp));
+    return { src: `img/${name}.webp`, width: Math.round(size.width / 2), height: Math.round(size.height / 2) };
+  }
   if (!png) {
     if (allowMissing) missingShots.add(name);
     else
@@ -212,7 +253,9 @@ function headings(body: string): { body: string; toc: { id: string; text: string
   const result = body.replace(/<(h[23])(\s[^>]*)?>([\s\S]*?)<\/\1>/g, (_all, tag, rest = "", text) => {
     const given = rest.match(/\bid="([^"]+)"/);
     const id = given ? given[1] : slug(text);
-    if (tag === "h2") toc.push({ id, text: text.replace(/<[^>]+>/g, "") });
+    // A release's day beside its version on What's New is left out of the contents.
+    const name = text.replace(/<span class="release-day">[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").trim();
+    if (tag === "h2") toc.push({ id, text: name });
     return given ? `<${tag}${rest}>${text}</${tag}>` : `<${tag} id="${id}"${rest}>${text}</${tag}>`;
   });
   return { body: result, toc };
@@ -247,13 +290,90 @@ function featuresPage(): Page {
   };
 }
 
+/// The releases the notes in docs/releases are for, by version: each one tagged vX.Y.Z, with the day it was tagged.
+function releaseDays(): Map<string, string> {
+  const run = spawnSync("git", ["for-each-ref", "--format=%(refname:short) %(creatordate:short)", "refs/tags"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (run.status !== 0) throw new Error(`git couldn't list the tags: ${run.stderr}`);
+  const days = new Map<string, string>();
+  for (const line of run.stdout.split("\n")) {
+    const match = line.match(/^v(\d+\.\d+\.\d+) (\d{4}-\d{2}-\d{2})$/);
+    if (match) days.set(match[1], match[2]);
+  }
+  return days;
+}
+
+/// The two latest releases are shown whole; earlier ones are folded under their version and day, opened by a click or a
+/// link to them.
+const releasesShownWhole = 2;
+
+/// docs/releases, one file of notes a release, as the site's What's New page, newest first: the text GitHub's release
+/// page shows, from the same file. Notes with no tag yet (a release being made) are left out, or shown as not released
+/// with --allow-missing, to read them over. A link in the notes to the guide is written in full, so it works on GitHub
+/// too, and goes to the page here, where it is checked. The releases are grouped by their first number, each group
+/// under a short overview of it, docs/releases/series/N.md, which only this page shows.
+function whatsNewPage(): Page {
+  const days = releaseDays();
+  const versionOrder = (a: string, b: string) => {
+    const [x, y] = [a, b].map((version) => version.split(".").map(Number));
+    return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+  };
+  const versions = readdirSync(join(root, "docs/releases"))
+    .map((name) => name.match(/^(\d+\.\d+\.\d+)\.md$/)?.[1])
+    .filter((version): version is string => !!version && (days.has(version) || allowMissing))
+    .sort(versionOrder);
+  const release = (version: string, index: number) => {
+    const id = `v${version}`;
+    const day = days.get(version);
+    const when = day
+      ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+      : "Not released yet";
+    const notes = Bun.markdown
+      .html(readFileSync(join(root, "docs/releases", `${version}.md`), "utf8"))
+      .replace(/<(\/?)h([2-4])\b([^>]*)>/g, (_all, close, level, rest) => `<${close}h${Number(level) + 2}${rest}>`)
+      // A heading in the notes ("Search") is in many releases: its id is the release's.
+      .replace(/<h4>([\s\S]*?)<\/h4>/g, (_all, text) => `<h4 id="${id}-${slug(text)}">${text}</h4>`)
+      .replaceAll(`href="${siteURL}"`, 'href="./"')
+      .replaceAll(`href="${siteURL}`, 'href="');
+    const heading = `<h3 id="${id}">File Trail ${version} <span class="release-day">${when}</span></h3>`;
+    return index < releasesShownWhole
+      ? `<section class="release">${heading}${notes}</section>`
+      : `<details class="release"><summary>${heading}</summary>${notes}</details>`;
+  };
+  const series = [...new Set(versions.map((version) => version.split(".")[0]))];
+  const sections = series.map((major) => {
+    const overviewFile = join(root, "docs/releases/series", `${major}.md`);
+    if (!existsSync(overviewFile)) throw new Error(`What's New has no overview of File Trail ${major}: write docs/releases/series/${major}.md`);
+    const title = major === "0" ? "Before 1.0" : `File Trail ${major}`;
+    const releases = versions
+      .map((version, index) => ({ version, index }))
+      .filter(({ version }) => version.split(".")[0] === major)
+      .map(({ version, index }) => release(version, index));
+    return `<section class="series"><h2 id="${slug(title)}">${title}</h2><div class="series-overview">${Bun.markdown.html(readFileSync(overviewFile, "utf8"))}</div>${releases.join("\n")}</section>`;
+  });
+  return {
+    file: "docs/releases",
+    out: "whats-new.html",
+    title: "What's new",
+    navTitle: "What's New",
+    description: "Every release of File Trail, newest first, and what each one brought.",
+    layout: "guide",
+    body: sections.join("\n"),
+  };
+}
+
 const pages = [
   ...readdirSync(join(siteDir, "pages"))
     .filter((name) => name.endsWith(".html"))
     .sort()
     .map(readPage),
   featuresPage(),
+  whatsNewPage(),
 ];
+/// The pages after the guides in the sidebar and the site's menu.
+const referencePages = pages.filter((page) => page.out === "features.html" || page.out === "whats-new.html");
 const navPages = pages.filter((page) => page.nav !== undefined).sort((a, b) => (a.nav ?? 0) - (b.nav ?? 0));
 
 rmSync(out, { recursive: true, force: true });
@@ -296,7 +416,7 @@ function sidebar(page: Page, toc: { id: string; text: string }[]): string {
   const sections = toc.length
     ? `<ul class="toc">${toc.map((item) => `<li><a href="#${item.id}">${item.text}</a></li>`).join("")}</ul>`
     : "";
-  const entries = [...navPages.filter((navPage) => navPage.out !== "index.html"), pages.at(-1) as Page].map((entry) => {
+  const entries = [...navPages.filter((navPage) => navPage.out !== "index.html"), ...referencePages].map((entry) => {
     const current = entry.out === page.out;
     const name = entry.out === "features.html" ? "All Features" : (entry.navTitle ?? entry.title);
     return `<li${current ? ' class="current"' : ""}><a href="${entry.out}"${current ? ' aria-current="page"' : ""}>${name}</a>${current ? sections : ""}</li>`;
@@ -331,10 +451,11 @@ for (const page of pages) {
   linksByPage.set(page.out, [...body.matchAll(/\bhref="([^"]+)"/g)].map((match) => match[1]));
 
   indexForSearch(page, body);
-  const inGuides = page.layout === "guide" && page.out !== "features.html";
+  const inGuides = page.layout === "guide" && !referencePages.includes(page);
   const nav = [
     `<a href="./#guides"${inGuides ? ' aria-current="page"' : ""}>Guides</a>`,
     `<a href="features.html"${page.out === "features.html" ? ' aria-current="page"' : ""}>All Features</a>`,
+    `<a href="whats-new.html"${page.out === "whats-new.html" ? ' aria-current="page"' : ""}>What's New</a>`,
   ].join("");
   const tocHTML = page.layout === "guide" ? sidebar(page, toc) : "";
   const index = navPages.findIndex((navPage) => navPage.out === page.out);
@@ -427,6 +548,10 @@ copyFileSync(join(root, "Resources/AppIcon.svg"), join(out, "icon.svg"));
 writeFileSync(join(out, ".nojekyll"), "");
 mkdirSync(join(cacheDir, "img"), { recursive: true });
 for (const [name, png] of usedShots) {
+  if (fromPublished.has(name)) {
+    copyFileSync(png, join(out, "img", `${name}.webp`));
+    continue;
+  }
   const webp = join(cacheDir, "img", `${name}.webp`);
   if (!existsSync(webp) || statSync(webp).mtimeMs < statSync(png).mtimeMs) {
     const { width } = pngSize(png);
@@ -441,6 +566,8 @@ for (const [name, png] of usedShots) {
 }
 
 console.log(`Built ${built.length} pages and ${usedShots.size} screenshots into ${out}`);
+if (fromPublished.size)
+  console.log(`As published before, not taken in this checkout: ${fromPublished.size} of the guide's pictures`);
 if (missingShots.size)
   console.log(
     `Not taken yet, shown as boxes (scripts/readme-screenshots.sh --guide takes them): ${[...missingShots].sort().join(", ")}`,

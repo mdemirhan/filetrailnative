@@ -98,14 +98,23 @@ this file keeps why.
   - **Fixes get the care the new features get**, under a heading of their own when there are many: what went wrong for people, where they would have met it (a USB stick, a zip from Windows), and that it no longer happens.
     Only faults of what an earlier release had.
   - **A change people will trip over** (a key given to another command) is said in the point it belongs to, with where the old thing is now.
-- **Each release keeps its notes in its tag.**
-  The notes are written before the release starts, when the owner reads them, as the tag keeps them, and are given with `--notes <file>`;
-  the script stops without them.
-  The tag's message is "File Trail X.Y.Z", a blank line and the notes word for word (`--cleanup=verbatim`), and the draft release's text is the same file.
+- **Each release's notes are a file on main** (2026-12-05): `docs/releases/X.Y.Z.md`, the one text both the GitHub release and the guide's What's New page are made from.
+  `scripts/release.sh notes X.Y.Z` puts the file as GitHub's main has it on the release, and `publish` refuses a draft whose text isn't that file, so the two can't differ.
+  A correction is made to the file, never on GitHub's page, then put on again and the guide published again.
+  The tag's message is "File Trail X.Y.Z" alone.
+  The notes aren't needed to start a release: the run, which takes the longest, starts at once, and the notes are written and read over meanwhile (`docs/process/releases.md`).
+  What's New lists only releases with a tag, so notes committed early don't show before their release.
+  Replaced each release keeping its notes in its tag's message, written before the release started and given with `--notes <file>`, outside the checkout: the tag was the only copy the repository kept, it can't be corrected once pushed, and it made the notes hold up the hour of checks.
+  The tags up to 2.3.1 keep their notes, and `docs/releases` was filled from what people saw: each GitHub release's text, which for 1.0.0 to 1.4.0 was rewritten after its tag, and the tag's for the releases before 1.0.0, whose GitHub releases were deleted.
   A tag pushed to GitHub is never rewritten.
-  The releases before 1.0.0 had their notes put in their tags afterwards, and their GitHub releases were deleted;
-  the tags stay.
+- **What's New groups the releases by their first number, each under a short overview** (2026-12-05): `docs/releases/series/N.md`, a few lines on what that series brought, shown only there, so the many small releases read as three stories rather than thirty-six lists.
+  Each release keeps its own notes as they went out; none is merged into another.
+  A release that changes what its series' overview says updates it, and the first of a new series writes one: the site build fails without it.
+- **A release is made by an agent as `docs/process/releases.md` says** (2026-12-05), started by `/release` or the owner's "release".
+  The owner's ask is the go to push main and start the run; the agent asks at the start, in one message, the version, whether the owner reads the notes first (they do unless they say the agent approves them), whether the screenshots are taken again (and takes them if so), and whether to publish when ready.
+  The help is brought up to date by the agent without asking: the features list, the guide's pages and the Quick Reference for each change the release makes, the Quick Reference before the run starts, since it is in the app the run builds.
 - **A release tags the commit it checked**, the one already on GitHub as `main`, and pushes the tag alone.
+  The commit needs no branch: the run goes on in a checkout of main's commit of its own, so main takes the notes meanwhile.
   A release that stops before the push takes the tag back.
   A release stays a draft until the owner says to publish it;
   one run by an agent is published only with the owner's explicit yes.

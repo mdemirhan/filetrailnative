@@ -48,6 +48,8 @@ The build fails when a guide, capability or heading of the shared sections is mi
 ## The rest of the site
 
 - **All Features** (`features.html`) is `docs/features.md`, made into a page by the build: one text, edited in `docs/`, read on GitHub and on the site.
+- **What's New** (`whats-new.html`) is `docs/releases`, one file a release, newest first: the same text as each GitHub release (`docs/process/releases.md`). Only releases with a tag are on it, grouped by their first number under an overview of each (`docs/releases/series/N.md`, only on this page), the two latest whole and the rest folded; `--allow-missing` (the preview) shows notes not released yet, to read them over. A link to the guide in the notes is written in full, so it works on GitHub too, and is checked here.
+- **The guide's own pictures** are in `build/help-shots` of the checkout that took them. A checkout without them (a release's, the main one) builds with the pictures as last published, read from the `gh-pages` branch, so publishing from anywhere keeps them.
 - **Search** in the header looks through every page's sections, from `search.json`, which the build writes; nothing typed leaves the page.
 - **`app-links.json`** lists the pages the app's Help topics open (`HelpSite.topicPages`): the build fails if one is gone, and `HelpSiteTests` fails if the app links to another.
 - Each guide page has the list of guides beside it, with its own sections under its name.

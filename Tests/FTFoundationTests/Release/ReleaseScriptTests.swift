@@ -202,17 +202,16 @@ import Testing
     // MARK: - scripts/release.sh --dry-run
 
     /// A repository with a local bare `origin`, holding a copy of the script, with a stand-in for `gh` on the path that
-    /// answers from a file, records how it was called and keeps the notes it was given. Nothing here can reach GitHub.
+    /// answers from a file, records how it was called and keeps the text it was given for the release, as GitHub would.
+    /// Nothing here can reach GitHub.
     private struct Checkout {
         let root: URL
         var path: String { root.appendingPathComponent("work").path }
         var bin: String { root.appendingPathComponent("bin").path }
         var ghState: URL { root.appendingPathComponent("gh-state") }
         var ghCalls: URL { root.appendingPathComponent("gh-calls") }
-        /// The notes the draft release was made with.
+        /// The release's text on GitHub: what it was made with, or last given.
         var ghNotes: URL { root.appendingPathComponent("gh-notes") }
-        /// The release notes every run is given unless it says otherwise, outside the checkout.
-        var notes: URL { root.appendingPathComponent("notes.md") }
         static let notesText = "## Faster\n\n- Scrolling is smoother.\n\n# Kept as written\n"
         /// The checkout's own fixture cache, with every tree marked built, so what is built on this Mac doesn't count.
         var devCache: URL { root.appendingPathComponent("dev-cache") }
@@ -242,7 +241,6 @@ import Testing
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try "1".write(to: folder.appendingPathComponent(".fixture-version"), atomically: true, encoding: .utf8)
             }
-            try Self.notesText.write(to: notes, atomically: true, encoding: .utf8)
             try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
             let gh = """
                 #!/bin/bash
@@ -252,15 +250,22 @@ import Testing
                     [ "$previous" = --notes-file ] && cp "$argument" "\(ghNotes.path)"
                     previous="$argument"
                 done
-                if [ "$(cat "\(ghState.path)" 2>/dev/null)" = signed-out ]; then
+                state="$(cat "\(ghState.path)" 2>/dev/null)"
+                if [ "$state" = signed-out ]; then
                     echo "To get started with GitHub CLI, please run:  gh auth login" >&2
                     exit 4
                 fi
                 [ "$1" = auth ] && exit 0
-                case "$(cat "\(ghState.path)" 2>/dev/null)" in
-                    draft) echo true ;;
-                    missing) echo "release not found" >&2; exit 1 ;;
-                    *) echo false ;;
+                if [ "$1 $2" = "release create" ]; then echo draft >"\(ghState.path)"; exit 0; fi
+                if [ "$1 $2" = "release edit" ]; then
+                    case " $* " in *" --draft=false "*) echo published >"\(ghState.path)" ;; esac
+                    exit 0
+                fi
+                if [ "$state" = missing ]; then echo "release not found" >&2; exit 1; fi
+                case "$*" in
+                    *"--jq .body"*) cat "\(ghNotes.path)" ;;
+                    *"--jq .url"*) echo "https://example.com/releases" ;;
+                    *) if [ "$state" = draft ]; then echo true; else echo false; fi ;;
                 esac
                 """
             let ghPath = bin + "/gh"
@@ -286,14 +291,23 @@ import Testing
             try git("commit", "-q", "--allow-empty", "-m", message)
         }
 
-        /// Runs the script from the checkout, or from `folder`, with `--notes` naming the notes file unless
-        /// `withNotes` is false.
-        func release(
-            _ arguments: String..., withNotes: Bool = true, from folder: String? = nil, extra: [String: String] = [:]
-        ) throws -> Outcome {
+        /// Runs the script from the checkout, or from `folder`.
+        func release(_ arguments: String..., from folder: String? = nil, extra: [String: String] = [:]) throws
+            -> Outcome
+        {
             try ReleaseScriptTests.run(
-                path + "/scripts/release.sh", arguments + (withNotes ? ["--notes", notes.path] : []),
-                in: folder ?? path, path: bin, devCache: devCache.path, extra: extra)
+                path + "/scripts/release.sh", arguments, in: folder ?? path, path: bin, devCache: devCache.path,
+                extra: extra)
+        }
+
+        /// Commits the release's notes as docs/releases/<version>.md, and pushes main when `push` is true.
+        func commitNotes(_ version: String, _ text: String = notesText, push: Bool = true) throws {
+            let folder = root.appendingPathComponent("work/docs/releases")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try text.write(to: folder.appendingPathComponent("\(version).md"), atomically: true, encoding: .utf8)
+            try git("add", ".")
+            try git("commit", "-q", "-m", "the notes for \(version)")
+            if push { try git("push", "-q", "origin", "main") }
         }
 
         /// A stand-in at `relative` (in the checkout) or in the bin folder, running `body`.
@@ -525,8 +539,9 @@ import Testing
             try checkout.commit("not pushed")
             #expect(try checkout.release("0.1.0", "--dry-run").output.contains("This commit isn't main on GitHub"))
 
-            try checkout.git("checkout", "-q", "-b", "elsewhere")
-            #expect(try checkout.release("0.1.0", "--dry-run").output.contains("Releases are made from main"))
+            // Main's commit needs no branch: a checkout of it made for the release, beside main, can be released.
+            try checkout.git("checkout", "-q", "--detach", "origin/main")
+            #expect(!(try checkout.release("0.1.0", "--dry-run").output.contains("Would stop")))
             try checkout.expectNothingDone(tagsBefore: "", remoteBefore: remote)
         }
     }
@@ -566,7 +581,7 @@ import Testing
             #expect(try checkout.git("ls-remote", "origin", "refs/heads/main").hasPrefix(checked))
             #expect(try checkout.git("ls-remote", "origin", "refs/tags/v0.3.0^{}").hasPrefix(checked))
             #expect(!outcome.output.contains("Frame times"))
-            #expect(outcome.output.contains("Read the draft over, then press Publish release."))
+            #expect(outcome.output.contains("Its notes come next"))
         }
     }
 
@@ -591,44 +606,86 @@ import Testing
         }
     }
 
-    // The notes are written before the release starts: without them, or with a file that is missing or empty, it says so
-    // and stops before anything is checked or tagged.
-    @Test func aReleaseNeedsItsNotes() throws {
+    // The notes aren't needed to start a release, which takes minutes: they are written meanwhile. Without them in the
+    // commit, the draft says they are coming, and the tag's message is the release's name alone.
+    @Test func aReleaseStartsWithoutItsNotes() throws {
         try withCheckout { checkout throws in
-            let tags = try checkout.git("tag", "--list")
-            let remote = try checkout.git("ls-remote", "origin")
-
-            let none = try checkout.release("0.3.0", "--dry-run", withNotes: false)
-            #expect(none.output.contains("Would stop: There are no release notes: write them for people in a file"))
-            let missing = checkout.root.appendingPathComponent("elsewhere.md").path
+            try checkout.passingChecks()
+            let outcome = try checkout.release("0.3.0", "--yes")
+            #expect(outcome.succeeded, "\(outcome.output)")
+            #expect(outcome.output.contains("The notes: docs/releases/0.3.0.md, not in this commit"))
+            #expect(try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0") == "File Trail 0.3.0\n\n")
             #expect(
-                try checkout.release("0.3.0", "--dry-run", "--notes", missing, withNotes: false).output.contains(
-                    "Would stop: The release notes \(missing) can't be read."))
-            try " \n\n".write(to: checkout.notes, atomically: true, encoding: .utf8)
-            #expect(try checkout.release("0.3.0", "--dry-run").output.contains("are empty."))
-
-            let outcome = try checkout.release("0.3.0", "--yes", withNotes: false)
-            #expect(!outcome.succeeded)
-            #expect(outcome.output.contains("There are no release notes"))
-            try checkout.expectNothingDone(tagsBefore: tags, remoteBefore: remote)
+                try String(contentsOf: checkout.ghNotes, encoding: .utf8)
+                    == "The notes for this release are being written.\n")
         }
     }
 
-    // The notes are the tag's message after the release's name and the draft's text, word for word: a Markdown heading
-    // stays in the tag. A relative path is taken from where the script was started.
-    @Test func aReleaseKeepsItsNotesInTheTagAndTheDraft() throws {
+    // Notes already in the commit go on the draft as they are, a Markdown heading too; the tag doesn't keep them.
+    @Test func aReleaseWithItsNotesInTheCommitGivesThemToTheDraft() throws {
         try withCheckout { checkout throws in
             try checkout.passingChecks()
-
-            let outcome = try checkout.release(
-                "0.3.0", "--yes", "--notes=notes.md", withNotes: false, from: checkout.root.path)
+            try checkout.commitNotes("0.3.0")
+            let outcome = try checkout.release("0.3.0", "--yes")
             #expect(outcome.succeeded, "\(outcome.output)")
-            // The temporary folder may be named through /private, as the shell's PWD has it.
-            #expect(outcome.output.contains("\(checkout.root.lastPathComponent)/notes.md\n"))
-            #expect(
-                try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0")
-                    == "File Trail 0.3.0\n\n" + Checkout.notesText + "\n")
+            #expect(outcome.output.contains("The notes: docs/releases/0.3.0.md, in this commit."))
+            #expect(outcome.output.contains("Publish it with: scripts/release.sh publish 0.3.0"))
+            #expect(try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0") == "File Trail 0.3.0\n\n")
             #expect(try String(contentsOf: checkout.ghNotes, encoding: .utf8) == Checkout.notesText)
+        }
+    }
+
+    // "notes" takes the notes from main on GitHub, not from this checkout: a file only committed here, or not committed,
+    // isn't what the guide's What's New will show.
+    @Test func theNotesGoOnTheReleaseFromMainOnGitHub() throws {
+        try withCheckout { checkout throws in
+            try checkout.passingChecks()
+            #expect(try checkout.release("0.3.0", "--yes").succeeded)
+
+            let none = try checkout.release("notes", "0.3.0")
+            #expect(!none.succeeded)
+            #expect(none.output.contains("docs/releases/0.3.0.md isn't on main on GitHub"))
+            try checkout.commitNotes("0.3.0", push: false)
+            #expect(!(try checkout.release("notes", "0.3.0").succeeded))
+
+            try checkout.git("push", "-q", "origin", "main")
+            let outcome = try checkout.release("notes", "0.3.0")
+            #expect(outcome.succeeded, "\(outcome.output)")
+            #expect(outcome.output.contains("Publish it with: scripts/release.sh publish 0.3.0"))
+            #expect(try String(contentsOf: checkout.ghNotes, encoding: .utf8) == Checkout.notesText)
+
+            let other = try checkout.release("notes", "0.4.0")
+            #expect(!other.succeeded)
+        }
+    }
+
+    // A draft is published only when its text is the notes on main, word for word, and only once.
+    @Test func aDraftIsPublishedOnlyWithItsNotes() throws {
+        try withCheckout { checkout throws in
+            try checkout.passingChecks()
+            #expect(try checkout.release("0.3.0", "--yes").succeeded)
+            try checkout.commitNotes("0.3.0")
+
+            let early = try checkout.release("publish", "0.3.0", "--yes")
+            #expect(!early.succeeded)
+            #expect(early.output.contains("The draft v0.3.0's text isn't docs/releases/0.3.0.md"))
+            #expect(try String(contentsOf: checkout.ghState, encoding: .utf8) == "draft\n")
+
+            #expect(try checkout.release("notes", "0.3.0").succeeded)
+            let published = try checkout.release("publish", "0.3.0", "--yes")
+            #expect(published.succeeded, "\(published.output)")
+            #expect(published.output.contains("v0.3.0 is out"))
+            #expect(try String(contentsOf: checkout.ghState, encoding: .utf8) == "published\n")
+
+            #expect(try checkout.release("publish", "0.3.0", "--yes").output.contains("v0.3.0 is published already"))
+            // A correction to the notes goes on the published release too.
+            try checkout.commitNotes("0.3.0", "## Faster\n\n- Scrolling is smoother still.\n")
+            let corrected = try checkout.release("notes", "0.3.0")
+            #expect(corrected.succeeded)
+            #expect(corrected.output.contains("has the corrected notes"))
+            #expect(
+                try String(contentsOf: checkout.ghNotes, encoding: .utf8)
+                    == "## Faster\n\n- Scrolling is smoother still.\n")
         }
     }
 
@@ -639,8 +696,11 @@ import Testing
             #expect(
                 try checkout.release("0.1.0", "--dry-run", "--publish").output.contains("Usage: scripts/release.sh"))
             #expect(
-                try checkout.release("0.1.0", "--dry-run", "--notes", withNotes: false).output.contains(
+                try checkout.release("0.1.0", "--dry-run", "--notes", "notes.md").output.contains(
                     "Usage: scripts/release.sh"))
+            #expect(try checkout.release("notes").output.contains("Usage: scripts/release.sh"))
+            #expect(try checkout.release("notes", "minor").output.contains("Usage: scripts/release.sh"))
+            #expect(try checkout.release("publish", "0.1.0", "--dry-run").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("soon", "--dry-run").output.contains("not major, minor, patch"))
         }
     }

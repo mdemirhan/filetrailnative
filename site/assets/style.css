@@ -157,6 +157,22 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
 .prose h2 { font-size: 30px; line-height: 1.2; letter-spacing: -0.015em; margin: 64px 0 16px; padding-top: 8px; }
 .prose h2:first-child { margin-top: 0; }
 .prose h3 { font-size: 21px; line-height: 1.3; margin: 40px 0 10px; }
+/* What's New: the releases under an overview of each series, a release's day beside its version, and the earlier
+   releases folded under their headings. */
+.series-overview p { color: var(--text-2); }
+.release-day { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--text-2); margin-left: 10px; white-space: nowrap; }
+.prose .release h4 { font-size: 18px; margin: 24px 0 8px; }
+.prose section.release > h3 { margin-top: 32px; }
+details.release { border-top: 1px solid var(--border); }
+details.release:last-child { border-bottom: 1px solid var(--border); }
+details.release > summary { list-style: none; cursor: pointer; padding: 14px 0; display: flex; align-items: baseline; gap: 10px; }
+details.release > summary::-webkit-details-marker { display: none; }
+details.release > summary::before { content: "›"; color: var(--text-2); font-size: 20px; transition: transform 0.15s; display: inline-block; width: 12px; }
+details.release[open] > summary::before { transform: rotate(90deg); }
+.prose details.release > summary h3 { font-size: 19px; margin: 0; padding: 0; display: inline; }
+details.release[open] { padding-bottom: 12px; }
+section.release + details.release { margin-top: 48px; }
+.series-overview + details.release { margin-top: 24px; }
 .prose p, .prose ul, .prose ol { margin: 0 0 16px; }
 .prose ul, .prose ol { padding-left: 22px; }
 .prose li { margin: 6px 0; }
