@@ -21,7 +21,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Go ▸ Show This Folder in Other Pane opens the same copy while the tab has one pane.
   - **Duplicate Pane always opens the copy** (2026-11-18), and with two panes puts it in place of the other one, on its side and at its width.
     From one pane the copy opens with the room shared evenly, not where the divider was for the pane closed last;
-    a list is copied, never a viewer: with the viewer beside the list active, the list is copied in the viewer's place, its edits asked about first (the owner, 2026-11-22).
+    the pane it replaces is asked about its edits first; a pane in the Viewer view chosen is copied in it, as any view is, and a passing look, which saves nothing, as the view under it (2026-12-04; a list was copied, never a viewer beside it, the owner, 2026-11-22, until the viewer beside the list became a pane's Viewer view).
     It has no key to begin with (the owner, 2026-12-04: ⌥⌘\\ until then, used too rarely to keep a key a slip of ⌥ away from Two Panes'); Settings → Shortcuts can give it one.
     It is an item of its own, as an item that only ⌥ shows is hard to find.
     Its toolbar button is in Customize Toolbar only.
@@ -38,7 +38,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **View ▸ Close Other Pane closes the pane that isn't active**, its file's edits asked about first, the active one kept on its side's place as the only pane; dimmed with one pane, and with no key until one is given in Settings → Shortcuts (the owner, 2026-11-30). Two Panes (⌘\\) closes the same pane, but opens a second one with one pane.
   - **The right-click menus have one Other Pane submenu while the tab shows two panes**, an item that can't run now dimmed, not hidden, so the submenu keeps its shape.
     A folder in the tree or the favorites has Open in Other Pane itself.
-    With one pane, the right-click menus have Open in Other Pane, which opens the second: for a folder of the tree or the favorites, and for one folder or one file of a list, the file shown there in the viewer (the owner, 2026-11-20).
+    With one pane, the right-click menus have Open in Other Pane, which opens the second: for a folder of the tree or the favorites, and for one folder or one file of a list, the file shown there in its Viewer view (the owner, 2026-11-20; "Follow links a Viewer view to the other pane" in [views.md](views.md)); an app or an alias too, as its key takes them.
   - **When a copy, a move or a drag ends, both panes are read at once**, rather than the one not active waiting for the folder watch, and what arrived is selected in the pane that shows it.
     A drag from one pane onto the other's list goes into the folder it shows, search results included, and the pane that takes it becomes active.
   - **New Window and New Tab open with one pane**;
@@ -93,15 +93,16 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     One or two panes, the divider (even, a share between 20% and 80% as now or typed, or the left pane's width now), hidden files, and for each pane its folder, the view it starts in, its grouping, order and Folders First (one each for the pane, in every view, as a pane carries them), each view's own options apart (the List's columns, their order and widths; the icon size; the Compact List's column width; the Previews view's sizes (Grid's and Rows'), layout, captions and sidecar files; the owner, 2026-11-23: before, one Size kept the three sizes together, and the sheet showed only the size of the view chosen), its viewer's Read or Edit and Follow, and its search results' view, all of it under one Search View checkbox (the owner, 2026-11-22: no setting of it apart; named Search View, as Search Results read as the results themselves).
     What isn't checked comes from the tab, its folders included.
     Panes not kept: it is for the active pane.
-    With one pane kept, Forget the Second Pane (the owner, 2026-11-22) has the tab forget everything it keeps of the second pane closed (its folder, history, view, selection and filters, the file its viewer showed, and where the divider was), so Two Panes opens a new one, the room shared evenly, instead of bringing back the one a two-pane tab had.
-    One pane keeps the active pane, as Two Panes does, but never a viewer on its own: with the viewer active, the viewer closes and its list stays.
+    With one pane kept, Forget the Second Pane (the owner, 2026-11-22) has the tab forget everything it keeps of the second pane closed (its folder, history, view, selection and filters, its Viewer view, and where the divider was), so Two Panes opens a new one, the room shared evenly, instead of bringing back the one a two-pane tab had.
+    One pane keeps the active pane and closes the other, as Two Panes does; a Viewer view that followed the closed pane is then a pane in the Viewer view on its own selection (2026-12-04; before, a viewer was never the one pane left, and with the viewer beside the list active, the viewer closed and its list stayed).
     A pane closed with a file's edits not saved asks first.
-    Any pane can open the viewer (Opens the Viewer, the pane's own: one pane, either of two, or both; the owner, 2026-11-23), over its own list, which the rest of what the tab view keeps for the pane is for, so a pane can start in Icons and open the viewer, and its folder, order and options show once the viewer closes.
-    With Follow on and a list in the other pane, the viewer shows what that list selects, beside it, as Open in Other Pane does;
-    otherwise (one pane, Follow off, or both panes opening one) it shows the file selected in its own list as the tab view is applied, in place of the folder, as Open in Viewer does, a step of Back;
-    with no file selected it opens with nothing in it, and Esc shows the list (the owner, 2026-11-23).
-    Replaced Viewer as a fifth choice of View that kept nothing else for the pane, and the viewer in only one of two panes, beside the other's list (the owner, 2026-11-21).
-    Read or Edit and Follow are the pane's own ("A viewer's Read or Edit and Follow are the pane's" in [views.md](views.md)): a tab view sets them for the viewer it opens and for any opened in the pane after.
+    Starts In can be Viewer, the sixth view, chosen as any view is ("The Viewer is a sixth view of the folder" in [views.md](views.md)).
+    Any pane can also open the Viewer (Opens the Viewer, the pane's own: one pane, either of two, or both; the owner, 2026-11-23), as a passing look over the view it starts in, which the rest of what the tab view keeps for the pane is for, so a pane can start in Icons and open the Viewer, and its view, order and options show once the Viewer is left.
+    With Follow on and two panes, its Viewer view follows what the other pane selects, as Open in Other Pane links it; one pane follows the other at most, so where both would, the one that isn't active does (2026-12-04);
+    otherwise it shows its own pane's selection, a file of it selected where none is, as the Viewer shows a file while there is one.
+    A tab view keeps whether its Viewer view followed, and one that keeps Viewer as the view doesn't take away a Viewer view that follows; a tab view applied over a Viewer view with edits not saved asks first, and one that turns Follow on over edits too.
+    Replaced (2026-12-04): the viewer opening over its own list as a step of Back, in place of the folder, with nothing in it where no file was selected and Esc showing the list (the owner, 2026-11-23), and a viewer that followed showing what the other pane's list selected beside it, as a pane that was only a viewer. That had replaced Viewer as a fifth choice of View that kept nothing else for the pane, and the viewer in only one of two panes, beside the other's list (the owner, 2026-11-21).
+    Read or Edit and Follow are the pane's own ("A viewer's Read or Edit and Follow are the pane's" in [views.md](views.md)): a tab view sets them for the Viewer view it opens and for any opened in the pane after.
     The folder tree and the Info panel are the window's, so a tab view doesn't keep them.
   - **Applied, it does what the commands would**: Two Panes opens or closes the second pane as ⌘\ does;
     a folder kept is a step of Back;
@@ -182,7 +183,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **What isn't content always opens**: Show in Viewer sends a file to the viewer only where the viewer shows its content ("The viewer shows a file's content, or a card" in [views.md](views.md)); a folder or a browsable package goes in, an app launches, an installer, a disk image, an archive or a script opens, as Open does.
     Rename is as before.
   - **⌥-double-click makes the other choice once**, between the viewer and the file's app, for a file the viewer shows; what always opens opens.
-  - **A double-click on one of several selected items acts on them all**, as in Finder: Open with its app opens them all, Show in Viewer steps through them from the one double-clicked ("The viewer on several items" in [views.md](views.md)).
+  - **A double-click on one of several selected items acts on them all**, as in Finder: Open with its app opens them all, Show in Viewer shows the selection in the Viewer view from the one double-clicked ("Several items selected are stepped through as the selection" in [views.md](views.md)).
     The first click of the double-click narrowed the selection to the item clicked, as a click does; the second gives the selection back, the item leading.
     Replaced: a double-click acting on the item double-clicked alone.
   - ⌘O, ⌘↓ and the right-click menu's Open always open, whatever the setting.
@@ -367,7 +368,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   Edit keeps its clipboard items at the top level.
 - **A menu shows a key the window handles, and never takes it.**
   The menu bar takes only keys with ⌘ or ⌃ (`ApplicationMainMenu`), so an item may show F2, F5, F6 or ↩ while a text field or a dialog keeps them.
-  Rename shows ↩ while Return renames in the view on screen (the menu bar follows the window in front, the right-click menu its pane), and F2 while Return shows the file in the viewer; Help and Settings → Shortcuts show ↩ while Return renames in any view, the hint saying where.
+  Rename shows ↩ while Return renames in the view on screen (the menu bar follows the window in front, the right-click menu its pane), and F2 while Return shows the file in the viewer, and in the Viewer view, where Return is the file's; Help and Settings → Shortcuts show ↩ while Return renames in any view, the hint saying where.
   The right-click View As and Sort By submenus show the keys View has.
 - **⌘⇧= is ⌘+** when a key is recorded or compared in Settings → Shortcuts, as most keyboards type + with Shift;
   not with ⌥, which types another character.
@@ -381,9 +382,9 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   |---|---|---|---|
   | ⌘K | Connect to Server | Go To | The app has no Connect to Server; ⇧⌘G, Finder's Go to Folder, does the same (inferred). |
   | ⌘E | Eject | Edit in Text Editor | The owner's choice, 2026-11-23; Open in Viewer's from 2026-11-20 until then, now Space alone (⇧⌘E as well until 2026-12-04). Eject has no default key. |
-  | Space | Quick Look | Open in Viewer | The owner's choice, 2026-11-23: the viewer shows a file with the keyboard and Back. Quick Look keeps ⌘Y, and Settings can give it Space back (`views.md`). |
+  | Space | Quick Look | Open in Viewer | The owner's choice, 2026-11-23: the viewer shows a file with the keyboard, in the Viewer view as a passing look since 2026-12-04. Quick Look keeps ⌘Y, and Settings can give it Space back (`views.md`). |
   | ⌘R | Show Original | Refresh | Show Original has no default key. |
-  | ⌘3 | as Columns | as Compact List | There is no column view; ⌘4 is Previews, as Finder's is Gallery. |
+  | ⌘3 | as Columns | as Compact List | There is no column view; ⌘4 is Preview Grid, as Finder's is Gallery, and Gallery's like, the Viewer, is ⌘6, the next key after the five views (2026-12-04). |
   | ⇧⌘C | Go ▸ Computer | Copy Contents | It pairs with Paste as File's ⇧⌘V, and pressed out of habit only replaces the clipboard. |
   | ⇧⌘P | Show Preview | Command Palette | Sublime Text's and VS Code's key; the app has no preview column. |
   | ⇧⌘T | Show Tab Bar | Reopen Closed Tab | Safari's key; the tab bar shows whenever there are tabs (inferred). |
@@ -394,8 +395,8 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   | ⌥⌘W | Close All (Close Other Tabs in a window of tabs) | Close Tab | ⌘W closes the pane first ("⌘W closes the pane it is in first"). |
   | ⌥⌘⌫ | Delete Immediately, anywhere | Delete Immediately, in the Trash only, always asking Finder's question first | Outside the Trash the key does nothing, whichever way it arrives, so a slip can't delete for good. |
   | ⌃⌘1–⌃⌘5 | Group By, Sort By | Nothing to begin with | Sort By and Group By have no keys here; the window views had these until 2026-12-04 (the owner), and Settings → Shortcuts can give them to either. |
-  | ← → in the viewer | In Quick Look, the previous and next item | The previous and next file of a file shown in place, for every kind of file; ⌥← ⌥→ move the file sideways (a movie's five seconds, a picture or a PDF page wider than the pane) | Stepping through a folder of pictures is what the viewer is most used for, and it has the keyboard while it shows a file (the owner, 2026-11-29); replaced ⌥← ⌥→ for the files. |
-  | Z, J, H, E, I, C, R, ⇧R in the viewer | Type to select | The picture's tools: 100% or fit, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, rotate right and left | The viewer never filters, so its letters are free while it has the keyboard; Z and C are Lightroom's, and ⌘R is Refresh (the owner, 2026-11-29). |
+  | ← → in the Viewer | In Quick Look, the previous and next item | Select the previous and next file, for every kind of file; ⇧← ⇧→ extend the selection; ⌥← ⌥→ move the file sideways (a movie's five seconds, a picture or a PDF page wider than the pane) | Stepping through a folder of pictures is what the viewer is most used for, and it has the keyboard while it shows a file (the owner, 2026-11-29); replaced ⌥← ⌥→ for the files. |
+  | Z, J, H, E, I, C, N, R, ⇧R in the Viewer | Type to select | The picture's tools: the last zoom or fit, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, Survey, rotate right and left | The viewer never filters, so its letters are free while it has the keyboard; Z, C and N are Lightroom's (N since 2026-12-04), and ⌘R is Refresh (the owner, 2026-11-29). |
 
   Keys Finder has for the same command here too include ⌃⌘T (Add to Sidebar, here Add to Favorites), ⌃⌘A (Make Alias), ⌃⌘N (New Folder with Selection), ⌥⌘V (Move Items Here), ⌘J (View Options), and Go's ⇧⌘O Documents, ⇧⌘D Desktop, ⌥⌘L Downloads and ⇧⌘A Applications (the owner, 2026-12-04; none of the four had a key before).
   Keys of the app's own that Finder doesn't use: ⌥⌘1 to ⌥⌘5 Tab View 1 to 5, ⇧⌘V Paste as File, ⌘U Swap Panes, ⌘\\ Two Panes, ⌃⌘C and ⌃⌘X for the clipboard you add to, F2, F5 and F6, ⌘9 Zoom to Fit and ⌥⌘G Go to Page, Preview's keys.

@@ -11,7 +11,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - [Renaming](#renaming)
 - [Archives and images](#archives-and-images)
 - [Views](#views)
-- [In-place viewer](#in-place-viewer)
+- [The Viewer](#the-viewer)
 - [Sizes and information](#sizes-and-information)
 - [Keyboard and commands](#keyboard-and-commands)
 - [Looks and settings](#looks-and-settings)
@@ -57,7 +57,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   `⇧⌘T` reopens the last closed tab as you left it.
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
   `F5` copies the selection to the other pane and `F6` moves it;
-  `⌥⌘↓` opens the selected folder in the other pane, and `⌘U` swaps the two panes.
+  `⌥⌘↓` opens the selected folder in the other pane, or shows the selected file there in the Viewer, and `⌘U` swaps the two panes.
 - **Duplicate Pane**, in the View menu and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, and history, replacing the other pane if two are already open.
 - **Working across panes**: `Tab` cycles through the folder tree, left pane, and right pane;
   `⌥`-click a folder in the tree to open it in the other pane;
@@ -126,7 +126,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Type to filter** right in any file list — no field to click first.
   **Fuzzy** keeps names containing your letters in order with matches highlighted;
   **Contains** matches substrings side by side.
-  Backspace edits what you typed, Space still opens the viewer and `⇧Space` types a space (Space types directly if unassigned in Settings), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
+  Backspace edits what you typed, Space still opens the Viewer and `⇧Space` types a space (Space types directly if unassigned in Settings), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
 - **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, rating (where the folder has pictures: "★★★ or More", Unrated, Rejected), category, date, and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
   Active filter choices follow you across folders, persist across quits, and are captured by tab views;
   hiding the bar pauses filtering while remembering your selections for when you open it again.
@@ -211,6 +211,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **List** includes Name, Date Modified, Size, and Kind by default, plus optional Category, Date Created, Date Added, Date Last Opened, Date Taken, and Permissions columns.
   Right-click any header (or open View ▸ Columns) to toggle columns, drag headers to reorder them, and resize widths independently per pane.
 - **Compact List** packs large folders into multi-column lists of names.
+- **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
 - **Continuous sizing**: adjust icon size, Compact List column width, or preview scale per pane with the status bar slider or `⌘+`, `⌘−`, and `⌘0`.
 - **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, columns, and size — for itself or for all subfolders inside it — without writing hidden files into your folders.
   Edits preview immediately and save only when you choose Save (or Layout ▸ Update Folder View).
@@ -234,14 +235,14 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* in Settings → General), so revisited folders appear instantly even after relaunch.
   Documents, videos, and cloud-only files display Quick Look previews.
 - **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, neutral 18% grey, or black per preview mode;
-  the picture viewer inherits the active preview view's backdrop.
-- **Sidecar Files** (View menu and status-bar options): in Preview Grid and Preview Rows, display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
+  the Viewer has its own.
+- **Sidecar Files** (View menu and status-bar options): in Preview Grid, Preview Rows and the Viewer's filmstrip, each with its own choice, display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, or moved to the Trash.
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
   Search results have their own choice: folded, each picture found takes its sidecars, found by the search's walk though it didn't match them.
 - **Ratings from Lightroom, Capture One, Bridge and others**: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating & Keywords. They are read, never written.
-- **Survey (`⇧⌘Y`, View ▸ Survey)**: two to six selected pictures side by side, laid out so the smallest is as large as it can be; the arrows choose the active one, `⌫` takes it out (the rest slide to fill the room), `Z` zooms them all together, Return shows the active one alone, and the tag keys and `⌘⌫` act on it.
-- **Survey from the viewer (`⇧→`, `⇧←`)**: from the picture shown, `⇧→` brings the next picture in beside it and `⇧←` the one before, up to six, other kinds of file passed over, and back the other way the last one added goes, as `⇧` and an arrow extend a list's selection; in the filmstrip, which Survey keeps and rings, `⌘`-click puts a picture in or takes it out and `⇧`-click extends to it. `Esc` shows the active picture alone again.
+- **Survey (`⇧⌘Y`, View ▸ Survey, or `N` in the Viewer)**: two to six selected pictures side by side in the Viewer, laid out so the smallest is as large as it can be; the arrows choose the active one, `⌫` takes it out of the selection (the rest slide to fill the room), `Z` zooms them all together, Return shows the active one alone, and the tag keys and `⌘⌫` act on it.
+- **Survey grows with the selection (`⇧→`, `⇧←`)**: in the Viewer, `⇧→` extends the selection to the next picture and `⇧←` takes the last one back, as in a list, and Survey shows the pictures selected, up to six; in the filmstrip, which Survey keeps and rings, `⌘`-click adds or removes a picture and `⇧`-click extends to it. `Esc` shows the active picture alone again, the selection kept.
 - **Zoom to Next Face (`⇧Z`) and Previous Face (`⌥⇧Z`)**: the eyes of each face in turn, round and round, at the zoom the picture has (fitted, the zoom last chosen in the pane), found on the Mac by Vision; in Compare both pictures go to their own face of the same rank.
 - **Focus Peaking (`⌃P`)**: the edges in focus marked in green over the picture, at any zoom.
 - **One picture moved alone**: an ⌥-drag in Compare or Survey moves one picture on its own, the difference kept as they move together; `L` links them again.
@@ -257,11 +258,38 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Finder tags**: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
   Assign tag colors from the File or right-click menu, or open **Tags…** to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).
 - **Tag keys**: `⌥1` to `⌥5` put Red, Orange, Yellow, Green and Blue on the selection from the start, and `⌥0` removes all tags; change the five tags and their keys in Settings → Shortcuts → Tags, where *Tags…* and *Remove All Tags* take their keys too.
-  Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, across all views and inside the viewer.
+  Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, in every view; in Compare and Survey it tags the picture you are on.
   *Remove All Tags* in the File menu clears tags the same way with its own shortcut.
   Each tag key and *Remove All Tags* can also take a viewer-only key on the same row, a plain letter too, and *Show Next File After a Tag Key* advances automatically after each press.
 
-## In-place viewer
+## The Viewer
+
+### A sixth view
+
+- **The Viewer (`⌘6`, View ▸ as Viewer, or the toolbar's view control)** is a way of showing a folder, as Icons and List are: the selected file large, the folder's items in a filmstrip under it, and one selection, the same in every view.
+  Switch to another view (`⌘1`–`⌘5`) and the selection is still there; a folder, a tab view or a window view can keep the Viewer, so a shoot's folder opens in it.
+  It works over search results too.
+- **A quick look with `Space`**: `Space` (Open in Viewer), and Return or a double-click set to Show in Viewer, show the selection in the Viewer without changing the pane's or the folder's view, and `Esc` goes back to the view you were in.
+  Quick Look stays on `⌘Y` (or give `Space` to Quick Look in Settings → Shortcuts).
+- **Selecting is looking**: `→` and `←` select the next and previous file, of any kind, folders passed over; `⇧→` and `⇧←` extend the selection; with several selected, the arrows step through just those ("3 of 12 selected"), and the rest of the folder stays in the strip.
+  `Esc` goes back a step at a time (a find bar, Edit, Compare or Survey, then the view before), and Back and Forward go between folders, as in every view.
+- **The filmstrip is the list**: the same items in the same order, after your filters, hidden files and sidecars, the selection ringed.
+  Click, `⌘`-click and `⇧`-click select as in a list; folders are in it too, and a folder selected shows a card with how many items it holds and Open, which goes inside, staying in the Viewer.
+  Going to another folder (the tree, the path bar, Back, a favorite) keeps the Viewer.
+- **Commands act on the selection, as in a list**: Rename (in a dialog), Duplicate, tags, Move to Trash, Copy, Share, Get Info; Paste and New Folder go into the folder shown; Sort By, Hidden Files and folder views work; Reveal in Folder goes back to the view before with the item selected.
+  In Compare and Survey they act on the picture you are on.
+- **Right-click menus are the list's**: on the filmstrip, for what is selected (or the item right-clicked, selected first), and the folder's menu on its empty part; on the large area, for the file shown, with Rotate, Compare's moves, and a text's or a PDF's own items above them.
+- **Drag and drop**: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.
+- **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
+  Letters in the Viewer are its tools, so typing doesn't filter there.
+- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files are the Viewer's own, kept with each pane.
+
+### Two panes: Follow and Open in Other Pane
+
+- **Open in Other Pane (`⌥⌘↓`)** shows the selected file in the other pane's Viewer, opening a second pane if there is only one.
+- **Follow**: a Viewer in the other pane, with Follow on in its bar, shows what this pane selects as you move through the list, going to its folder if needed, including while editing (asking before leaving unsaved changes).
+  One pane follows the other at a time.
+  Tab views and relaunches keep it.
 
 ### Code, Markdown, PDFs and documents
 
@@ -269,14 +297,9 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   <img src="screenshots/markdown-pane.png" alt="A project folder on the left with README.md selected, and the right pane rendering the Markdown with headings, bullet points, a table, and numbered steps" width="900">
 </p>
 
-- **Open in Viewer (`Space`)** displays files right inside the pane;
-  Quick Look stays on `⌘Y` (or rebind `Space` to Quick Look in Settings → Shortcuts).
-  The viewer is part of Back and Forward history, returning to the folder with your file selected, and `→` / `←` step through files of every kind.
 - **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
-  Switch between Read and Edit (`⌘S` saves), with smooth arrow-key scrolling in Read mode and prompts before discarding unsaved edits.
-- **Follow mode in the other pane (`⌥⌘↓`)**: opens the selected file in the second pane and updates automatically as you move through the list — including while editing (asking before leaving unsaved changes).
-  Persists in tab views and across relaunches.
-- **Rendered Markdown**: links jump directly to local files (and heading anchors), folders, or web pages in your browser, with Back returning to the document.
+  Switch between Read and Edit (`⌘S` saves), with smooth arrow-key scrolling in Read mode, `⌘↑` and `⌘↓` to the top and the end, and prompts before discarding unsaved edits.
+- **Rendered Markdown**: links jump directly to local files (selected in the Viewer) and heading anchors, folders, or web pages in your browser.
   Scroll with arrows, Space, or page keys;
   press Return to jump into Edit mode at your reading line, and `Esc` to return to the preview at the same spot.
   Local images render inline;
@@ -284,12 +307,10 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **PDFs, Office documents, presentations and media**: keyboard-ready immediately on open, with smooth scrolling, `↑`/`↓` for presentation slides, `⌥←`/`⌥→` for panning wide pages or seeking five seconds in audio/video, `Space` to play/pause media, Go to Page (`⌥⌘G`), zoom (`⌘+`, `⌘−`, `⌘0`), and Zoom to Fit (`⌘9`, carried across stepped files).
   `⌘F` searches with highlighted matches in text, PDFs, Word, Excel, OpenDocument, RTF (rendered formatted), and Markdown previews, and text can be selected and copied from PDFs, Word files, and spreadsheets.
 - **Action cards for non-previewable items**: apps, installers, disk images, archives, web links, and aliases show their icon, metadata, key detail (app version, URL, or alias target), and a primary action button (*Open*, *Mount*, *Extract*, *Show Original*).
-  `⌘O` opens the displayed file in its default app.
-- **Multi-selection stepping**: select a subset of files and press `Space` (or double-click one in Preview Grid/Rows) to step through just that selection ("3 of 12 selected"), preserving your selection when you go back.
-- **Double-click behavior**: double-clicking a picture in Preview Grid or Rows opens it in the viewer;
+  `⌘O` opens the selected file in its default app.
+- **Double-click behavior**: double-clicking a picture in Preview Grid or Rows opens it in the Viewer;
   Settings → Files → Opening Files configures double-click and Return per view kind, and `⌥`-double-click triggers the alternate action once.
-- **Viewer bar and menus**: Read/Edit toggle, Save, Follow, and a `⋯` menu for Find, zoom, language override, independent Light/Dark appearance with three themes each, text size, line wrapping, and line numbers.
-  Right-clicking the displayed file offers standard file actions (Open With, Reveal in Folder, Copy, Copy Image, Copy Path, tags, Rename, Duplicate, Move to Trash, Share, Get Info, plus Rotate Left/Right for images), and filmstrip items offer the full list context menu.
+- **Viewer bar and menus**: Read/Edit toggle, Save, Follow, a Picture menu for pictures, and a `⋯` menu for Find, zoom, language override, independent Light/Dark appearance with three themes each, text size, line wrapping, and line numbers; right-click the bar to choose its buttons.
 
 ### Picture viewer and RAW culling
 
@@ -303,15 +324,17 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   RAWs from cameras macOS does not yet decode still display their embedded JPEG.
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
   - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), at the place last zoomed to (the middle at first); click a point to zoom there and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` toggles 100% and fit.
-  - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the `⋯` menu).
+  - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the Picture menu).
   - `H`: RGB histogram with shadow and highlight clipping percentages.
   - `E`: exposure warnings highlighting blown highlights in red and blocked shadows in blue.
   - `I`: overlay with filename, camera, lens, focal length, exposure, capture time, and tags.
   - `R` / `⇧R`: rotate right or left on screen without modifying the file.
   - `C`: side-by-side **Compare** pinning your select on the left while stepping candidates on the right with locked zoom, pan, and rotation;
-    tag keys apply to the candidate.
-    From the list, `⌃⌘Y` (View ▸ Compare) opens the pictures selected in Compare, or one picture with the next.
+    the filmstrip marks the select with an "S", and tag keys apply to the candidate.
+    With several pictures selected, the candidate steps through them; from one, through the folder.
+    From any other view, `⌃⌘Y` (View ▸ Compare) switches to the Viewer in Compare.
     `S` makes the candidate the new select and moves on to the next shot, and `⇧S` swaps the two, so a burst is culled to its best in one pass.
+  - `N`: **Survey** of the pictures selected (above).
 - **Filmstrip, culling and HDR**: a filmstrip runs along the bottom for jumping directly to any shot, `⌘⌫` moves the current image to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
   Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.
 

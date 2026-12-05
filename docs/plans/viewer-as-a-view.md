@@ -2,7 +2,7 @@
 
 The viewer shown in place of the folder becomes a way of showing the folder, as Icons and List are: one file large, the folder's files in the filmstrip under it, and one selection, the pane's, with no list hidden under it.
 It replaces the viewer that covers a live list, which is why commands have to choose between the file shown and the list's selection out of sight (`CommandAvailability.waitsWhileAFileShows`, `actsOnFileShown`, the clipboard's own rules, Paste going into the hidden folder) and why Space on several items, Compare and Survey each keep their pictures their own way.
-Nothing here is built. The owner took every recommendation on 2026-12-04 (the questions marked **Q**, gathered at the end with what was decided).
+Built, all five phases, on the branch `claude/viewer-as-a-view` (2026-12-04 and 2026-12-05); the decisions it made are in `docs/decisions/views.md` ("The Viewer is a sixth view of the folder" and those after it). The owner took every recommendation on 2026-12-04 (the questions marked **Q**, gathered at the end with what was decided).
 
 Precedents: Finder's Gallery view (⌘4 there), a view of the folder with a large preview over a strip, the strip the folder's list and its selection the folder's; Lightroom's Loupe (E) over its filmstrip, where Compare (C) and Survey (N) show the selection.
 

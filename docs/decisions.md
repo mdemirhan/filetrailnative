@@ -15,7 +15,7 @@ The longer story is in git.
 |---|---|
 | This file | The standing decisions, below: what the app is built on |
 | [decisions/names-and-search.md](decisions/names-and-search.md) | How names are ordered and matched, search, the filters, batch rename's patterns, the Go To, Move To and Extract To box |
-| [decisions/views.md](decisions/views.md) | The List, Icons, Compact List and Previews views, groups, a folder's own view, the viewer, Quick Look, how items are named and drawn |
+| [decisions/views.md](decisions/views.md) | The List, Icons, Compact List, Previews and Viewer views, groups, a folder's own view, the viewer, Quick Look, how items are named and drawn |
 | [decisions/windows-and-panes.md](decisions/windows-and-panes.md) | Two panes, tabs, saved views (tab views and window views), the toolbar, the menus and their keys (and the keys that differ from Finder's), Back and Forward, the sidebar, Help and the guide on the web, the Welcome window, Settings |
 | [decisions/file-operations.md](decisions/file-operations.md) | Copy, move and Replace, what protects files, Undo, folder sizes, the clipboard, Paste as File, Copy Contents, Share, Convert Images, tags, aliases and symbolic links |
 | [decisions/archives.md](decisions/archives.md) | Compress, Extract and Extract To, and the plan to browse archives |

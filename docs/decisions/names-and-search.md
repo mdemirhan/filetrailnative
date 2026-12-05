@@ -91,6 +91,14 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Showing an item the bar's filters hide** (Reveal, Go To a file, a paste, a rename) hides them, kept, and a toast says so.
   - Search results keep their own filter field; the bar is for folders.
   Replaced Pin Filter, which pinned the typed filter to its pane, showed every folder while pinned, and turned typing into type-to-select.
+- **A filtered Viewer says so, and every filter but typing works there** (the owner, 2026-12-04, [plans/viewer-as-a-view.md](../plans/viewer-as-a-view.md)).
+  Nothing is typed in the Viewer view, whose letters are its tools ("The Viewer is a sixth view of the folder" in [views.md](views.md)).
+  Entering it with a name typed in another view, the bar opens if it was hidden and shows the name as an item, read-only, with an ✕ that clears it as Esc does in a list; Fuzzy and Contains and "⇧Space types a space" are left out.
+  The name stays a typed name: not one of the bar's filters, ending with its folder, and back in another view it is the text typed again, to go on typing or take back with ⌫.
+  Add Name to Filters (View menu, the + beside it) moves it into the bar's filters, as in a list; Clear and hiding the bar do what they do everywhere; Esc in the Viewer doesn't clear filters, as it goes back a level there.
+  A bar opened only to show the name goes when the Viewer is left or the name ends, unless something was chosen in it.
+  ⇧⌘F shows and hides the bar in the Viewer as in any view, and what it narrows narrows the strip; a filter that hides the file shown moves the selection on to the next file the strip shows.
+  Replaced: a name typed in the list narrowing the viewer's filmstrip with nothing on screen saying so, and ⇧⌘F dimmed while a file showed.
 
 - **Search walks the disk itself** (the owner, 2026-11-24).
   A search runs in the app on 4 threads (`Sources/CFileTrail/search.c`, `WalkSearchRuntime`): each lists its folder with `readdir`, which reads the folder's own entries and not the items, and hands each name to the search's matcher (`SearchNameMatch`).

@@ -1,11 +1,11 @@
 <!--
 title: Views and photos
-description: Five ways to look at a folder, previews sized to taste, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
+description: Six ways to look at a folder, previews sized to taste, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
 nav: 6
 navTitle: Views
 -->
-<h2>Five views</h2>
-<p>Switch views from the toolbar, the View menu, or with a key. Click the tabs to see the same folder of photos in each one.</p>
+<h2 id="five-views">Six views</h2>
+<p>Switch views from the toolbar, the View menu, or with a key. Click the tabs to see the same folder of photos in the first five; the sixth, the Viewer, is below.</p>
 <switcher label="Views">
   <shot name="views-icons" tab="Icons ⌘1" alt="The photos folder in Icons view, each photo as a large preview with its name" caption="Icons: previews of photos, PDFs and documents at the size you choose."></shot>
   <shot name="views-list" tab="List ⌘2" alt="The photos folder in List view with Name, Date Modified, Size and Kind columns" caption="List: one row per item, with columns you can choose, reorder and sort by."></shot>
@@ -21,11 +21,21 @@ navTitle: Views
     <tr><td><strong>Compact List</strong> <kbd>⌘3</kbd></td><td>Folders of thousands of items, where you want to see as many names as possible</td></tr>
     <tr><td><strong>Preview Grid</strong> <kbd>⌘4</kbd></td><td>Picking photos: every picture the same size, captions under each</td></tr>
     <tr><td><strong>Preview Rows</strong> <kbd>⌘5</kbd></td><td>Browsing photos as they were shot, nothing cropped</td></tr>
+    <tr><td><strong>Viewer</strong> <kbd>⌘6</kbd></td><td>One file at a time, large, the folder in a filmstrip under it: culling a shoot, reading through code or documents</td></tr>
   </tbody>
 </table>
-<p>The slider in the status bar, <kbd>⌘+</kbd> and <kbd>⌘−</kbd>, or a pinch on the trackpad make icons and previews bigger or smaller, from 64 to 512 points in the preview views. <kbd>⌘0</kbd> goes back to the default size. Each view keeps its own size, and each pane its own sizes.</p>
+<p>The slider in the status bar, <kbd>⌘+</kbd> and <kbd>⌘−</kbd>, or a pinch on the trackpad make icons and previews bigger or smaller, from 64 to 512 points in the preview views. <kbd>⌘0</kbd> goes back to the default size. Each view keeps its own size, and each pane its own sizes. In the Viewer, the same keys zoom the file.</p>
 <shot name="previews" alt="The photos folder in Preview Rows at a larger size, each photo uncropped in rows that fill the pane" caption="Preview Rows made larger: fewer photos to a row, each still uncropped."></shot>
 <aside class="tip"><p><strong>In List view, right-click a column heading</strong> to show or hide columns such as Date Taken, Date Added, Category or Permissions, or drag a heading sideways to move its column.</p></aside>
+
+<h2>The Viewer</h2>
+<p>The Viewer shows the selected file large, with the folder's items in a filmstrip under it. It's a view like the others: the selection is the same in every view, so switch to the Viewer with <kbd>⌘6</kbd>, look, and switch back with the same files selected.</p>
+<ul>
+  <li><strong>A quick look with <kbd>Space</kbd>.</strong> <kbd>Space</kbd> shows the selected file in the Viewer without changing the folder's view, and <kbd>Esc</kbd> goes back to the view you were in. <kbd>⌘6</kbd> makes it the pane's view, and <kbd>⌘J</kbd> can make it a folder's.</li>
+  <li><strong>Selecting is looking.</strong> <kbd>→</kbd> and <kbd>←</kbd> select the next and previous file; a click in the filmstrip selects, and <kbd>⌘</kbd>-click and <kbd>⇧</kbd>-click add to the selection, as in a list.</li>
+  <li><strong>Everything works on the selection</strong>, as in a list: sort, show hidden files, filter, paste, rename, move to the Trash. Folders are in the filmstrip too; select one and Open goes inside, staying in the Viewer.</li>
+</ul>
+<p>What the Viewer shows of each kind of file is in <a href="photos.html">Viewing and culling photos</a> and <a href="reading.html">Reading and editing files</a>.</p>
 
 <h2>Captions on pictures</h2>
 <p>In Preview Grid and Preview Rows, the captions can show nothing, the name, or the name with the details: shutter speed, aperture and ISO for a photo, size and pages for a PDF. They sit below each picture or over its foot. Choose them from View ▸ Captions or the status bar.</p>
@@ -38,7 +48,7 @@ navTitle: Views
 <p>Finder tags show as dots at a picture's top right, and stars or a rejection from Lightroom, Capture One, Bridge and other apps at its bottom left. Settings → Previews can also show each picture's format, such as RAW or JPG, where a folder holds more than one.</p>
 
 <h2>The background behind pictures</h2>
-<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views, and the viewer, on the window's own background, a neutral grey, or black.</p>
+<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views on the window's own background, a neutral grey, or black. Each preview view has its own, and so does the Viewer.</p>
 <switcher label="Background">
   <shot name="background-window" tab="Window" alt="Preview Rows on the window's light background" caption="Window: the pane's own background."></shot>
   <shot name="background-grey" tab="Neutral grey" alt="Preview Rows on an 18 percent neutral grey" caption="Neutral grey: an 18% grey, like a photographer's grey card, the same in light and dark."></shot>
@@ -46,7 +56,7 @@ navTitle: Views
 </switcher>
 
 <h2>Sidecar files</h2>
-<p>Lightroom, Capture One and other editors keep their edits in sidecar files beside your photos: XMP, AAE and the like. In the preview views, View ▸ Sidecar Files can show them as files of their own, or fold each into its photo. Drag the divider to compare.</p>
+<p>Lightroom, Capture One and other editors keep their edits in sidecar files beside your photos: XMP, AAE and the like. In the preview views and the Viewer's filmstrip, View ▸ Sidecar Files can show them as files of their own, or fold each into its photo, each view with its own choice. Drag the divider to compare.</p>
 <beforeafter label="Sidecar files" caption="Folded, each photo with a sidecar shows an XMP badge, and the sidecars leave the grid.">
   <shot name="sidecars-as-files" tab="As files" alt="Preview Grid with XMP sidecar files shown between the photos"></shot>
   <shot name="sidecars-folded" tab="Folded" alt="Preview Grid with the sidecars folded into their photos, each marked with an XMP badge"></shot>

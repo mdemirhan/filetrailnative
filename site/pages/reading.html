@@ -5,7 +5,8 @@ nav: 8
 navTitle: Reading Files
 -->
 <h2>Open a file in the pane</h2>
-<p>Select a file and press <kbd>Space</kbd>. It opens in the pane instead of the list, ready for the keyboard. <kbd>→</kbd> and <kbd>←</kbd> step to the next and previous file, of any kind, and <kbd>Esc</kbd> goes back to the folder with that file selected. Back and Forward include the files you opened.</p>
+<p>Select a file and press <kbd>Space</kbd>. The pane shows it in the Viewer, large, ready for the keyboard, with the folder in a filmstrip under it. <kbd>→</kbd> and <kbd>←</kbd> select the next and previous file, of any kind, and <kbd>Esc</kbd> goes back to the view you were in, with that file selected. Back and Forward go between folders, as in every view.</p>
+<p>The Viewer is a view of the folder, like Icons or List: <kbd>⌘6</kbd> makes it the pane's view, and going to another folder keeps it. What you do there acts on what's selected, as in a list.</p>
 <switcher label="Kinds of file">
   <shot name="viewer" tab="Code" alt="A components folder on the left with TripCard.jsx selected, and its code highlighted in the other pane" caption="Code highlighted for its language, here followed in the second pane."></shot>
   <shot name="markdown-pane" tab="Markdown" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a list and a table" caption="Markdown rendered, its links working."></shot>
@@ -22,11 +23,11 @@ navTitle: Reading Files
 </ul>
 
 <h2 id="follow">Follow the selection in the other pane</h2>
-<p>Select a file and press <kbd>⌥⌘↓</kbd>. It opens in the other pane with <strong>Follow</strong> on: as you move through the list with the arrow keys, the other pane shows each file in turn, even while you edit one (it asks before leaving unsaved changes). A tab view keeps Follow, and so does a relaunch.</p>
+<p>Select a file and press <kbd>⌥⌘↓</kbd>. The other pane shows it in its Viewer with <strong>Follow</strong> on: as you move through the list with the arrow keys, the other pane shows each file in turn, going to its folder when it's in another, even while you edit one (it asks before leaving unsaved changes). Follow is a button in the Viewer's bar whenever there are two panes; one pane follows the other at a time. A tab view keeps Follow, and so does a relaunch.</p>
 
 <h2>Markdown</h2>
 <ul>
-  <li>Links go to local files, folders and headings in the same document, or open web pages in your browser. Back returns to the document.</li>
+  <li>Links go to local files, folders and headings in the same document, or open web pages in your browser. A link to a file beside the document selects that file, so the document is an arrow key away.</li>
   <li>Images on your disk show in place. Images on the web are never fetched, for your privacy: their description shows instead.</li>
   <li><kbd>Return</kbd> switches to editing at the line you're reading, and <kbd>Esc</kbd> back to the rendered page at the same place.</li>
 </ul>
@@ -48,6 +49,8 @@ navTitle: Reading Files
 <h2>Everything else</h2>
 <p>Apps, installers, disk images, archives, web links and aliases show a card with their icon, the details that matter (an app's version, a link's address, where an alias points) and one button: Open, Mount, Extract or Show Original. So stepping through a folder never skips a file. <kbd>⌘O</kbd> opens the file shown in its own app.</p>
 <ul>
-  <li><strong>Step through a few.</strong> Select some files and press <kbd>Space</kbd> to step through just those, “3 of 12 selected”.</li>
+  <li><strong>Step through a few.</strong> Select some files and press <kbd>Space</kbd> to step through just those, “3 of 12 selected”, the rest of the folder still in the filmstrip.</li>
+  <li><strong>Folders too.</strong> Folders are in the filmstrip. Select one to see how many items it holds, and Open, or a double-click, goes inside, staying in the Viewer.</li>
+  <li><strong>Right-click</strong> anywhere in the Viewer for the same menu a list has, for what's selected.</li>
   <li><strong>Choose what a double-click does.</strong> Settings → Files → Opening Files sets what a double-click and <kbd>Return</kbd> do, apart for the file views and the preview views: open, rename, or show in the viewer. <kbd>⌥</kbd>-double-click does the other one, once.</li>
 </ul>

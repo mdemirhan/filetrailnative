@@ -343,23 +343,23 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
       The tag is the slot's, chosen once by the row's picker, so the two keys never disagree.
       Replaced: rows of their own under Viewer, "Tag Key 1 (Green) in Viewer", dimmed while the slot had no tag (2026-11-30 to 2026-12-03).
     - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
-      A letter the viewer uses already (Z, J, H, E, I, C, S, ⇧S, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
+      A letter the viewer uses already (Z, J, H, E, I, C, N, S, ⇧S, L, F, R, ⇧R) is another command's, named, and moved only on Reassign; what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
       Text being edited in the viewer and the find bar type the letter.
-    - It acts as the slot's own key does, on the file the viewer shows: adding its tag, one Undo, Compare's candidate, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
+    - It acts as the slot's own key does, on what the Viewer view's commands act on (the selection; in Compare the candidate, in Survey the active picture; 2026-12-04, the file shown before): adding its tag, one Undo, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
       Outside the viewer it does nothing: a letter types the filter, and a key with ⌥ is kept by the window, as every command's key is.
     - No key to begin with, as the tag keys have none.
-    - The command palette doesn't list them: its Add Tag entries and Remove All Tags act on the file a viewer shows already, and only the key differs.
+    - The command palette doesn't list them: its Add Tag entries and Remove All Tags act in the Viewer already, and only the key differs.
   - **A key adds its tag, and never takes it off** (the owner, 2026-11-30: a key that took the tag off an item that had it was unpredictable): it goes on the items without it, in its color, and those that have it keep it; Remove All Tags, or Tags…, takes it off.
     Replaced: toggling by the color row's rule, its tag coming off when every item had it.
     A tag is its name, case aside, as in Tags….
     Each press is one Undo, named as the colors' are, and waits its turn behind a running operation, which is said;
     a press while this window's last tag key is still being written waits behind it rather than being refused.
     A key held down tags once a press.
-    It acts on the selection in the List, the Icons view, the Compact List and Previews, and on the file a viewer shows (in Compare, the candidate, which the next picture replaces where the next item is to be selected); text being edited in the viewer keeps ⌥ and a letter, which type there.
+    It acts on the selection in every view, the Viewer too, where in Compare it acts on the candidate, which the next picture replaces where the next item is to be selected, and in Survey on the active picture (2026-12-04; before, on the file a viewer showed, never the selection under it); text being edited in the viewer keeps ⌥ and a letter, which type there.
     With nothing to act on, or no tag, it beeps.
-  - **"Show Next File After a Tag Key"** is the viewer's, in its ⋯ menu, off at first (the owner, 2026-11-29: it belongs to the viewer, not Settings, and a list keeps its selection): on, a viewer shows the next file at once, as the list shows them after the filter bar's choices.
+  - **"Show Next File After a Tag Key"** is the viewer's, in its ⋯ menu, off at first (the owner, 2026-11-29: it belongs to the viewer, not Settings, and a list keeps its selection): on, the Viewer view selects and shows the next file at once, as the list shows them after the filter bar's choices, after a key that tagged one file.
     An item the key makes the filter bar hide is left, and the next one selected (the one before it at the end of the list), whatever the setting: the item would otherwise stay selected unseen.
-  - **Remove All Tags** (File ▸ Remove All Tags, beside Tags…) takes every tag off what a tag key would act on, the same way: one Undo, the file a viewer shows, and the next file after it where the viewer's setting says so (the owner, 2026-11-29). Its key is ⌥0 to begin with, beside the tag keys' ⌥1 to ⌥5 (2026-12-03).
+  - **Remove All Tags** (File ▸ Remove All Tags, beside Tags…) takes every tag off what a tag key would act on, the same way: one Undo, in the Viewer what its commands act on, and the next file after it where the viewer's setting says so (the owner, 2026-11-29). Its key is ⌥0 to begin with, beside the tag keys' ⌥1 to ⌥5 (2026-12-03).
   - **A tag key keeps its tag's name and color.**
     A tag lives on the files that have it, and Finder's list of tags can't be read dependably, so a tag no item on this Mac has any more (renamed or removed in Finder) is still one a key may put on: its row says "Not in use", and its key puts it on in the color saved (the owner, 2026-11-29, an exception to "Tags aren't made here" for this case).
   - **The tags show their keys**: each tag's row in Tags… and in the filter bar's Tags, and each color of the File menu's row in its tooltip.

@@ -5,11 +5,12 @@ nav: 7
 navTitle: Photos
 -->
 <h2>Open a photo</h2>
-<p>Select a photo and press <kbd>Space</kbd>. It opens right in the pane, on the background its preview view uses. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, the files on either side already loading, and <kbd>Esc</kbd> goes back to the list with that photo selected.</p>
+<p>Select a photo and press <kbd>Space</kbd>. It opens right in the pane, in the Viewer, on the Viewer's own background (View ▸ Background Behind Pictures). <kbd>→</kbd> and <kbd>←</kbd> select the next and previous photo, the files on either side already loading, and <kbd>Esc</kbd> goes back to the view you were in with that photo selected.</p>
 <ul>
   <li><strong>RAW files show at once.</strong> A camera RAW first shows the JPEG the camera put inside it, then the full RAW as soon as it's ready. <kbd>J</kbd> switches between the two.</li>
   <li><strong>The filmstrip</strong> along the bottom jumps to any shot. <kbd>F</kbd> shows or hides it.</li>
-  <li><strong>Select a few, see only those.</strong> Select some photos and press <kbd>Space</kbd> to step through just that selection.</li>
+  <li><strong>Select a few, step through those.</strong> Select some photos and press <kbd>Space</kbd>: the arrows step through just that selection, ringed in the filmstrip.</li>
+  <li><strong>Keep a shoot in the Viewer.</strong> <kbd>⌘6</kbd> makes the Viewer the pane's view, and <kbd>⌘J</kbd> can give a folder the Viewer as its own view, so the shoot opens in it.</li>
 </ul>
 
 <h2>Check a shot with one key</h2>
@@ -49,15 +50,15 @@ navTitle: Photos
     <tr><td><kbd>⌥</kbd>-drag</td><td>Move one picture on its own; <kbd>L</kbd> links them again</td></tr>
   </tbody>
 </table>
-<p>So a whole burst is narrowed to its best frame in one pass: keep pressing <kbd>S</kbd> on the better one. From the list, <kbd>⌃⌘Y</kbd> opens the selected photos in Compare.</p>
+<p>So a whole burst is narrowed to its best frame in one pass: keep pressing <kbd>S</kbd> on the better one. The filmstrip marks the select with an “S”. With three or more photos selected, <kbd>→</kbd> and <kbd>←</kbd> step the candidate through just those. From any other view, <kbd>⌃⌘Y</kbd> switches to the Viewer in Compare, the selected photos first.</p>
 
 <h2>Survey several at once</h2>
-<p>Select two to six photos and press <kbd>⇧⌘Y</kbd>. They're laid out side by side, as large as they can be.</p>
+<p>Select two to six photos and press <kbd>⇧⌘Y</kbd>, or <kbd>N</kbd> in the Viewer. They're laid out side by side, as large as they can be.</p>
 <shot name="survey" alt="Three photos side by side in Survey on black" caption="Three shots in Survey. The arrows choose the active one."></shot>
 <ul>
-  <li><kbd>⌫</kbd> takes the active photo out of Survey, and the rest grow to fill the room.</li>
-  <li><kbd>Z</kbd> zooms them all together, and <kbd>Return</kbd> shows the active one alone.</li>
-  <li>From the viewer, <kbd>⇧→</kbd> brings the next photo in beside the one shown, and <kbd>⇧←</kbd> the one before.</li>
+  <li><kbd>⌫</kbd> takes the active photo out of the selection, and so out of Survey, and the rest grow to fill the room.</li>
+  <li><kbd>Z</kbd> zooms them all together, <kbd>Return</kbd> shows the active one alone, and <kbd>Esc</kbd> ends Survey, the photos still selected.</li>
+  <li>In the Viewer, <kbd>⇧→</kbd> adds the next photo to the selection and <kbd>⇧←</kbd> takes the last one back, and Survey shows the photos selected. <kbd>⌘</kbd>-click in the filmstrip adds or removes one.</li>
 </ul>
 
 <h2 id="culling">Sort a shoot with tag keys</h2>
@@ -66,6 +67,6 @@ navTitle: Photos
   <li><strong>Choose your keys</strong> <kbd>⌥1</kbd> to <kbd>⌥5</kbd> put Red, Orange, Yellow, Green and Blue on the selection, and <kbd>⌥0</kbd> removes all tags. In Settings → Shortcuts → Tags, change the tags, and give each one a plain letter that works in the viewer only, such as <kbd>P</kbd> for a pick.</li>
   <li><strong>Turn on Show Next File After a Tag Key</strong> in the viewer's ⋯ menu. Each tag key then moves on to the next photo by itself.</li>
   <li><strong>Go through the shoot</strong> Open the first photo with <kbd>Space</kbd> and press one key per photo. <kbd>⌘⌫</kbd> moves a reject to the Trash and shows the next one.</li>
-  <li><strong>See what's left</strong> Back in the folder, open the Filter Bar with <kbd>⇧⌘F</kbd> and choose the tag, to show only the picks.</li>
+  <li><strong>See what's left</strong> Open the Filter Bar with <kbd>⇧⌘F</kbd> and choose the tag, to show only the picks, in the Viewer's filmstrip or in any other view.</li>
 </ol>
 <p>A tag key only ever adds its tag; it never takes one away. Every press is one step that <kbd>⌘Z</kbd> undoes. Stars and rejections from Lightroom and other apps show on the pictures, and the Filter Bar's Rating menu narrows by them too: File Trail reads them, and never writes them.</p>

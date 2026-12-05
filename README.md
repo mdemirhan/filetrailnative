@@ -61,7 +61,7 @@
       <a href="https://mdemirhan.github.io/filetrailnative/views.html"><img src="docs/screenshots/preview-grid.png" alt="Views and photos"></a><br>
       <sub>GUIDE 4</sub><br>
       <a href="https://mdemirhan.github.io/filetrailnative/views.html"><strong>Views and photos</strong></a><br>
-      Five views, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
+      Six views, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
     </td>
     <td width="33%" valign="top">
       <a href="https://mdemirhan.github.io/filetrailnative/photos.html"><img src="docs/screenshots/picture-compare.png" alt="Viewing and culling photos"></a><br>
