@@ -22,15 +22,30 @@ struct SeveralStateTests {
         #expect(thirteen.shown == Array(items(13).prefix(11)) && thirteen.more == 2)
     }
 
-    // The page is the lead's: pages are eleven items each from the first, the last holding what is left.
+    // The page is the lead's: pages are eleven items each from the first, the last filled from the end, as full as
+    // the others, never a page of two (the owner, 2026-12-05).
     @Test func thePageIsTheLeads() {
         let all = items(25)
         let middle = try! #require(SeveralState(selected: all, lead: "/f/15.jpg"))
         #expect(middle.shown == Array(all[11..<22]) && middle.more == 14 && middle.leadShown == 3)
         let last = try! #require(SeveralState(selected: all, lead: "/f/25.jpg"))
-        #expect(last.shown == Array(all[22...]) && last.more == 22)
+        #expect(last.shown == Array(all[14...]) && last.more == 14 && last.leadShown == 10)
         #expect(last.nextPage == "/f/1.jpg", "round from the last page to the first")
         #expect(middle.nextPage == "/f/23.jpg")
+        #expect(SeveralState(selected: all, lead: "/f/23.jpg")?.shown == Array(all[14...]))
+    }
+
+    // Thirteen selected: the first eleven while the lead is among them, then the last eleven, "and 2 more…" both
+    // times; "and N more…" turns from one to the other and back.
+    @Test func thirteenShowElevenEitherWay() {
+        let all = items(13)
+        let first = try! #require(SeveralState(selected: all, lead: "/f/11.jpg"))
+        #expect(first.shown == Array(all.prefix(11)) && first.more == 2)
+        let twelfth = try! #require(SeveralState(selected: all, lead: "/f/12.jpg"))
+        #expect(twelfth.shown == Array(all.suffix(11)) && twelfth.more == 2 && twelfth.leadShown == 9)
+        let thirteenth = try! #require(SeveralState(selected: all, lead: "/f/13.jpg"))
+        #expect(thirteenth.shown == Array(all.suffix(11)) && thirteenth.leadShown == 10)
+        #expect(first.nextPage == "/f/12.jpg" && thirteenth.nextPage == "/f/1.jpg")
     }
 
     // ← and → move the lead across every page, stopping at the ends.

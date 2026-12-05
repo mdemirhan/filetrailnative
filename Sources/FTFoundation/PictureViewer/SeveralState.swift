@@ -5,7 +5,9 @@ import Foundation
 /// `docs/plans/viewer-shows-the-selection.md`): the selection in the list's order, all of it where twelve places hold
 /// it, else a page of eleven with a twelfth place saying how many more. The page is the one the selection's lead is on,
 /// so the lead always shows; pages are eleven items each from the first, so they don't shift as the lead moves within
-/// one. Worked out again from the selection at every change: it holds nothing of its own.
+/// one, and the last is filled from the end: thirteen selected show the first eleven, or the last eleven once the lead
+/// is past them, never a page of two. Worked out again from the selection at every change: it holds nothing of its
+/// own.
 ///
 /// Paths are told apart by their bytes, as two names that differ only in how an accent is spelled are two files
 /// (`DiskPath`), never by `String`'s `==`, which takes them for one.
@@ -35,8 +37,10 @@ public struct SeveralState: Equatable, Sendable {
     /// place saying how many more.
     public var pageSize: Int { selected.count <= Self.places ? selected.count : Self.places - 1 }
 
-    /// The first item of the lead's page, among `selected`.
-    public var pageStart: Int { (lead / pageSize) * pageSize }
+    /// The first item of the lead's page, among `selected`: of the pages of eleven from the first, the last one
+    /// ending with the last item, as full as the others (the owner, 2026-12-05: a page of two after a selection of
+    /// eleven read as most of it gone).
+    public var pageStart: Int { min((lead / pageSize) * pageSize, selected.count - pageSize) }
 
     /// The items shown, the lead's page, in the list's order.
     public var shown: [String] { Array(selected[pageStart..<min(selected.count, pageStart + pageSize)]) }
@@ -59,7 +63,8 @@ public struct SeveralState: Equatable, Sendable {
         return selected.indices.contains(next) ? selected[next] : nil
     }
 
-    /// The first item of the next page, round from the last to the first: what a click on "and N more…" leads with.
+    /// The first item of the next page, round from the last to the first: what a click on "and N more…" leads with. The
+    /// last page, filled from the end, may begin before it: the lead is then where it shows.
     public var nextPage: String {
         let start = pageStart + pageSize
         return selected[start < selected.count ? start : 0]

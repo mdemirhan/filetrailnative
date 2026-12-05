@@ -124,7 +124,8 @@ extension ExplorerWindowlessTests {
         }
 
         // Twelve show in twelve places; thirteen show eleven and "and 2 more…", the page the lead's: → past the eleventh
-        // turns to the next page, ← back; a click on "and N more…" turns the page, round from the last to the first.
+        // turns to the last page, filled from the end, eleven again; ← back; a click on "and N more…" turns the page,
+        // round from the last to the first.
         @Test func pastTwelveThePagesFollowTheLead() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -137,8 +138,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.pictures.pathsShown == Array(pictures.prefix(11)))
             #expect(viewer.pictures.moreShown?.count == 2)
             try arrow(124, in: tab)
-            #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures[11...]) })
-            #expect(lead(tab) == pictures[11] && viewer.pictures.moreShown?.count == 11)
+            #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures.suffix(11)) })
+            #expect(lead(tab) == pictures[11] && viewer.pictures.moreShown?.count == 2)
             try arrow(123, in: tab)
             #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures.prefix(11)) })
             #expect(lead(tab) == pictures[10] && selected(tab) == pictures)
@@ -210,6 +211,21 @@ extension ExplorerWindowlessTests {
             #expect(selected(tab) == [pictures[0], pictures[3]] && lead(tab) == pictures[3])
         }
 
+        // Taking items out past twelve: eleven still show and "and N more…" counts down; at twelve, every one shows.
+        @Test func takingOutPastTwelveKeepsThePlacesFull() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 14, width: 60, height: 40)
+            let viewer = try await show(pictures, leading: pictures[13], in: tab)
+            #expect(viewer.pictures.pathsShown == Array(pictures.suffix(11)) && viewer.pictures.moreShown?.count == 3)
+            try press("\u{7f}", 51, in: tab)
+            #expect(await waitUntil { selected(tab).count == 13 && viewer.pictures.pathsShown.count == 11 })
+            #expect(viewer.pictures.moreShown?.count == 2 && viewer.severalLead == pictures[12])
+            try press("\u{7f}", 51, in: tab)
+            #expect(await waitUntil { selected(tab).count == 12 && viewer.pictures.pathsShown.count == 12 })
+            #expect(viewer.pictures.moreShown == nil)
+        }
+
         // Past twelve selected, the Viewer opens on the first page, led by the first item, whatever the list's lead
         // was (⌘A leaves it on the last); a lead asked for (a double-click) keeps its page.
         @Test func pastTwelveTheViewerOpensOnTheFirstPage() async throws {
@@ -228,7 +244,8 @@ extension ExplorerWindowlessTests {
                 ContentSelection(paths: pictures, anchorPath: pictures[0], leadPath: pictures[13]))
             #expect(tab.viewFile(leading: pictures[12]))
             let led = try #require(pane.viewer)
-            #expect(await waitUntil { led.showsSeveral && led.pictures.pathsShown == Array(pictures.suffix(3)) })
+            #expect(await waitUntil { led.showsSeveral && led.pictures.pathsShown == Array(pictures.suffix(11)) })
+            #expect(led.pictures.moreShown?.count == 3)
         }
 
         // MARK: Commands on the selection

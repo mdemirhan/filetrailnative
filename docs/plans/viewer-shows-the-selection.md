@@ -73,7 +73,7 @@ Pictures of one shape, a burst, come out as an even grid either way, so the diff
 
 ## The places beyond twelve
 
-- **The lead is always shown.** The items shown are a page of eleven from the selection, in the list's order; ← and → past the eleventh turn to the next page, and before the first to the one before, as the lead moves.
+- **The lead is always shown.** The items shown are a page of eleven from the selection, in the list's order; ← and → past the eleventh turn to the next page, and before the first to the one before, as the lead moves. The last page is filled from the end, so it holds eleven too (the owner, 2026-12-05: thirteen selected showed a page of two).
 - **A click on "and N more…" turns to the next page**, the lead its first item.
 - Commands act on the whole selection, the pages not shown too, as a list's act on rows scrolled out of sight; Undo brings back what ⌘⌫ took.
 
