@@ -44,12 +44,18 @@ import Testing
         }
     }
 
+    // A Viewer view saved following the other pane, or on its own, reads back as saved; one an earlier version showed
+    // beside the other pane's list ("pinned") reads back as a Viewer view on its own. Each needs its file.
     @Test func aSavedViewerIsReadBackOrDropped() throws {
-        let following = ViewerPreference.sanitize(try node(#"{"mode": "following", "editing": true}"#))
-        #expect(following == ViewerPreference(mode: .following, path: nil, preview: true, editing: true))
+        let following = ViewerPreference.sanitize(
+            try node(#"{"mode": "following", "path": "/a/b.md", "editing": true, "before": "icons"}"#))
+        #expect(following == ViewerPreference(follows: true, path: "/a/b.md", editing: true, before: .icons))
+        #expect(following?.follows == true)
         let pinned = ViewerPreference.sanitize(try node(#"{"mode": "pinned", "path": "/a/b.md", "preview": false}"#))
-        #expect(pinned == ViewerPreference(mode: .pinned, path: "/a/b.md", preview: false))
-        // A file in place or pinned needs its file; a path that isn't one, or a mode not known, is no viewer.
+        #expect(pinned == ViewerPreference(path: "/a/b.md", preview: false))
+        #expect(pinned?.follows == false)
+        // A path that isn't one, none, or a mode not known, is no viewer.
+        #expect(ViewerPreference.sanitize(try node(#"{"mode": "following", "editing": true}"#)) == nil)
         #expect(ViewerPreference.sanitize(try node(#"{"mode": "inPlace"}"#)) == nil)
         #expect(ViewerPreference.sanitize(try node(#"{"mode": "inPlace", "path": "relative"}"#)) == nil)
         #expect(ViewerPreference.sanitize(try node(#"{"mode": "sideways", "path": "/a"}"#)) == nil)
@@ -69,11 +75,14 @@ import Testing
             try JSONNode.parse(Data(json.utf8)), includeHidden: false, foldersFirst: true, favoritesExpanded: true,
             locationsExpanded: true)
         #expect(tabs.count == 2)
-        #expect(tabs[0].viewer == ViewerPreference(mode: .inPlace, path: "/Users/me/a.txt"))
-        #expect(
-            tabs[0].secondPane?.viewer == ViewerPreference(mode: .following, path: "/Users/me/b.txt", editing: true))
-        // A first pane shows a file only in place: following needs a pane beside it.
+        #expect(tabs[0].viewer == ViewerPreference(path: "/Users/me/a.txt"))
+        #expect(tabs[0].secondPane?.viewer == ViewerPreference(follows: true, path: "/Users/me/b.txt", editing: true))
+        // Following needs its file too.
         #expect(tabs[1].viewer == nil)
         #expect(tabs[0].activePaneAlone.viewer == tabs[0].viewer)
+        // Alone, the second pane's Viewer view has no other pane to follow.
+        var second = tabs[0]
+        second.activePane = 1
+        #expect(second.activePaneAlone.viewer == ViewerPreference(path: "/Users/me/b.txt", editing: true))
     }
 }

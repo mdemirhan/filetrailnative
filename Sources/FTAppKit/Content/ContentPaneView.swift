@@ -25,18 +25,7 @@ final class ContentPaneView: NSView {
     var list: NSView? {
         didSet {
             oldValue?.removeFromSuperview()
-            // Under the viewer, which covers it.
-            if let list { addSubview(list, positioned: .below, relativeTo: viewer) }
-            needsLayout = true
-        }
-    }
-    /// A file shown in place of the pane's folder (the viewer): it covers the headers and the list, which stay as they
-    /// were under it.
-    var viewer: NSView? {
-        didSet {
-            guard viewer !== oldValue else { return }
-            oldValue?.removeFromSuperview()
-            if let viewer { addSubview(viewer) }
+            if let list { addSubview(list) }
             needsLayout = true
         }
     }
@@ -77,8 +66,5 @@ final class ContentPaneView: NSView {
             y += TrashHeaderView.height
         }
         list?.frame = NSRect(x: 0, y: y, width: width, height: max(0, bounds.height - y))
-        let covered = viewer != nil
-        for view in [searchHeader, trashHeader, list] { view?.isHidden = covered }
-        viewer?.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
     }
 }

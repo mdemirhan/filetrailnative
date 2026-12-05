@@ -78,7 +78,7 @@ struct CommandAvailabilityTests {
             Self.run(
                 .compare,
                 Self.context {
-                    $0.paneShowsFile = true
+                    $0.viewerViewShown = true
                     $0.canCompare = true
                 }))
     }
@@ -104,67 +104,13 @@ struct CommandAvailabilityTests {
                 }))
     }
 
-    // A pane that is a viewer beside the other pane's list shows a file, not a folder: no view of a folder switches to,
-    // the Viewer view's ⌘6 neither; the Viewer view itself is a folder's, and switches.
-    @Test func theViewsWaitBesideAList() {
+    // The Viewer view is a view of the folder: every view switches from it, ⌘6 included.
+    @Test func theViewsSwitchFromTheViewerView() {
         let views: [AppCommand] = [
             .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .viewAsViewer,
         ]
-        let beside = Self.context { $0.paneShowsFile = true }
-        for command in views { #expect(!Self.run(command, beside), "\(command)") }
         let inView = Self.context { $0.viewerViewShown = true }
         for command in views { #expect(Self.run(command, inView), "\(command)") }
-    }
-
-    // Over a file shown, what its right-click menu does to it acts on it: Rename, Duplicate and Tags… on a file they can
-    // change, the others on any file shown, but Share… nothing in the Trash and Open in Other Pane only a file in place
-    // of the folder. From its text read they run too, not while it is edited. The tree keeps its own, Add to Favorites
-    // too; elsewhere Add to Favorites waits, as its folder is out of sight.
-    @Test func actsOnTheFileShownAsItsRightClickMenuDoes() {
-        let looks: [AppCommand] = [
-            .copyPath, .shareSelection, .revealInFolder, .showInFinder, .openSelectionInOtherPane,
-        ]
-        let changes: [AppCommand] = [.renameSelection, .duplicateSelection, .editTags]
-        let shown = Self.context {
-            $0.paneShowsFile = true
-            $0.fileShownCanOpen = true
-            $0.fileShownInPlace = true
-            $0.selectedPathsInViewOrder = []
-            $0.selectedEntry = nil
-        }
-        for command in looks { #expect(Self.run(command, shown), "\(command)") }
-        for command in changes { #expect(!Self.run(command, shown), "\(command)") }
-        var listed = shown
-        listed.fileShownCanChange = true
-        for command in looks + changes { #expect(Self.run(command, listed), "\(command)") }
-        var gone = shown
-        gone.fileShownCanOpen = false
-        for command in looks + changes { #expect(!Self.run(command, gone), "\(command)") }
-        // From the tree, the list's commands wait and Show in Finder shows the tree's folder, as before.
-        var tree = listed
-        tree.shortcutContext = Self.shortcutContext(focusedPane: .tree, selectedTreeTargetKind: .filesystemFolder)
-        tree.selectedTreeTargetPath = "/Users/demo"
-        for command in changes + [.copyPath, .revealInFolder] { #expect(!Self.run(command, tree), "\(command)") }
-        #expect(Self.run(.showInFinder, tree) && Self.run(.toggleFavorite, tree))
-        var text = listed
-        text.shortcutContext = Self.shortcutContext(focusedPane: nil)
-        text.fileShownHasKeyboard = true
-        text.fileShownCanGoToTrash = true
-        for command in looks + changes + [.openSelection, .trashSelection, .removeAllTags] {
-            #expect(Self.run(command, text), "\(command)")
-        }
-        // While it is edited the list's keys are the text's: Show in Finder and Open in Other Pane, which take none, go on.
-        text.fileShownTextIsEdited = true
-        for command in changes + [.copyPath, .shareSelection, .revealInFolder, .openSelection, .trashSelection] {
-            #expect(!Self.run(command, text), "\(command)")
-        }
-        var trash = listed
-        trash.fileShownIsInTrash = true
-        #expect(!Self.run(.shareSelection, trash) && Self.run(.copyPath, trash))
-        var beside = listed
-        beside.fileShownInPlace = false
-        #expect(!Self.run(.openSelectionInOtherPane, beside) && Self.run(.showInFinder, beside))
-        #expect(!Self.run(.toggleFavorite, listed))
     }
 
     @Test func requiresAReadyClipboardAndDestinationForPaste() {
@@ -613,7 +559,7 @@ struct CommandAvailabilityTests {
         #expect(elapsed < 1)
     }
 
-    // While the pane shows a file, the size commands zoom it as far as it zooms, whatever the folder's view allows, and
+    // While the Viewer view shows a file, the size commands zoom it as far as it zooms, whatever the folder's view allows, and
     // Zoom to Fit runs only then.
     @Test func theSizeCommandsZoomAFileThePaneShows() {
         let sizes: [AppCommand] = [.increaseSize, .decreaseSize, .resetSize]
@@ -625,7 +571,7 @@ struct CommandAvailabilityTests {
         #expect(!Self.run(.zoomToFit, Self.context { $0.fileZoom = [.zoomToFit] }))
 
         let pdf = Self.context {
-            $0.paneShowsFile = true
+            $0.viewerViewShown = true
             $0.viewSizeSteps = .unavailable
             $0.fileZoom = [.increaseSize, .decreaseSize, .zoomToFit]
         }
@@ -633,56 +579,29 @@ struct CommandAvailabilityTests {
         #expect(!Self.run(.resetSize, pdf))
         // Text, a picture: nothing zooms.
         let text = Self.context {
-            $0.paneShowsFile = true
+            $0.viewerViewShown = true
             $0.viewSizeSteps = ViewSize.Steps(bigger: true, smaller: true, reset: true)
         }
         #expect(sizes.allSatisfy { !Self.run($0, text) })
         #expect(!Self.run(.zoomToFit, text))
     }
 
-    // Remove All Tags (and the palette's tag keys with it) acts on the file shown in place, as Move to Trash does, and
-    // on nothing while the file isn't one of the folder's.
-    @Test func removeAllTagsActsOnTheFileShownInPlace() {
-        #expect(
-            Self.run(
-                .removeAllTags,
-                Self.context {
-                    $0.paneShowsFile = true
-                    $0.fileShownCanGoToTrash = true
-                }))
-        #expect(!Self.run(.removeAllTags, Self.context { $0.paneShowsFile = true }))
-        #expect(!Self.run(.editTags, Self.context { $0.paneShowsFile = true }))
-    }
-
-    // Open acts on the file a pane shows; with none there to open ("Nothing selected", a file that went), it can't run,
-    // and never opens the list's selection out of sight under the viewer.
-    @Test func openActsOnTheFileShownOrNothing() {
-        #expect(
-            Self.run(
-                .openSelection,
-                Self.context {
-                    $0.paneShowsFile = true
-                    $0.fileShownCanOpen = true
-                }))
-        #expect(!Self.run(.openSelection, Self.context { $0.paneShowsFile = true }))
-    }
-
-    // Go to Page runs while the pane shows a file of more than one page or slide.
+    // Go to Page runs while the Viewer view shows a file of more than one page or slide.
     @Test func goToPageNeedsAFileOfPages() {
         #expect(!Self.run(.goToPage, Self.context { $0.filePageCount = 12 }))
-        #expect(!Self.run(.goToPage, Self.context { $0.paneShowsFile = true }))
+        #expect(!Self.run(.goToPage, Self.context { $0.viewerViewShown = true }))
         #expect(
             !Self.run(
                 .goToPage,
                 Self.context {
-                    $0.paneShowsFile = true
+                    $0.viewerViewShown = true
                     $0.filePageCount = 1
                 }))
         #expect(
             Self.run(
                 .goToPage,
                 Self.context {
-                    $0.paneShowsFile = true
+                    $0.viewerViewShown = true
                     $0.filePageCount = 2
                 }))
     }

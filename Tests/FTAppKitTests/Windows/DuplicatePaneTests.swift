@@ -139,9 +139,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.workspace.paneSplit == PaneSplit.even)
         }
 
-        // With the viewer beside the list active, the list is copied in the viewer's place, never the viewer's pane:
-        // the viewer's edits are asked about first, Cancel leaving everything as it was.
-        @Test func duplicatePaneFromTheViewerCopiesTheListInItsPlace() async throws {
+        // Duplicate Pane from the list puts the copy in place of the other pane, in the Viewer view: its edits are asked
+        // about first, Cancel leaving everything as it was.
+        @Test func duplicatePaneAsksAboutTheEditsOfTheViewerViewItReplaces() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabOnAlpha(harness)
@@ -149,13 +149,13 @@ extension ExplorerWindowlessTests {
             await arrived(tab.activePane)
             let list = tab.activePane
             tab.openFileInOtherPane(real(harness, "note.txt"))
+            #expect(await waitUntil { tab.otherPane?.viewer?.isText == true })
             let viewerPane = try #require(tab.otherPane)
             let viewer = try #require(viewerPane.viewer)
-            #expect(await waitUntil { viewer.isText })
             viewer.setEditing(true)
             viewer.textView.insertText("y", replacementRange: NSRange(location: 1, length: 0))
             #expect(viewer.isDirty)
-            tab.focusPane(viewerPane)
+            tab.focusPane(list)
             tab.workspace.setPaneSplit(0.4)
 
             tab.perform(.duplicatePane)

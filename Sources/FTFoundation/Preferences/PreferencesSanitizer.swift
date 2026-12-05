@@ -95,7 +95,11 @@ public enum PreferencesSanitizer {
                     groupBy: groupBy(record["groupBy"]), searchGroupBy: groupBy(record["searchGroupBy"]),
                     groupReversed: bool(record, "groupReversed", false),
                     searchGroupReversed: bool(record, "searchGroupReversed", false),
-                    viewer: ViewerPreference.sanitize(record["viewer"]).flatMap { $0.mode == .inPlace ? $0 : nil },
+                    // A pane follows the other at most, and only beside one: the first pane's link is dropped when
+                    // there is no second pane, or when the second follows it.
+                    viewer: ViewerPreference.sanitize(record["viewer"]).map {
+                        secondPane == nil || secondPane?.viewer?.follows == true ? $0.unlinked : $0
+                    },
                     filters: PaneFilters.sanitize(record["filters"]),
                     treeFilterMode: filterMode(record["treeFilterMode"])))
             if tabs.count == AppPreferenceLimits.openTabsLimit {

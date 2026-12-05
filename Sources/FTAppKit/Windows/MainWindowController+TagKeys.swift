@@ -63,21 +63,19 @@ extension MainWindowController {
     struct TagKeyTarget {
         /// The items tagged.
         var paths: [String]
-        /// The pane whose list shows them: the active pane, or the one a viewer beside it follows.
+        /// The pane whose items they are: the active pane.
         weak var pane: BrowserPane?
-        /// The viewer that shows the file in place of its folder, which steps to the next file.
+        /// The Viewer view's viewer, which steps to the next file.
         weak var viewer: TextViewerController?
         /// The item after the last one tagged in the list as it showed them, and the one before the first.
         var after: String?
         var before: String?
-        /// The key was pressed in a viewer, in place or beside the list: the next file is shown when the viewer's
-        /// setting says so.
+        /// The key was pressed in the Viewer view: the next file is shown when the viewer's setting says so.
         var inViewer = false
     }
 
-    /// The file the viewer with the keyboard shows (Compare's candidate while it compares); otherwise the items
-    /// selected in the active pane's list, where Tags… could act on them (a folder's items or search results, not the
-    /// Trash's). Nil for nothing to tag.
+    /// What the Viewer view's commands act on; otherwise the items selected in the active pane's list, where Tags…
+    /// could act on them (a folder's items or search results, not the Trash's). Nil for nothing to tag.
     /// Whether a tag key would act now: the palette's Add Tag entries are on then.
     var tagKeyCanRun: Bool { tagKeyTarget() != nil }
 
@@ -98,18 +96,7 @@ extension MainWindowController {
                 paths: paths, pane: activePane, viewer: viewer, after: neighbors.after, before: neighbors.before,
                 inViewer: paths.count == 1)
         }
-        if let pane = panes.first(where: { $0.viewer?.hasKeyboard == true }), let viewer = pane.viewer {
-            guard let path = viewer.targetPath, !Paths.isInsideTrash(path, homePath: trashHomePath) else { return nil }
-            // The viewer beside follows the other pane's list: the next item there is selected, and shown.
-            let followed = panes.first { $0 !== pane }
-            let neighbors = Self.neighbors(of: [path], in: followed?.content.entries.map(\.path) ?? [])
-            return TagKeyTarget(
-                paths: [path], pane: followed, viewer: nil, after: neighbors.after, before: neighbors.before,
-                inViewer: true)
-        }
-        // A file shown beside the list whose viewer hasn't the keyboard (the path bar has it): never the selection of
-        // the pane it covers.
-        guard besideViewer == nil, selectionAllows(.editTags) else { return nil }
+        guard selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
         let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path))
         return TagKeyTarget(paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)
@@ -124,7 +111,7 @@ extension MainWindowController {
         return (after.map { shown[$0] }, either == after ? nil : either.map { shown[$0] })
     }
 
-    /// Shows the item after what was tagged: selected in the list, or in the viewer in place of the folder. With
+    /// Shows the item after what was tagged: selected in the list, or in the Viewer view. With
     /// nothing after it and `orBefore`, the item before it, for what the filters are to hide. False when there was none
     /// to show.
     @discardableResult

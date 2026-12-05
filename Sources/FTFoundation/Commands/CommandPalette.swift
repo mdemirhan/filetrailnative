@@ -268,8 +268,7 @@ public enum CommandPalette {
                     enabled: newFileState?.enabled ?? true, group: .files, icon: .newFile, run: .menuItem(itemID),
                     help: "Make a copy of this template in the folder you are in, and name it"))
         }
-        // A tag key runs where Remove All Tags can: on the items of a folder or of search results, not of the Trash, or
-        // on the file shown in place of the folder.
+        // A tag key runs where Remove All Tags can: on the items of a folder or of search results, not of the Trash.
         let tagsState = states[AppCommand.removeAllTags.rawValue]
         for command in TagKeys.slotCommands {
             guard let tag = TagKeys.tag(of: command, in: tagKeys) else { continue }

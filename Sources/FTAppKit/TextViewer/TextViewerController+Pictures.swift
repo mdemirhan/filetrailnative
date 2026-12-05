@@ -30,19 +30,19 @@ extension TextViewerController {
     func pictureCommandApplies(_ command: ShortcutCommandID) -> Bool {
         if command == .viewerFilmstrip { return filmstripApplies }
         // The selection, which runs to the next or previous file whatever shows.
-        if Self.surveyChangeCommands.contains(command) { return mode == .inPlace && canExtendSelection() }
+        if Self.surveyChangeCommands.contains(command) { return canExtendSelection() }
         // Survey of the selected pictures, which shows whatever the file shown is, or Survey itself to end.
-        if command == .viewerSurvey { return mode == .inPlace && (pictures.survey != nil || canSurvey()) }
+        if command == .viewerSurvey { return (pictures.survey != nil || canSurvey()) }
         // Two pictures selected compare whatever shows, as from a list: the first the select, the second the candidate.
-        if command == .viewerCompare, mode == .inPlace, !pictures.isComparing, !pictures.isSurveying, canSurvey() {
+        if command == .viewerCompare, !pictures.isComparing, !pictures.isSurveying, canSurvey() {
             return true
         }
         // A Survey of two compares them, as C does there.
         if command == .viewerCompare, pictures.isSurveying {
-            return mode == .inPlace && pictures.survey?.paths.count == 2
+            return pictures.survey?.paths.count == 2
         }
         guard !pictures.stage.isHidden else { return false }
-        return pictures.applies(command, canCompare: command == .viewerCompare && mode == .inPlace && canCompare())
+        return pictures.applies(command, canCompare: command == .viewerCompare && canCompare())
     }
 
     /// Runs a picture tool's command: Z, ⇧Z, J, H, E, ⌃P, I, C, L, R and ⇧R, ⇧→ and ⇧←, the navigator and the

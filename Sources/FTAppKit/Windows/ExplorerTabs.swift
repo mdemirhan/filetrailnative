@@ -75,7 +75,7 @@ public struct TabSnapshot: Equatable, Sendable {
     public var searchGroupBy = GroupByPreference.none
     public var groupReversed = false
     public var searchGroupReversed = false
-    /// The file its first pane shows in place of its folder; the second pane's is with it.
+    /// Its first pane's Viewer view; the second pane's is with it.
     public var viewer: ViewerPreference?
     /// How its tree was used: what folds.
     public var treeTidy: TreeTidy?

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which menu: "background" is the empty space of the file list, whose menu acts on the folder on screen; "viewer" is
-/// the file a pane shows, in place of its folder or beside the list.
+/// a file a pane shows on its own (the app's Viewer view gives the list's menus instead).
 public enum ContextMenuSurface: String, Sendable, CaseIterable, Codable {
     case content, search, treeFolder, favorite, trash, background, viewer
 }

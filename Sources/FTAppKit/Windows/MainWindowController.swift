@@ -117,8 +117,8 @@ final class ExplorerTabWindow: NSWindow {
         if explorerTab?.saveViewerKey(event) == true { return true }
         // Esc in the find bar over a viewer's source closes the bar only.
         if explorerTab?.viewerFindEscape(event) == true { return true }
-        // A file's text being read: the file shown's commands take their keys (⌘⌫ moves it to the Trash) before the
-        // text, which would only beep at them.
+        // The Viewer view's text being read: the window's commands take the keys the text keeps for nothing (⌘⌫ moves
+        // the file to the Trash) before the text, which would only beep at them.
         if explorerTab?.viewerTextKey(event) == true { return true }
         if explorerTab?.textFieldKeepsKey(event) == true, let field = firstResponder {
             field.keyDown(with: event)
@@ -303,13 +303,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var tabViewApplyNumber = 0
     /// The folder watch of a second pane just closed, for the window's watches to let go of.
     var closedPaneWatchID: Int?
-    /// Counts the viewer pane's following, so only the last selection of a run is read.
+    /// Counts a Viewer view's following of the other pane, so only the last selection of a run is followed.
     var viewerFollowNumber = 0
-    /// The file a following viewer showed when the tab was saved, selected again once its pane has read its folder.
-    var viewerSelectsAfterRead: String?
     /// What the window last saved of its panes' viewers (`viewersChanged`).
     var keptViewers: [ViewerPreference?] = []
-    /// The viewer beside the list is asking whether to save its edits before it follows.
+    /// A Viewer view is asking whether to save its edits before its selection changes.
     var viewerAsking = false
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only
     /// once they change (`windowShortcuts`).
@@ -528,7 +526,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             AutomationClipboardPrefs.registerOnce()
             AutomationSearchPrefs.registerOnce()
         #endif
-        if let viewer = tab.viewer, viewer.mode == .inPlace { restoreViewer(viewer, in: panes[0]) }
+        if let viewer = tab.viewer { restoreViewer(viewer, in: panes[0]) }
         if let second = tab.secondPane {
             restoreSecondPane(second, history: nil, active: tab.activePane == 1, split: tab.paneSplit)
         }
@@ -622,7 +620,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: locationsExpanded, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
             groupReversed: pane.groupReversed, searchGroupReversed: pane.searchGroupReversed,
-            viewer: savedViewer(of: pane).flatMap { $0.mode == .inPlace ? $0 : nil }, filters: pane.content.keptFilters,
+            viewer: savedViewer(of: pane), filters: pane.content.keptFilters,
             treeFilterMode: sidebar.model.filterMode)
     }
 
@@ -667,11 +665,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // The viewer's text, and any text typed in (the Advanced Search box's), is edited as a field is: ⌘C, ⌘V, ⌘A and
         // ⌘Z act on its text, not on files. The Viewer view's text being read is the view of the folder, as a list
         // is: the window's commands act on the selection, Copy and Select All on the text (`performCommand`).
-        if editor.isFieldEditor || editor.isEditable { return true }
-        return editor is ViewerTextView
-            && !panes.contains { pane in
-                viewerOfView(in: pane).map { editor.isDescendant(of: $0.view) } ?? false
-            }
+        return editor.isFieldEditor || editor.isEditable
     }
 
     /// ⌘↑ and ⌘↓ in the Viewer view's text being read, its source or its Preview, scroll it to its top and its end, as
@@ -747,7 +741,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         snapshot.searchGroupBy = first.searchGroupBy
         snapshot.groupReversed = first.groupReversed
         snapshot.searchGroupReversed = first.searchGroupReversed
-        snapshot.viewer = savedViewer(of: first).flatMap { $0.mode == .inPlace ? $0 : nil }
+        snapshot.viewer = savedViewer(of: first)
         snapshot.treeTidy = sidebar.treeTidy
         snapshot.treeFilterMode = sidebar.model.filterMode
         if panes.count > 1 {
@@ -820,7 +814,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func paneFinishedFirstRead(_ pane: BrowserPane) {
         // A pane closed with Two Panes before its first read ended is the tab's no more.
         guard pane.isInTab else { return }
-        viewerPaneRead(pane)
         guard pane === panes.first, let ready = onReady else { return }
         onReady = nil
         ready()
@@ -1277,7 +1270,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             return true
         }
         guard let command = AppCommand(rawValue: id.rawValue),
-            ShortcutPolicy.canHandle(command, shortcutContext) || runsFromViewerText(command)
+            ShortcutPolicy.canHandle(command, shortcutContext)
         else { return false }
         perform(command)
         return true
@@ -1353,28 +1346,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             id != .openSelectedItem, let command = AppCommand(rawValue: id.rawValue), !canPerform(command),
             ShortcutPolicy.canHandle(command, shortcutContext)
         else { return false }
-        // What waits while the pane shows a file acts on the folder or its list, neither on screen: its key beeps,
-        // rather than change them out of sight (Show Filters, the Previews' layout).
-        // What acts on the file shown instead runs, to say why it can't (a file gone beeps, a busy write says so).
-        if besideViewer != nil, CommandAvailability.waitsWhileAFileShows(command),
-            CommandAvailability.actsOnFileShown[command] == nil
-        {
-            NSSound.beep()
-            return true
-        }
         if WriteStartingShortcuts.runs(id.rawValue, isRepeat: event.isARepeat) { perform(command) }
         return true
     }
 
     /// ⌘↓: what is selected in the focused pane, the list or the tree, is activated, whatever the limit: over it, the
-    /// limit's notice says so. A file shown beside the list opens in its app, as ⌘O opens it.
+    /// limit's notice says so.
     private func openSelectedItem() -> Bool {
         guard ShortcutPolicy.canHandleExplorerKeyboardShortcuts(shortcutContext) else { return false }
-        if focusedPane != .tree, besideViewer != nil {
-            // Nothing there to open (a file that went), as ⌘O: a beep.
-            if let path = fileInPlaceToOpen { openFileShown(path) } else { NSSound.beep() }
-            return true
-        }
         switch focusedPane {
         case .content:
             let selected = actedOnEntries
@@ -1393,7 +1372,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard isTextFieldEditing, !event.modifierFlags.intersection([.command, .control]).isEmpty,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
         else { return false }
-        // A file's text only read keeps no key the file shown has a command for: ⌘⌫ moves it to the Trash.
+        // The Viewer view's text only read keeps no key the window has a command for: ⌘⌫ moves the file to the Trash.
         if viewerTextCommand(event) != nil { return false }
         return Shortcuts.isTextEditingShortcut(pressed)
     }
@@ -1401,7 +1380,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// A key that reached the window: the commands that the focused pane left alone (one table for every pane). A key
     /// that has a command is the command's, even when it can't run now.
     func windowKeyDown(_ event: NSEvent) -> Bool {
-        // A file's text being read passes on only the keys of what the file shown runs (F2 renames it).
+        // The Viewer view's text being read passes on only the keys of what the window runs there (F2 renames it).
         guard !isTextFieldEditing || viewerTextCommand(event) != nil, !isDialogOpen,
             let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
             let command = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed)
@@ -1957,8 +1936,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             shownColumns: shownColumns, shownSearchColumns: shownSearchColumns,
             clipboardCutCount: services.clipboard.contents.cutPaths.count,
             clipboardCopiedCount: services.clipboard.contents.copiedPaths.count,
-            // The size commands are the zoom's over a file, the Viewer view's or a viewer's beside the list.
-            fileShown: context.paneShowsFile || context.viewerViewShown,
+            // The size commands are the zoom's over the Viewer view's file.
+            fileShown: context.viewerViewShown,
             fileShowsText: activePane.viewer?.isText == true,
             sidecarMode: content.sidecarModeShown,
             folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
@@ -2031,8 +2010,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Actions
 
     @objc func goBack(_ sender: Any?) {
-        // Back closes a viewer beside the other pane's list; the Viewer view goes back a folder, as any view does.
-        if besideViewer != nil, leaveFileInPlace() { return }
         guard let target = navigationHistory.backTarget else { return }
         if openFileFromHistory(target, move: .back) { return }
         go(to: target, history: .back)
@@ -2045,8 +2022,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc func goToEnclosingFolder(_ sender: Any?) {
-        // A viewer beside the other pane's list closes; the Viewer view goes up a folder, as any view does.
-        if besideViewer != nil, leaveFileInPlace() { return }
         guard !folderLetGo, folderPath != "/" else { return }
         go(to: DiskPath(folderPath).parent.string)
     }
@@ -2063,9 +2038,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// File ▸ Open, ⌘O and the toolbar's Open (`openPaths`): opens the items.
     @objc func openSelection(_ sender: Any?) {
-        if let path = fileInPlaceToOpen { return openFileShown(path) }
-        // A viewer beside the list showing no file it can open ("Nothing selected", a file that went) opens nothing.
-        if besideViewer != nil { return NSSound.beep() }
         perform(OpenItems.openPlan(commandEntries, limit: preferences.openItemLimit))
     }
 
@@ -2199,7 +2171,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Observers
 
     func notify(_ change: ExplorerWindowChange) {
-        // A viewer's Follow applies while the other of two panes shows a folder.
+        // A Viewer view's Follow applies while there are two panes.
         if change == .panels || change == .commands {
             for pane in panes {
                 pane.viewer?.refreshFollow()
@@ -2308,7 +2280,7 @@ extension MainWindowController: ExplorerWindowHandle {
         }
         // A name being edited in its row waits for nothing but Settings and the field's own
         // editing, and the list's commands need the list (or the tree, for those it takes).
-        guard ShortcutPolicy.canHandle(command, shortcutContext) || runsFromViewerText(command) else { return }
+        guard ShortcutPolicy.canHandle(command, shortcutContext) else { return }
         // A change of how the pane shows its folder leaves the keyboard in its list, where it was.
         if Self.keepsListKeyboard.contains(command), let pane = paneWithListKeyboard {
             defer { giveListKeyboardBack(pane) }
@@ -2343,8 +2315,6 @@ extension MainWindowController: ExplorerWindowHandle {
             if !viewer.performEdit(command) { NSSound.beep() }
             return
         }
-        // Over a file shown in place, what its right-click menu does to it acts on it, not on the list under it.
-        if performOnFileShown(command) { return }
         // Cut, Copy, Paste and the file operations go to the write coordinator (WriteOperations/).
         if !isCustomizingToolbar, performWriteCommand(command) { return }
         switch command {
@@ -2393,8 +2363,7 @@ extension MainWindowController: ExplorerWindowHandle {
                 content.viewerBackgroundChanged(look.background)
                 return
             }
-            // The preview view's own, kept with its captions: on screen, or Preview Grid's under a viewer beside a list,
-            // which borrows it.
+            // The preview view's own, kept with its captions: on screen, or Preview Grid's from the other views.
             var look = content.previewLook
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
@@ -2771,13 +2740,6 @@ extension MainWindowController: ExplorerWindowContext {
         context.picturesToSurvey = hasPicturesToSurvey
         context.canCompare = canCompareNow
         context.viewerViewShown = viewerInView != nil
-        // A viewer beside the other pane's list: what acts on a file acts on the one it shows.
-        context.paneShowsFile = besideViewer != nil
-        context.fileShownCanOpen = fileInPlaceToOpen != nil
-        context.fileShownIsInTrash = fileInPlaceToOpen.map { Paths.isInsideTrash($0, homePath: trashHomePath) } ?? false
-        context.fileShownCanChange = fileShownToChange != nil
-        context.fileShownTextIsEdited = isTextFieldEditing && !viewerTextIsRead
-        context.fileShownHasKeyboard = besideViewer?.hasKeyboard == true
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })
         context.filePageCount = commandViewer?.pageCount ?? 0

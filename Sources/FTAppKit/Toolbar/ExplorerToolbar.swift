@@ -440,8 +440,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             title.field.toolTip = context.shownFolderPath
             showActivity(in: title)
         } else if ToolbarItems.isSearchField(id) {
-            // A search of the folder under a file the pane shows would run out of sight.
-            searchField.isEnabled = !isCustomizing && !context.activePaneShowsFile
+            searchField.isEnabled = !isCustomizing
             searchField.takeClearButton()
             searchField.editButton.toolTip = Tooltips.format(
                 SearchBarText.advancedSearchName, shortcut: shortcuts.written(.advancedSearch))

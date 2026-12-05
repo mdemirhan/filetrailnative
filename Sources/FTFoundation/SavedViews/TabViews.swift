@@ -1,9 +1,9 @@
 import Foundation
 
-/// A pane showing a file in the viewer beside the other pane's list, as Open in Other Pane shows one.
+/// A pane in the Viewer view, and how it starts: following the other pane's selection (Follow), read or edited.
 public struct PaneViewer: Codable, Equatable, Sendable {
-    /// Follow, as the viewer's bar has it: the file the other pane selects, as the selection moves; off, the file
-    /// selected as the tab view is applied, whatever is selected after.
+    /// Follow, as the viewer's bar has it: what the other pane selects, as its selection moves; off, the pane's own
+    /// selection.
     public var follows: Bool
     /// Edit, as the viewer's bar has it: the file opens to be edited, not only read.
     public var editing: Bool
@@ -323,13 +323,13 @@ public struct TabView: Codable, Equatable, Sendable, NamedSavedView {
 // MARK: Applying
 
 /// One pane as a tab view sees it: the folder it shows and the six settings it carries from folder to folder, every
-/// one of them set, the viewer it shows beside the other pane, if it does, and how a viewer in it starts.
+/// one of them set, its Viewer view following the other pane, if it does, and how a Viewer view in it starts.
 public struct PaneState: Equatable, Sendable {
     public var folder: String?
     public var settings: FolderViewKeeps
-    /// The viewer it shows beside the other pane's list, following it or not.
+    /// Its Viewer view following the other pane's selection.
     public var viewer: PaneViewer?
-    /// It shows a file in place of its folder, as Open in Viewer does.
+    /// It shows its folder in the Viewer view as a passing look, as Open in Viewer does.
     public var viewerInPlace: Bool
     /// The pane's own Follow and Read or Edit, which a viewer opened in it starts with.
     public var viewerDefaults: PaneViewer
@@ -435,11 +435,13 @@ public enum TabViews {
             }
             tab.closedPane = nil
         } else if keeps.panes == 1, tab.panes.count == 2 {
-            // The pane that isn't active closes, as Two Panes closes it; but a viewer is never the one pane left, as
-            // it shows what the other pane's list selects: with the viewer active, the viewer closes.
-            let other = tab.active == 0 ? 1 : 0
-            let viewerActive = tab.panes[tab.active].viewer != nil && tab.panes[other].viewer == nil
-            let closing = viewerActive ? tab.active : other
+            // The pane that isn't active closes, as Two Panes closes it. A Viewer view that followed it is a pane of
+            // its own folder, left alone.
+            let closing = tab.active == 0 ? 1 : 0
+            if tab.panes[tab.active].viewer != nil {
+                tab.panes[tab.active].viewer = nil
+                tab.panes[tab.active].viewerInPlace = true
+            }
             tab.closedPane = tab.panes.remove(at: closing)
             tab.active = 0
             secondPane = .closed(closing)
@@ -465,7 +467,7 @@ public enum TabViews {
                 // The viewer opens over the pane's own list, starting as the pane's Follow and Read or Edit now say;
                 // where it shows is settled below, once every pane's is known. The list behind it takes the rest.
                 viewers[index] = tab.panes[index].viewerDefaults
-            } else if paneKeeps.view.view != nil, tab.panes[index].viewer != nil {
+            } else if let view = paneKeeps.view.view, view != .viewer, tab.panes[index].viewer != nil {
                 tab.panes[index].viewer = nil
                 viewersClosed.append(index)
             }
@@ -480,17 +482,20 @@ public enum TabViews {
                 tab.panes[index].settings.size = sizes.applied(to: now)
             }
         }
-        // A viewer that follows shows what the other pane's list selects, beside it, where the other pane shows a list
-        // and opens no viewer; any other shows the file selected in its own list, in place of it.
+        // A Viewer view that follows shows what the other pane selects; any other its own pane's selection. One pane
+        // follows the other at most: where both would, the one that isn't active does, the active one in place.
         var inPlace: Set<Int> = []
         for (index, viewer) in viewers {
             let other = index == 0 ? 1 : 0
-            let listBeside =
-                tab.panes.indices.contains(other) && viewers[other] == nil && tab.panes[other].viewer == nil
-                && !tab.panes[other].viewerInPlace
-            if viewer.follows && listBeside {
+            let otherFollows =
+                viewers[other]?.follows == true && tab.panes.indices.contains(other) && other != tab.active
+            if viewer.follows && tab.panes.indices.contains(other) && !(otherFollows && index == tab.active) {
                 tab.panes[index].viewer = viewer
                 tab.panes[index].viewerInPlace = false
+                if viewers[other] == nil, tab.panes[other].viewer != nil {
+                    tab.panes[other].viewer = nil
+                    tab.panes[other].viewerInPlace = true
+                }
             } else {
                 tab.panes[index].viewer = nil
                 tab.panes[index].viewerInPlace = true

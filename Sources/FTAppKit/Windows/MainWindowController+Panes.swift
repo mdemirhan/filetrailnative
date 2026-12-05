@@ -30,10 +30,8 @@ extension MainWindowController {
 
     /// View ▸ Duplicate Pane: the second pane opens as a copy of the active one, never where a pane was last
     /// closed, the room shared evenly. With two panes already, the other one is put in its place as that copy, on its
-    /// side and at its width. A list is what is copied, never a viewer: with the viewer beside the list active, the
-    /// list is copied in the viewer's place (`paneDuplicatePaneReplaces` asks about its edits first).
+    /// side and at its width (`paneDuplicatePaneReplaces` asks about its edits first).
     func duplicatePane() {
-        if let viewerPane, viewerPane === activePane, let list = otherPane { focusPane(list) }
         let activeOnTheRight = showsTwoPanes && activePaneIndex == 1
         if showsTwoPanes {
             closeOtherPane()
@@ -44,12 +42,8 @@ extension MainWindowController {
         if activeOnTheRight { swapPanes() }
     }
 
-    /// The pane Duplicate Pane puts the copy in place of: the viewer beside the list, when it is the active pane,
-    /// else the pane that isn't active; nil with one pane.
-    var paneDuplicatePaneReplaces: BrowserPane? {
-        if let viewerPane, viewerPane === activePane, otherPane != nil { return viewerPane }
-        return otherPane
-    }
+    /// The pane Duplicate Pane puts the copy in place of: the pane that isn't active; nil with one pane.
+    var paneDuplicatePaneReplaces: BrowserPane? { otherPane }
 
     /// Opens the second pane, to the right, on `path`; without one, where it was last closed in this tab (unless
     /// `reopening` is false), or else as a copy of the active pane. The active pane stays active. With two panes
@@ -86,8 +80,9 @@ extension MainWindowController {
         let keyboard = paneWithKeyboard
         let pane = addSecondPane(start: start, history: history)
         if let view { pane.carry(view) }
-        if let viewer { restoreViewer(viewer, in: pane, beside: source) }
+        // Read first, so a Viewer view following the list into another folder goes there after that read.
         pane.ensureLoaded()
+        if let viewer { restoreViewer(viewer, in: pane, beside: source) }
         panesChanged()
         keepKeyboard(in: keyboard)
         return pane
@@ -161,6 +156,8 @@ extension MainWindowController {
         start.filterMode = gone.content.folderFilterMode
         closedSecondPane = (start, gone.navigationHistory, gone.closedView)
         closedSecondViewer = savedViewer(of: gone)
+        // Alone, the pane kept has no other pane to follow.
+        viewerOfView(in: keep)?.follows = false
         closedPaneWatchID = gone.watchID
         // Folder View Options open on the pane that goes has nothing left to change.
         if folderViewPopover?.pane === gone { closeFolderViewPopover() }
@@ -335,8 +332,7 @@ extension MainWindowController {
     /// and the toolbar keeps the active pane's Back and Forward, view and search.
     func paneChanged(_ change: ExplorerWindowChange, in pane: BrowserPane) {
         // A pane closed with Two Panes may still finish a read it started: it is no longer the tab's, and what it
-        // selects then is nothing a viewer follows. A following viewer opened again showed nothing once a second pane
-        // closed while reading its first folder finished that read.
+        // selects then is nothing a Viewer view follows.
         guard panes.contains(where: { $0 === pane }) else { return }
         switch change {
         case .selection: followSelection(of: pane)

@@ -9,7 +9,7 @@ import WebKit
 @testable import FTAppKit
 
 extension ExplorerWindowlessTests {
-    /// A file in a pane: in place of its folder (Open in Viewer), and in the other pane, following the list (Open in
+    /// A file in a pane's Viewer view: its own selection's (Open in Viewer), or the other pane's, following it (Open in
     /// Other Pane on a file).
     @MainActor
     @Suite struct TextViewerWindowTests {
@@ -57,7 +57,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText })
-            #expect(viewer.mode == .inPlace && tab.shownViewMode == .viewer)
+            #expect(!viewer.follows && tab.shownViewMode == .viewer)
             #expect(viewer.textView.string == "let a = 1\n")
             #expect(pane.navigationHistory == history)
             // Open in Viewer is dimmed, the view showing it; the folder's own commands work.
@@ -86,8 +86,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isEditing)
             #expect(viewer.runBarCommand(.viewerEditing))
             #expect(!viewer.isEditing)
-            // The Viewer view: no Follow, which is a viewer's beside the other pane's list, nor the zooms, which text
-            // has none of.
+            // With one pane no Follow, which follows the other pane, nor the zooms, which text has none of.
             #expect(tab.paletteKeyCommandCanRun(.viewerFollow) == false)
             #expect(!viewer.runBarCommand(.viewerFollow))
             #expect(tab.paletteKeyCommandCanRun(.viewerZoom200) == false)
@@ -97,8 +96,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.panes[0].viewer == nil })
         }
 
-        // The Viewer view shows its own pane's selection: with two panes, Follow isn't offered there.
-        @Test func theViewerViewOffersNoFollow() async throws {
+        // With two panes the Viewer view offers Follow, off as entered on its own selection; with one pane, none.
+        @Test func theViewerViewOffersFollowBesideAnotherPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
@@ -112,6 +111,9 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleTwoPanes)
             let right = try #require(tab.panes.count == 2 ? tab.panes[1] : nil)
             #expect(await waitUntil { right.content.listedEntry(at: real(harness, "b.json")) != nil })
+            viewer.refreshChrome()
+            #expect(follows(viewer) && viewer.canFollow() && !viewer.follows)
+            tab.perform(.toggleTwoPanes)
             viewer.refreshChrome()
             #expect(!follows(viewer) && !viewer.canFollow())
         }
@@ -181,9 +183,7 @@ extension ExplorerWindowlessTests {
             try "one\ntwo".write(to: harness.folder.appending("open.txt"), atomically: true, encoding: .utf8)
             let tab = try await tabWithFiles(harness)
             select(real(harness, "a.swift"), in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let viewerPane = try #require(tab.otherPane)
-            let viewer = try #require(viewerPane.viewer)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
             let bar = viewerPane.content.contentShell.pathBarRow
             #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
             #expect(bar.fileStatus?.hasPrefix("1 line · ") == true, "\(bar.fileStatus ?? "none")")
@@ -196,6 +196,17 @@ extension ExplorerWindowlessTests {
             #expect(bar.fileStatus?.hasSuffix(" · LF") == false)
         }
 
+        /// Open in Other Pane on the file selected: the other pane in the Viewer view on it, once its folder is read.
+        private func openInOtherPane(_ tab: MainWindowController) async throws -> (BrowserPane, TextViewerController) {
+            tab.perform(.openSelectionInOtherPane)
+            #expect(await waitUntil { tab.otherPane?.viewer != nil })
+            let pane = try #require(tab.otherPane)
+            return (pane, try #require(pane.viewer))
+        }
+
+        // Open in Other Pane on a file: the other pane shows it in the Viewer view, a passing look, selected in its
+        // folder, and follows the list from then on: each file, and a folder, the list selects is selected there. The
+        // keyboard stays in the list. Two Panes closes it as it closes any second pane, and brings it back following.
         @Test func openInOtherPaneShowsAFileThereAndFollowsTheList() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -204,96 +215,218 @@ extension ExplorerWindowlessTests {
             select(real(harness, "a.swift"), in: tab)
             #expect(tab.canPerform(.openSelectionInOtherPane))
 
-            tab.perform(.openSelectionInOtherPane)
-            #expect(tab.showsTwoPanes)
-            let viewerPane = try #require(tab.otherPane)
-            let viewer = try #require(viewerPane.viewer)
-            #expect(viewer.mode == .following)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
+            #expect(tab.showsTwoPanes && viewer.follows)
+            #expect(viewerPane.shownViewMode == .viewer && viewerPane.viewerIsPassing)
             #expect(tab.activePane === list)
             #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
-            // The viewer pane's bottom bar tells of the file, not of a folder out of sight.
+            #expect(viewerPane.content.selection.paths == [real(harness, "a.swift")])
+            // The pane's bottom bar tells of the file.
             let bar = viewerPane.content.contentShell.pathBarRow
-            #expect(bar.fileStatus?.contains("Swift") == true)
-            bar.layoutSubtreeIfNeeded()
-            #expect(bar.pathBar.isHidden)
+            #expect(await waitUntil { bar.fileStatus?.contains("Swift") == true })
 
             select(real(harness, "b.json"), in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
-            // A folder shows what it is, not its contents.
+            #expect(viewerPane.content.selection.paths == [real(harness, "b.json")])
+            // A folder selected is selected there too: its card.
             select(real(harness, "Alpha"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "Alpha") })
+            #expect(await waitUntil { viewer.path == real(harness, "Alpha") && viewer.shownCard == .folder })
             #expect(!viewer.isText)
-            // A folder shown has no line or language, and still no path below it.
-            #expect(bar.fileStatus != nil)
-            #expect(tab.openTab.secondPane?.viewer?.mode == .following)
+            #expect(tab.openTab.secondPane?.viewer?.follows == true)
 
-            // Two Panes closes it as it closes any second pane, and brings it back as it was.
             tab.perform(.toggleTwoPanes)
             #expect(!tab.showsTwoPanes)
             tab.perform(.toggleTwoPanes)
-            let back = try #require(tab.otherPane?.viewer)
-            #expect(back.mode == .following)
+            #expect(await waitUntil { tab.otherPane?.viewer != nil })
+            #expect(tab.otherPane?.viewer?.follows == true)
         }
 
-        // Read or Edit and Follow are the pane's: chosen by hand in a viewer, the next viewer in that pane starts the
-        // same way, whatever another pane chose since; Read or Edit chosen is the app's too, what a new pane starts at.
+        // A file the list selects in another folder takes the following pane there, a step of its Back.
+        @Test func aFollowingPaneGoesToTheFolderOfWhatTheListSelects() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let list = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            #expect(tab.activePane === list)
+            select(real(harness, "Alpha/a.txt"), in: tab)
+            #expect(await waitUntil { samePath(viewerPane.shownFolderPath, real(harness, "Alpha")) })
+            #expect(await waitUntil { viewer.path == real(harness, "Alpha/a.txt") && viewer.isText })
+            #expect(viewerPane.shownViewMode == .viewer && tab.viewerOfView(in: viewerPane) === viewer)
+            #expect(viewerPane.navigationHistory.backTarget.map { samePath($0, real(harness, "")) } == true)
+        }
+
+        // Follow, off in the bar: the pane stays on its own selection as the list's moves; on again, it selects what
+        // the list selects now.
+        @Test func followOffLeavesThePaneOnItsOwnSelection() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            func button() -> NSButton? { identified("textViewer.follow", in: viewer.view).first as? NSButton }
+            viewer.refreshChrome()
+            #expect(button()?.isHidden == false && button()?.state == .on)
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(!viewer.follows && button()?.state == .off)
+            select(real(harness, "b.json"), in: tab)
+            try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
+            #expect(viewer.path == real(harness, "a.swift") && viewerPane.content.selection.paths.count == 1)
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(viewer.follows)
+            #expect(await waitUntil { viewer.path == real(harness, "b.json") })
+        }
+
+        // One pane follows the other at most: Follow turned on in one turns it off in the other, so neither sends back
+        // what it was sent. With two panes a picture in full screen doesn't have the screen to itself.
+        @Test func followIsOneWay() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let list = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(viewer.follows && !viewer.hasScreenToItself())
+            tab.focusPane(list)
+            tab.perform(.viewFile)
+            let own = try #require(tab.viewerOfView(in: list))
+            #expect(!own.follows && viewer.follows)
+            #expect(own.runBarCommand(.viewerFollow))
+            #expect(own.follows && !viewer.follows)
+            #expect(viewerPane.viewerDefaults.follows && list.viewerDefaults.follows)
+        }
+
+        // A file the list selects in a folder that keeps its own view: the following pane stays in the Viewer view
+        // there, a passing look over the folder's view, following still.
+        @Test func aFollowingPaneStaysInTheViewerOverAFolderView() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let list = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            tab.setMode(.details)
+            list.rememberFolderView()
+            #expect(list.folderView?.isOwnSaved == true)
+            select(real(harness, "Alpha/a.txt"), in: tab)
+            #expect(await waitUntil { samePath(viewerPane.shownFolderPath, real(harness, "Alpha")) })
+            #expect(
+                await waitUntil {
+                    tab.viewerOfView(in: viewerPane)?.path == real(harness, "Alpha/a.txt")
+                        && viewerPane.shownViewMode == .viewer
+                })
+            #expect(tab.viewerOfView(in: viewerPane)?.follows == true && viewerPane.viewerIsPassing)
+            #expect(viewerPane.carriedMode == .details)
+        }
+
+        // A following pane closed with Two Panes, the list gone to another folder since, comes back in that folder,
+        // showing what the list selects there.
+        @Test func aFollowingPaneOpenedAgainGoesWhereTheListIs() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            let (_, first) = try await openInOtherPane(tab)
+            #expect(await waitUntil { first.path == real(harness, "a.swift") })
+            tab.perform(.toggleTwoPanes)
+            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            select(real(harness, "Alpha/a.txt"), in: tab)
+            tab.perform(.toggleTwoPanes)
+            #expect(await waitUntil { tab.otherPane?.viewer?.path == real(harness, "Alpha/a.txt") })
+            let back = try #require(tab.otherPane)
+            #expect(samePath(back.shownFolderPath, real(harness, "Alpha")) && back.viewer?.follows == true)
+        }
+
+        // Open in Other Pane over a Viewer view there with edits not saved asks about them first: Cancel leaves it as it
+        // was, on its file, Follow as it was.
+        @Test func openInOtherPaneAsksAboutTheOtherPanesEditsFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let list = tab.activePane
+            let a = real(harness, "a.swift")
+            select(a, in: tab)
+            let (_, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.isText && viewer.path == a })
+            #expect(viewer.runBarCommand(.viewerFollow))
+            #expect(!viewer.follows)
+            viewer.setEditing(true)
+            viewer.textView.insertText("// top\n", replacementRange: NSRange(location: 0, length: 0))
+            tab.focusPane(list)
+            list.content.select(paths: [real(harness, "b.json")])
+            tab.perform(.openSelectionInOtherPane)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
+            #expect(viewer.path == a && viewer.isDirty && !viewer.follows)
+        }
+
+        // Read or Edit and Follow are the pane's: chosen by hand in a viewer, the next Viewer view Open in Other Pane
+        // opens in that pane starts the same way, whatever another pane chose since; Read or Edit chosen is the app's
+        // too, what a new pane starts at.
         @Test func readOrEditAndFollowAreThePanes() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let viewerPane = try #require(tab.otherPane)
-            let viewer = try #require(viewerPane.viewer)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
             #expect(await waitUntil { viewer.isText })
             viewer.onFollowChange(false)
             viewer.setEditing(true, chosen: true)
-            #expect(viewer.mode == .pinned)
+            #expect(!viewer.follows)
             #expect(viewerPane.viewerDefaults == PaneViewer(follows: false, editing: true))
             #expect(await waitUntil { tab.preferences.textViewerSettings.opensForEditing })
             // Read chosen since in another pane is the app's now, but this pane keeps Edit.
             tab.updatePreferences { $0.textViewerSettings.opensForEditing = false }
 
             #expect(await tab.closeViewer(in: viewerPane))
+            #expect(viewerPane.shownViewMode != .viewer)
             tab.focusPane(list)
             select(real(harness, "b.json"), in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let again = try #require(viewerPane.viewer)
-            #expect(again.mode == .pinned)
+            let (_, again) = try await openInOtherPane(tab)
+            #expect(!again.follows)
             #expect(await waitUntil { again.path == real(harness, "b.json") && again.isText })
             #expect(again.isEditing)
             // Not following, it stays on its file as the list's selection moves.
             select(real(harness, "a.swift"), in: tab)
-            try? await Task.sleep(for: .milliseconds(400))
+            try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
             #expect(again.path == real(harness, "b.json"))
         }
 
-        // A following viewer's pane closed with Two Panes and opened again comes back following the list as it is
-        // now: it shows the file selected since, and the list keeps that selection when it reads its folder again,
-        // where the pane showed the file it was closed on and the list's next read selected that one again.
+        // A following pane closed with Two Panes and opened again comes back following the list as it is now: it
+        // selects the file selected since, and the list keeps that selection when it reads its folder again.
         @Test func aFollowingPaneOpenedAgainShowsWhatTheListSelectsNow() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let first = try #require(tab.otherPane)
-            var firstRead = false
-            first.whenFirstReadFinished { _ in firstRead = true }
-            #expect(await waitUntil { firstRead && first.viewer?.path == real(harness, "a.swift") })
+            let (_, first) = try await openInOtherPane(tab)
+            #expect(await waitUntil { first.path == real(harness, "a.swift") })
 
             tab.perform(.toggleTwoPanes)
             #expect(!tab.showsTwoPanes)
             select(real(harness, "b.json"), in: tab)
             tab.perform(.toggleTwoPanes)
+            #expect(await waitUntil { tab.otherPane?.viewer != nil })
             let back = try #require(tab.otherPane?.viewer)
-            #expect(back.mode == .following)
-            #expect(back.path == real(harness, "b.json"), "shows \(shown(back)) at once")
+            #expect(back.follows)
+            #expect(await waitUntil { back.path == real(harness, "b.json") }, "shows \(shown(back))")
             #expect(tab.activePane === list)
 
-            // The list reads its folder again: what it selects stays selected, and the viewer shows it.
+            // The list reads its folder again: what it selects stays selected, and the pane shows it.
             try "c\n".write(to: harness.folder.appending("c.txt"), atomically: true, encoding: .utf8)
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { list.content.listedEntry(at: real(harness, "c.txt")) != nil })
@@ -303,8 +436,8 @@ extension ExplorerWindowlessTests {
         }
 
         // A second pane closed with Two Panes before its first read ends finishes that read in a pane no longer the
-        // tab's: nothing it selects reaches the viewer of the pane opened again, which showed nothing once it had.
-        @Test func aClosedPanesLastReadLeavesTheViewerOpenedAgainAlone() async throws {
+        // tab's: it shows nothing in the Viewer view then, and nothing reaches the pane opened again.
+        @Test func aClosedPanesLastReadLeavesThePaneOpenedAgainAlone() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
@@ -317,25 +450,26 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleTwoPanes)
             #expect(!closedRead)
             tab.perform(.toggleTwoPanes)
-            let back = try #require(tab.otherPane?.viewer)
             #expect(await waitUntil { closedRead }, "the closed pane's read ended")
             try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
-            #expect(back.path == real(harness, "a.swift") && back.isText, "shows \(shown(back))")
+            let back = try #require(tab.otherPane)
+            #expect(back !== closed && back.viewer == nil && closed.viewer == nil)
+            #expect(back.shownViewMode != .viewer)
         }
 
+        // Editing keeps Follow on; ⌘S saves the file from its own pane only. Saved, the next file the list selects is
+        // followed with no question, in Edit as before.
         @Test func editingKeepsFollowingAndSaveWritesTheFile() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
             let a = real(harness, "a.swift")
             select(a, in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let viewer = try #require(tab.otherPane?.viewer)
+            let (_, viewer) = try await openInOtherPane(tab)
             #expect(await waitUntil { viewer.isText })
 
             viewer.setEditing(true, chosen: true)
-            #expect(viewer.isEditing)
-            #expect(viewer.mode == .following)
+            #expect(viewer.isEditing && viewer.follows)
             #expect(await waitUntil { tab.preferences.textViewerSettings.opensForEditing })
             viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
             viewer.textView.insertText("// top\n", replacementRange: NSRange(location: 0, length: 0))
@@ -355,13 +489,42 @@ extension ExplorerWindowlessTests {
             #expect(window.performKeyEquivalent(with: save))
             #expect(!viewer.isDirty)
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "// top\nlet a = 1\n")
-            #expect(tab.openTab.secondPane?.viewer == ViewerPreference(mode: .following, path: a, editing: true))
+            let saved = try #require(tab.openTab.secondPane?.viewer)
+            #expect(saved.follows && saved.path == a && saved.editing)
 
-            // Saved: the next selection is followed with no question, in Edit as before.
             tab.focusPane(tab.panes[0])
             select(real(harness, "b.json"), in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
             #expect(viewer.isEditing)
+        }
+
+        // A following pane with edits not saved asks about them before it follows the list: Cancel keeps the file and
+        // its edits, the list's selection where it went; Don't Save follows.
+        @Test func aFollowingPaneAsksAboutEditsBeforeItFollows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let a = real(harness, "a.swift")
+            select(a, in: tab)
+            let list = tab.activePane
+            let (_, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { viewer.isText && viewer.path == a })
+            viewer.setEditing(true)
+            viewer.textView.insertText("// top\n", replacementRange: NSRange(location: 0, length: 0))
+            // Chosen in the list, which has the keyboard again.
+            tab.focusPane(list)
+            list.content.select(paths: [real(harness, "b.json")])
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(viewer.path == a && viewer.isDirty)
+            #expect(list.content.selection.paths == [real(harness, "b.json")])
+            list.content.select(paths: [a])
+            list.content.select(paths: [real(harness, "b.json")])
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { viewer.path == real(harness, "b.json") })
+            #expect(try String(contentsOfFile: a, encoding: .utf8) == "let a = 1\n")
         }
 
         // A file's text read in the Viewer view, with the keyboard in it: the commands act on the selection, the file,
@@ -413,8 +576,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let a = real(harness, "a.swift")
             select(a, in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let viewer = try #require(tab.otherPane?.viewer)
+            let (_, viewer) = try await openInOtherPane(tab)
             #expect(await waitUntil { viewer.isText })
             var beeps = 0
             viewer.saveKeyBeep = { beeps += 1 }
@@ -487,14 +649,14 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.contentShell.pathBarRow.fileStatus == nil)
         }
 
-        @Test func escBesideTheListLeavesEditThenShowsThePanesFolderAgain() async throws {
+        // Esc in the other pane's Viewer view leaves Edit, then the Viewer view, for the view the pane was in before,
+        // with the keyboard; the two panes stay.
+        @Test func escInTheOtherPanesViewerLeavesEditThenTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
             select(real(harness, "a.swift"), in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let viewerPane = try #require(tab.otherPane)
-            let viewer = try #require(viewerPane.viewer)
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(viewerPane)
             #expect(viewer.textHasKeyboard)
@@ -503,12 +665,10 @@ extension ExplorerWindowlessTests {
             viewer.textView.cancelOperation(nil)
             #expect(!viewer.isEditing)
             #expect(viewerPane.viewer === viewer)
-            // Esc in Read closes the viewer, as in place: the pane shows its folder again, with the keyboard, and the
-            // two panes stay.
             viewer.textView.cancelOperation(nil)
             #expect(await waitUntil { viewerPane.viewer == nil })
             #expect(tab.showsTwoPanes)
-            #expect(!viewerPane.content.showsViewer)
+            #expect(viewerPane.shownViewMode != .viewer && viewerPane.content.mode != .viewer)
             #expect(viewerPane.shownFolderPath == real(harness, ""))
             #expect(tab.activePane === viewerPane)
             let window = try #require(tab.window)
@@ -516,9 +676,9 @@ extension ExplorerWindowlessTests {
             #expect(responder.isDescendant(of: viewerPane.content.view))
         }
 
-        // The bar's close button closes the viewer as Esc in Read does, in Edit too: beside the list the pane shows its
-        // folder again and the two panes stay; in place the folder comes back with the file selected.
-        @Test func theCloseButtonClosesTheViewerBesideTheListAndInPlace() async throws {
+        // The bar's close button leaves the Viewer view as Esc in Read does, in Edit too, in the other pane and in the
+        // pane's own: the view before comes back with the file selected, and the two panes stay.
+        @Test func theCloseButtonLeavesTheViewerViewInEitherPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
@@ -530,15 +690,13 @@ extension ExplorerWindowlessTests {
 
             let pane = tab.activePane
             select(a, in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let viewerPane = try #require(tab.otherPane)
-            let beside = try #require(viewerPane.viewer)
+            let (viewerPane, beside) = try await openInOtherPane(tab)
             #expect(await waitUntil { beside.isText })
             beside.setEditing(true)
             try clickClose(beside)
             #expect(await waitUntil { viewerPane.viewer == nil })
             #expect(tab.showsTwoPanes)
-            #expect(!viewerPane.content.showsViewer)
+            #expect(viewerPane.content.mode != .viewer && viewerPane.content.selection.paths == [a])
             #expect(viewerPane.shownFolderPath == real(harness, ""))
 
             tab.focusPane(pane)
@@ -548,7 +706,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { inPlace.isText })
             try clickClose(inPlace)
             #expect(await waitUntil { pane.viewer == nil })
-            #expect(!pane.content.showsViewer)
+            #expect(pane.content.mode != .viewer)
             #expect(pane.content.selection.paths == [a])
         }
 
@@ -1015,7 +1173,7 @@ extension ExplorerWindowlessTests {
             #expect(text.selectedRange() == needle && selectionColor() == text.selectionColor)
         }
 
-        @Test func escClosesAFileInPlaceThatIsNotTextAndTabGoesOnBesideTheList() async throws {
+        @Test func escClosesAFileThatIsNotTextAndTabGoesOnInTheOtherPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try Data([0, 1, 2, 3, 0, 0xFF, 0xFE, 0]).write(to: harness.folder.appending("c.bin"))
@@ -1087,10 +1245,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.viewer == nil })
             #expect(pane.content.selection.paths == [c])
 
-            // Focusing a pane showing one gives the viewer the keyboard; Tab moves on, and Esc shows the pane's folder.
-            tab.perform(.openSelectionInOtherPane)
-            let besidePane = try #require(tab.otherPane)
-            let beside = try #require(besidePane.viewer)
+            // Focusing the other pane's Viewer view showing one gives the viewer the keyboard; Tab moves on, and Esc
+            // leaves the Viewer view.
+            let (besidePane, beside) = try await openInOtherPane(tab)
             #expect(await waitUntil { beside.quickLook.preview != nil })
             tab.focusPane(besidePane)
             #expect(
@@ -1161,12 +1318,12 @@ extension ExplorerWindowlessTests {
             #expect(inPlace.quickLook.preview == nil)
 
             // In the other pane, then Two Panes off, then on again with it shown anew.
-            tab.perform(.openSelectionInOtherPane)
-            let beside = try #require(tab.otherPane?.viewer)
+            let (_, beside) = try await openInOtherPane(tab)
             #expect(await waitUntil { beside.quickLook.preview != nil })
             tab.perform(.toggleTwoPanes)
             #expect(beside.quickLook.preview == nil)
             tab.perform(.toggleTwoPanes)
+            #expect(await waitUntil { tab.otherPane?.viewer != nil })
             let back = try #require(tab.otherPane?.viewer)
             #expect(await waitUntil { back.quickLook.preview != nil })
 
@@ -1186,9 +1343,7 @@ extension ExplorerWindowlessTests {
             let c = real(harness, "c.bin")
             #expect(await waitUntil { list.content.listedEntry(at: c) != nil })
             select(c, in: tab)
-            tab.perform(.openSelectionInOtherPane)
-            let besidePane = try #require(tab.otherPane)
-            let viewer = try #require(besidePane.viewer)
+            let (besidePane, viewer) = try await openInOtherPane(tab)
             let preview = try #require(
                 await waitUntil { viewer.quickLook.preview != nil } ? viewer.quickLook.preview : nil)
             #expect(tab.activePane === list)
@@ -1218,9 +1373,9 @@ extension ExplorerWindowlessTests {
             #expect(viewer.hasKeyboard)
         }
 
-        // The search field searches the active pane's folder: in the Viewer view, which shows it, it works; in a viewer
-        // beside the other pane's list, which shows no folder of its own, it waits.
-        @Test func theSearchFieldWaitsBesideTheList() async throws {
+        // The search field searches the active pane's folder: in the Viewer view, which shows it, it works, in the
+        // pane's own and in the other pane's.
+        @Test func theSearchFieldWorksInTheViewerView() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
@@ -1234,12 +1389,11 @@ extension ExplorerWindowlessTests {
             #expect(field.isEnabled)
             #expect(await tab.closeViewer(in: tab.activePane))
 
-            // Beside the list it is the list's, and waits in the viewer's pane, which shows no folder of its own.
-            tab.perform(.openSelectionInOtherPane)
-            #expect(await waitUntil { tab.otherPane?.viewer?.isText == true })
+            let (other, beside) = try await openInOtherPane(tab)
+            #expect(await waitUntil { beside.isText })
             #expect(field.isEnabled)
-            tab.focusPane(try #require(tab.otherPane))
-            #expect(await waitUntil { !field.isEnabled })
+            tab.focusPane(other)
+            #expect(field.isEnabled)
         }
 
         // Save File, Next File and Previous File are the viewer's keys as Settings → Shortcuts has them.
@@ -1406,9 +1560,9 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
             select(real(harness, "a.swift"), in: tab)
-            tab.perform(.openSelectionInOtherPane)
+            _ = try await openInOtherPane(tab)
             let saved = tab.snapshot
-            #expect(saved.secondPane?.pane.viewer?.mode == .following)
+            #expect(saved.secondPane?.pane.viewer?.follows == true)
             #expect(saved.viewer == nil)
         }
 

@@ -14,7 +14,7 @@ final class PathBarRowView: NSView {
     /// Opaque: the path bar lies over the bottom of the content and the Info panel.
     private let backdrop = ContentBackdrop()
     let status = TextBoxField(labelWithString: "")
-    /// While the pane shows a file (the viewer): the file's line, language and format in place of the folder's path,
+    /// While the Viewer view shows a file: the file's line, language and format in place of the folder's path,
     /// its count and its size. The folder isn't on screen, so neither is a way to go elsewhere in it.
     var fileStatus: String? {
         didSet {

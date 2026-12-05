@@ -207,10 +207,12 @@ public struct TabViewDraft: Equatable, Sendable {
             keepsPanes = true
             panes = tab.panes.count
             forgetsSecondPane = false
+            // A Viewer view keeps whether it follows the other pane, as it does now.
             let viewOnly = { (state: PaneState) in
-                PaneKeeps(
-                    view: FolderViewKeeps(view: state.settings.view),
-                    opensViewer: state.viewer != nil || state.viewerInPlace)
+                let opens = state.viewer != nil || state.viewerInPlace
+                return PaneKeeps(
+                    view: FolderViewKeeps(view: state.settings.view), opensViewer: opens,
+                    viewerFollows: opens ? state.viewer?.follows == true : nil)
             }
             left = Pane(state: leftState, keeps: viewOnly(leftState))
             right = Pane(state: rightState, keeps: viewOnly(rightState))
@@ -351,7 +353,7 @@ public enum SavedViewText {
         if let mode = view.view { parts.append(prefix + mode.menuName) }
         if pane.opensViewer == true { parts.append(prefix + "viewer") }
         if let follows = pane.viewerFollows {
-            parts.append(prefix + (follows ? "viewer follows the selection" : "viewer stays on its file"))
+            parts.append(prefix + (follows ? "viewer follows the other pane" : "viewer shows its own selection"))
         }
         if let editing = pane.viewerEditing { parts.append(prefix + (editing ? "edit" : "read")) }
         if let groupBy = view.groupBy {

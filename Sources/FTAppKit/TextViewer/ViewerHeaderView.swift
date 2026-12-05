@@ -3,9 +3,8 @@ import FTFileSystem
 import FTFoundation
 
 /// The bar over a file in a pane. It holds only what applies now: the file's name and whether it has unsaved edits;
-/// for a file in place, the steps to the previous and next file and its place among the folder's files, first, so the
-/// steps stay where they are whatever the name or the count is, and a click after click goes on; for a file beside
-/// the list, Follow; Save while there are edits; Source or Preview for Markdown; Read or Edit; the buttons Show in
+/// the steps to the previous and next file and its place among the folder's files, first, so the steps stay where they
+/// are whatever the name or the count is, and a click after click goes on; with two panes, Follow; Save while there are edits; Source or Preview for Markdown; Read or Edit; the buttons Show in
 /// Toolbar has ticked, where they apply (a right-click on the bar ticks them); for a picture its own menu, which holds
 /// what acts on it; the viewer's menu (⋯), which holds the rest with its keys; and last, at the right end where it
 /// never moves, the button that closes the viewer, as Esc does. The system's controls at the regular size, as the
@@ -13,7 +12,8 @@ import FTFoundation
 final class ViewerHeaderView: NSView {
     struct State: Equatable {
         var name: String
-        var mode: ViewerPreference.Mode
+        /// The Viewer view shows what the other pane selects (Follow).
+        var follows = false
         var isText: Bool
         var isEditing: Bool
         var isDirty: Bool
@@ -42,8 +42,7 @@ final class ViewerHeaderView: NSView {
         /// The Picture menu shows, with the picture's tools and what RAW files show, and ⋯ the picture's zooms: while a
         /// picture shows, Survey's pictures too, whose bar has no tools.
         var pictureMenu = false
-        /// The filmstrip, in the bar and the menu for every kind of file in place of a folder; nil beside the list,
-        /// where the list is the strip.
+        /// The filmstrip, in the bar and the menu for every kind of file.
         var filmstrip: Tool?
         /// After a tag key, the next file shows.
         var showsNextAfterTagKey = false
@@ -52,7 +51,7 @@ final class ViewerHeaderView: NSView {
         var rawFiles = RawFilesShow.embeddedThenRaw
         /// The zoom of a picture, a PDF or a document, as the bottom bar says it; nil for a file that doesn't zoom.
         var zoomPercent: Int?
-        /// Follow applies: the window has two panes and the other shows a folder, not a file.
+        /// Follow applies: the window shows two panes.
         var canFollow = false
         /// The tags of the file named, shown after its name: their colors (the dots) and every one's name.
         var tags: [FinderTagColor] = []
@@ -553,8 +552,7 @@ final class ViewerHeaderView: NSView {
         }
         ratingLabel.isHidden = next.rating == nil
         editedLabel.isHidden = !next.isDirty
-        let inPlace = next.mode == .inPlace
-        previousButton.isHidden = !inPlace || next.position == nil
+        previousButton.isHidden = next.position == nil
         nextButton.isHidden = previousButton.isHidden
         // Dimmed at the ends: the steps stop there.
         previousButton.isEnabled = next.position.map { $0.index > 0 } ?? false
@@ -568,9 +566,9 @@ final class ViewerHeaderView: NSView {
                 "\(FormatLocale.count(position.index + 1)) of \(FormatLocale.count(position.count))"
                 + (position.ofSelection ? " selected" : "")
         }
-        // Beside a folder only: in place too, where it turns the file into one that follows the other pane.
+        // With two panes only: on, the Viewer view shows what the other pane selects.
         followButton.isHidden = !next.canFollow
-        followButton.state = next.mode == .following ? .on : .off
+        followButton.state = next.follows ? .on : .off
         saveButton.isHidden = !next.isDirty
         previewSwitch.isHidden = !next.hasPreview || next.isEditing
         previewSwitch.selectedSegment = next.showsPreview ? 1 : 0
@@ -706,13 +704,11 @@ final class ViewerHeaderView: NSView {
             bar.add("Source", .preview(false), on: !state.showsPreview)
             bar.add("Preview", .preview(true), on: state.showsPreview)
         }
-        if state.mode == .inPlace {
-            bar.separate()
-            let atLast = state.position.map { $0.index >= $0.count - 1 } ?? true
-            let atFirst = state.position.map { $0.index <= 0 } ?? true
-            bar.add("Next File", .next, key: state.keys.next, enabled: !atLast)
-            bar.add("Previous File", .previous, key: state.keys.previous, enabled: !atFirst)
-        }
+        bar.separate()
+        let atLast = state.position.map { $0.index >= $0.count - 1 } ?? true
+        let atFirst = state.position.map { $0.index <= 0 } ?? true
+        bar.add("Next File", .next, key: state.keys.next, enabled: !atLast)
+        bar.add("Previous File", .previous, key: state.keys.previous, enabled: !atFirst)
         if state.canFind {
             bar.separate()
             bar.add("Find…", .find, key: "⌘F")
@@ -1180,13 +1176,11 @@ final class ViewerConflictBar: NSView {
     }
 }
 
-/// What the viewer shows in place of text: nothing selected, a folder, a file too large, one that can't be read.
+/// What the viewer shows in place of a file: no file in the folder, a file too large, one that can't be read.
 final class ViewerMessageView: NSView {
     enum Kind {
-        case empty
         /// The Viewer view on a folder with no file in it, folders alone.
         case noFiles
-        case folder(String)
         case tooLarge(String, Int64)
         case unreadable(String)
         /// The file went while shown, and what the title says of it.
@@ -1228,18 +1222,10 @@ final class ViewerMessageView: NSView {
     func show(_ kind: Kind) {
         button.isHidden = true
         switch kind {
-        case .empty:
-            icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
-            title.stringValue = "No File Selected"
-            detail.stringValue = "Select a file in the other pane to see it here."
         case .noFiles:
             icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
             title.stringValue = "No Files Here"
             detail.stringValue = "Open a folder in the strip below to see its files."
-        case .folder(let name):
-            icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
-            title.stringValue = name
-            detail.stringValue = "A folder. Select a file in it to see it here."
         case .tooLarge(let name, let size):
             icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
             title.stringValue = "“\(name)” is too large to view here"

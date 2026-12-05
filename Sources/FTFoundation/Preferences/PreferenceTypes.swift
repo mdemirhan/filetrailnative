@@ -897,7 +897,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
     /// Whether those groups are in the reverse of their order; nil for not.
     public var groupReversed: Bool?
     public var searchGroupReversed: Bool?
-    /// The file its first pane shows in place of its folder; nil for none, as in a file saved before the viewer.
+    /// Its first pane's Viewer view; nil for none, as in a file saved before the viewer.
     public var viewer: ViewerPreference?
     /// Its first pane's filter bar, shown or not, and what is chosen in it; nil for a bar never shown and empty.
     public var filters: PaneFilters?
@@ -957,9 +957,10 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
             alone.searchGroupBy = second.searchGroupBy
             alone.groupReversed = second.groupReversed
             alone.searchGroupReversed = second.searchGroupReversed
-            alone.viewer = second.viewer?.mode == .inPlace ? second.viewer : nil
+            alone.viewer = second.viewer
         }
-        if alone.viewer?.mode != .inPlace { alone.viewer = nil }
+        // Alone, a Viewer view has no other pane to follow.
+        alone.viewer = alone.viewer?.unlinked
         alone.secondPane = nil
         alone.activePane = nil
         alone.paneSplit = nil
@@ -990,7 +991,7 @@ public struct OpenPanePreference: Codable, Equatable, Sendable {
     /// Whether those groups are in the reverse of their order; nil for not.
     public var groupReversed: Bool?
     public var searchGroupReversed: Bool?
-    /// The file the pane shows in place of its folder, or follows in the other pane; nil for none.
+    /// The pane's Viewer view; nil for none.
     public var viewer: ViewerPreference?
     /// The pane's filter bar, shown or not, and what is chosen in it; nil for a bar never shown and empty.
     public var filters: PaneFilters?

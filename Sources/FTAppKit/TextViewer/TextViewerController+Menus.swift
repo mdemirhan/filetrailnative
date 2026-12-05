@@ -25,10 +25,9 @@ extension TextViewerController {
         return fileMenu(file, turnItems(adding: compareItems(for: file, adding: own)))
     }
 
-    /// In the Viewer view, over a picture, the turns, R and ⇧R, with their keys: the list's menu under them has none.
-    /// Beside a list the file's own items have them already.
+    /// Over a picture, the turns, R and ⇧R, with their keys: the list's menu under them has none.
     private func turnItems(adding own: NSMenu?) -> NSMenu? {
-        guard mode == .inPlace, showsPicture else { return own }
+        guard showsPicture else { return own }
         let menu = own ?? NSMenu()
         if !menu.items.isEmpty { menu.addItem(.separator()) }
         for command in [ShortcutCommandID.viewerRotateLeft, .viewerRotateRight] {

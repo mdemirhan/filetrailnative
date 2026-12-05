@@ -130,30 +130,8 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// Commands act on the selection as in any view; the size commands zoom the file, and what the Viewer doesn't
     /// have (groups, Open in Viewer) is dimmed.
     public var viewerViewShown = false
-    /// The active pane is a viewer beside the other pane's list, showing a file: what acts on the folder or its items
-    /// waits, as neither is on screen.
-    public var paneShowsFile = false
-    /// The file shown in place of the folder is there to move to the Trash: Move to Trash acts on it (on Compare's
-    /// candidate in Compare), and the viewer goes on to the next file.
-    public var fileShownCanGoToTrash = false
-    /// The pane shows a file that is there to open: Open acts on it, never on the list under it ("Nothing selected"
-    /// beside an empty selection, or a file that went, leaves Open with nothing to act on).
-    public var fileShownCanOpen = false
-    /// The file shown is in place of the folder, not in a viewer beside the list: Open in Other Pane takes it.
-    public var fileShownInPlace = false
-    /// The file shown is in the Trash, where nothing is shared from.
-    public var fileShownIsInTrash = false
-    /// The file shown can be renamed, duplicated or tagged: there, out of the Trash, and in place of the folder one
-    /// of its files, or beside the list any file.
-    public var fileShownCanChange = false
-    /// A text of the file shown has the keyboard to be edited, its own or its find bar's field, whose keys (⌘⌫) are
-    /// the text's; false while its text is only read.
-    public var fileShownTextIsEdited = false
-    /// The viewer of the file shown has the keyboard, in its text, its pages or itself: what acts on the file shown
-    /// acts from there as from the list.
-    public var fileShownHasKeyboard = false
-    /// Which of Make Bigger, Make Smaller, Default Size and Zoom to Fit would zoom the file the pane shows, a PDF or a
-    /// document Quick Look draws: they act on it in place of the folder's view while it shows.
+    /// Which of Make Bigger, Make Smaller, Default Size and Zoom to Fit would zoom the file the Viewer view shows, a
+    /// PDF or a document Quick Look draws: they act on it in place of the view's size.
     public var fileZoom: Set<AppCommand> = []
     /// The pages of the PDF, or the slides of the presentation, the pane shows, which Go to Page goes among; 0 for
     /// anything else.
@@ -420,71 +398,15 @@ public enum CommandAvailability {
 
     // MARK: Rules
 
-    /// What the file shown runs while its text has the keyboard to be read, where no pane counts as focused: what its
-    /// right-click menu does to it (`actsOnFileShown`), Open, Move to Trash and Remove All Tags.
-    public static let runsFromViewerText: Set<AppCommand> = Set(actsOnFileShown.keys).union([
-        .openSelection, .trashSelection, .removeAllTags,
-    ])
-
-    /// What acts on the file a pane shows in place of the list's selection under it, as the right-click menu over
-    /// that file does: Rename, Duplicate and Tags… change it (true), so only a file out of the Trash, in place of the
-    /// folder one of its files (`fileShownCanChange`); Copy Path, Share…, Reveal in Folder, Show in Finder and Open in Other Pane only look
-    /// at it, so any file shown, but Share… nothing in the Trash, as the right-click menu, and Open in Other Pane only
-    /// a file in place of the folder (beside the list, the other pane is the list's).
-    public static let actsOnFileShown: [AppCommand: Bool] = [
-        .renameSelection: true, .duplicateSelection: true, .editTags: true, .copyPath: false, .shareSelection: false,
-        .revealInFolder: false, .showInFinder: false, .openSelectionInOtherPane: false,
+    /// What the window runs while the Viewer view's text has the keyboard to be read, where the text keeps no key for
+    /// it: what the list's right-click menu does to the file (Rename, Duplicate, Tags…, Copy Path, Share…, Reveal in
+    /// Folder, Show in Finder, Open in Other Pane), Open, Move to Trash and Remove All Tags.
+    public static let runsFromViewerText: Set<AppCommand> = [
+        .renameSelection, .duplicateSelection, .editTags, .copyPath, .shareSelection, .revealInFolder, .showInFinder,
+        .openSelectionInOtherPane, .openSelection, .trashSelection, .removeAllTags,
     ]
 
-    /// What waits while the active pane shows a file: what acts on the items of the list or on the folder on screen,
-    /// and how the folder is shown. Neither is on screen, and acting on the file shown instead would act out of sight.
-    public static func waitsWhileAFileShows(_ command: AppCommand) -> Bool {
-        if ShortcutPolicy.treeFocusBucket(of: command) == .contentOnly { return true }
-        switch command {
-        case .viewAsIcons, .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .viewAsViewer,
-            .togglePreviewLayout,
-            .survey, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
-            .previewCaptionsOver, .groupByNone, .groupByName, .groupByModified,
-            .groupByCreated, .groupByLastOpened, .groupByAdded, .groupByDateTaken, .groupBySize, .groupByKind,
-            .groupByCategory,
-            .groupByTags, .groupByFolder, .reverseGroupOrder, .sortByName, .sortByFolder, .sortByModified,
-            .sortByCreated, .sortByAdded, .sortByLastOpened, .sortByDateTaken, .sortBySize, .sortByKind,
-            .sortByCategory, .sortByTags,
-            .toggleFoldersFirst, .toggleHiddenFiles, .sidecarsAsFiles, .sidecarsFolded, .showModifiedColumn,
-            .showSizeColumn, .showKindColumn, .showCategoryColumn, .showCreatedColumn, .showAddedColumn,
-            .showLastOpenedColumn,
-            .showDateTakenColumn, .showPermissionsColumn,
-            .showTagsColumn, .showFolderColumn,
-            .rememberFolderView, .updateFolderView,
-            .revertFolderView,
-            .folderViewOptions, .resetFolderView, .togglePinFilter, .toggleFilterBar, .clearFilters, .focusFileSearch,
-            .showLastSearchResults,
-            .advancedSearch, .clearSearchConditions,
-            .refreshOrApplySearchSort, .newFolder, .newTextFile, .pasteSelection, .pasteAsFile, .moveItemsHere,
-            .calculateSize, .toggleFavorite, .showFolderInOtherPane, .copyToOtherPane, .moveToOtherPane,
-            // Going elsewhere would do it under the file, out of sight: Back, Forward and Enclosing Folder go to its
-            // folder first.
-            .goHomeRootTree, .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications,
-            .goTrash, .openLocationSheet, .rootTreeAtSelection, .goToOtherPaneFolder:
-            return true
-        default:
-            return false
-        }
-    }
-
     public static func canRun(_ command: AppCommand, _ context: CommandAvailabilityContext) -> Bool {
-        // While a pane shows a file, the clipboard's own act on it, as Cut and Copy do: never on the list's selection
-        // out of sight under it.
-        if context.paneShowsFile, context.shortcutContext.focusedPane != .tree,
-            command == .addToCopied || command == .addToCut || command == .removeFromClipboard
-        {
-            let shortcuts = context.shortcutContext
-            // From the viewer or the list under it, and not under a dialog, which waits for nothing else.
-            guard shortcuts.focusedPane == .content || context.fileShownHasKeyboard,
-                !shortcuts.actionNoticeOpen, !shortcuts.locationSheetOpen, !shortcuts.copyPasteModalOpen
-            else { return false }
-            return context.fileShownCanOpen && (command != .removeFromClipboard || context.selectionOnClipboard)
-        }
         // The clipboard's own: each runs where the command it is a kind of runs, as the window takes it for that one.
         switch command {
         case .addToCopied: return canRun(.copySelection, context)
@@ -493,47 +415,14 @@ public enum CommandAvailability {
         case .removeFromClipboard: return context.selectionOnClipboard && canRun(.copySelection, context)
         default: break
         }
-        // The file shown's own commands run from its viewer's keyboard too, its text read included, where no pane counts
-        // as focused; never while its text is edited, whose keys (⌘⌫) are the text's.
-        if context.paneShowsFile, context.shortcutContext.focusedPane == nil, context.fileShownHasKeyboard,
-            !context.fileShownTextIsEdited, runsFromViewerText.contains(command)
-        {
-            var fromViewer = context
-            fromViewer.shortcutContext.focusedPane = .content
-            return canRun(command, fromViewer)
-        }
         if !ShortcutPolicy.canHandle(command, context.shortcutContext) {
             return false
         }
         if context.writeOperationLocked, writeLockedCommands.contains(command) {
             return false
         }
-        // Move to Trash and Remove All Tags (and a tag key, which the palette lists as Remove All Tags is) act on the
-        // file shown in place, as long as it is one of the folder's.
-        // Open opens the file a pane shows, whatever the list selects under it.
-        if context.paneShowsFile, command == .openSelection {
-            return context.fileShownCanOpen && context.shortcutContext.focusedPane != .tree
-        }
-        if context.paneShowsFile, command == .trashSelection || command == .removeAllTags {
-            return context.fileShownCanGoToTrash
-        }
-        // What the right-click menu over the file shown does to it, from the menus and the keys too. The tree keeps
-        // its own: there they act on its folder, or wait, as before.
-        if context.paneShowsFile, context.shortcutContext.focusedPane != .tree, let changes = actsOnFileShown[command] {
-            switch command {
-            case .shareSelection: return context.fileShownCanOpen && !context.fileShownIsInTrash
-            case .openSelectionInOtherPane: return context.fileShownCanOpen && context.fileShownInPlace
-            default: return changes ? context.fileShownCanChange : context.fileShownCanOpen
-            }
-        }
-        // The tree's folder is on screen: Add to Favorites takes it there, as before.
-        if context.paneShowsFile, waitsWhileAFileShows(command),
-            command != .toggleFavorite || context.shortcutContext.focusedPane != .tree
-        {
-            return false
-        }
         // The size commands zoom a file the pane shows, and Zoom to Fit does nothing else.
-        let showsFile = context.paneShowsFile || context.viewerViewShown
+        let showsFile = context.viewerViewShown
         if showsFile, ViewSize.Change(command) != nil {
             return context.fileZoom.contains(command)
         }
@@ -802,9 +691,9 @@ public enum CommandAvailability {
             }.prefix(2).count == 2
         case .previewCaptionsUnder, .previewCaptionsOver:
             return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
-        // A preview view's background: of the view on screen, or of the one a file shown borrows it from.
+        // A preview view's background, or the Viewer view's own.
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            return (context.previewsShown ?? true) || context.paneShowsFile || context.viewerViewShown
+            return (context.previewsShown ?? true) || context.viewerViewShown
         default:
             return true
         }

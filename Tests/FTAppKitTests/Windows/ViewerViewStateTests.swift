@@ -329,21 +329,21 @@ extension ExplorerWindowlessTests {
             #expect(viewer.filmstrip.listsShown == shownBefore)
         }
 
-        // A saved record of the Viewer view keeps the view before it; an earlier version's record has none, and a
-        // record beside a list never keeps one.
+        // A saved record of the Viewer view keeps the view before it; an earlier version's record has none, and one of
+        // a file shown beside the list ("pinned") keeps the one it has.
         @Test func theViewerRecordKeepsTheViewBefore() throws {
-            let kept = ViewerPreference(mode: .inPlace, path: "/a/b.txt", before: .icons)
+            let kept = ViewerPreference(path: "/a/b.txt", before: .icons)
             let data = try JSONEncoder().encode(kept)
             #expect(try JSONDecoder().decode(ViewerPreference.self, from: data) == kept)
             let node = try JSONDecoder().decode(JSONNode.self, from: data)
             #expect(ViewerPreference.sanitize(node)?.before == .icons)
             let earlier = try JSONDecoder().decode(
                 JSONNode.self, from: Data(#"{"mode":"inPlace","path":"/a/b.txt","preview":true,"editing":false}"#.utf8))
-            #expect(ViewerPreference.sanitize(earlier) == ViewerPreference(mode: .inPlace, path: "/a/b.txt"))
+            #expect(ViewerPreference.sanitize(earlier) == ViewerPreference(path: "/a/b.txt"))
             let beside = try JSONDecoder().decode(
                 JSONNode.self, from: Data(#"{"mode":"pinned","path":"/a/b.txt","before":"icons"}"#.utf8))
-            #expect(ViewerPreference.sanitize(beside)?.before == nil)
-            #expect(ViewerPreference(mode: .inPlace, path: "/a", before: .viewer).before == nil)
+            #expect(ViewerPreference.sanitize(beside) == ViewerPreference(path: "/a/b.txt", before: .icons))
+            #expect(ViewerPreference(path: "/a", before: .viewer).before == nil)
         }
     }
 }

@@ -1918,7 +1918,7 @@ extension ExplorerWindowlessTests {
             // selection in the view the pane was in before.
             #expect(!tab.canPerform(.openSelectionInOtherPane) && tab.canPerform(.revealInFolder))
             #expect(!tab.canPerform(.toggleFavorite))
-            #expect(tab.tagColorPaths == chosen)
+            #expect(tab.selectedPaths == chosen)
             tab.perform(.copyPath)
             #expect(harness.pasteboard.string(forType: .string) == chosen.joined(separator: "\n"))
             var shared: [[String]] = []

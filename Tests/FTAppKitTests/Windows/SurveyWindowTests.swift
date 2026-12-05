@@ -337,16 +337,15 @@ extension ExplorerWindowlessTests {
             return (left, right)
         }
 
-        // Follow is a viewer's beside the other pane's list: the Viewer view shows its own pane's selection, Survey and
-        // Compare among it, and has none.
-        @Test func theViewerViewHasNoFollow() async throws {
+        // With two panes the Viewer view offers Follow, Survey showing or not; with one, it has none.
+        @Test func theViewerViewOffersFollowBesideAnotherPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await pictures(harness, count: 3)
-            _ = try await twoPanes(harness, tab, last: pictures[2])
             let viewer = try await survey(pictures, in: tab)
-            #expect(!viewer.canFollow())
-            #expect(!viewer.barCommandApplies(.viewerFollow))
+            #expect(!viewer.canFollow() && !viewer.barCommandApplies(.viewerFollow))
+            _ = try await twoPanes(harness, tab, last: pictures[2])
+            #expect(viewer.canFollow() && viewer.barCommandApplies(.viewerFollow))
         }
 
         // Open in Other Pane on a picture while the other pane shows Survey in its Viewer view: that pane selects the
@@ -364,7 +363,7 @@ extension ExplorerWindowlessTests {
             tab.activate(left)
             tab.openFileInOtherPane(pictures[3])
             #expect(await waitUntil { viewer.path == pictures[3] })
-            #expect(right.shownViewMode == .viewer && viewer.mode == .inPlace)
+            #expect(right.shownViewMode == .viewer && tab.viewerOfView(in: right) === viewer)
             #expect(right.content.selection.paths == [pictures[3]])
             #expect(!viewer.isSurveying && viewer.pictures.survey == nil)
         }

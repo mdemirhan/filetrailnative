@@ -1946,24 +1946,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         selectionChanged(selection.inverted(entryPaths: entryPaths))
     }
 
-    /// Focuses the view of the folder, or the file shown in place of it (the viewer's text).
+    /// Focuses the view of the folder.
     func focusList() {
-        if let focus = viewerFocus?(), shell.viewer != nil {
-            view.window?.makeFirstResponder(focus)
-            return
-        }
         if let focus = pane?.focusView { view.window?.makeFirstResponder(focus) }
-    }
-
-    /// Shows a file's view in place of the folder's, or the folder again with nil. The folder, its selection and its
-    /// scroll stay as they were under it.
-    func showViewer(_ viewer: NSView?, focus: (() -> NSView?)? = nil) {
-        shell.viewer = viewer
-        viewerFocus = viewer == nil ? nil : focus
-        if viewer == nil {
-            shell.pathBarRow.fileStatus = nil
-            viewerChromeIsDark(false)
-        }
     }
 
     /// The status bar under a viewer whose bars take the dark look (a picture over Neutral Grey or Black) takes it too,
@@ -1973,10 +1958,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard shell.pathBarRow.appearance?.name != look?.name else { return }
         shell.pathBarRow.appearance = look
     }
-
-    var showsViewer: Bool { shell.viewer != nil }
-    /// What takes the keyboard in the file shown: the viewer's text, or the viewer with no text shown.
-    private var viewerFocus: (() -> NSView?)?
 
     var focusView: NSView? { pane?.focusView }
 
@@ -2484,8 +2465,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
-    /// it with the view's captions, and the viewer beside a list shows its pictures on it too. The Viewer view has its
-    /// own (the owner, 2026-12-04).
+    /// it with the view's captions. The Viewer view has its own (the owner, 2026-12-04).
     var pictureBackground: PictureBackground { mode == .viewer ? columnState.viewerBackground : previewLook.background }
 
     /// View ▸ Background Behind Pictures in the Viewer view: its own, which the pane keeps, as it keeps a preview

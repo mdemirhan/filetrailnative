@@ -92,7 +92,7 @@ struct ViewerFile: @unchecked Sendable {
         }
         let isPackage = values.isDirectory == true && values.isPackage == true
         if values.isDirectory == true, !isPackage {
-            // The Viewer view shows a folder selected as a card; beside the list it says to select a file in it.
+            // The Viewer view shows a folder selected as a card.
             var folder = file(.folder)
             folder.cardFacts = ViewerCardFacts.read(.folder, shownPath: shownPath, original: path, size: nil)
             return folder

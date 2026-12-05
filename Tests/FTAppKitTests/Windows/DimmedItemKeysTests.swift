@@ -51,10 +51,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // In the Viewer view Show Filters shows and hides the folder's bar, as in any view (the owner, 2026-12-04). A
-        // viewer beside the other pane's list has no folder of its own on screen: there Show Filters, dimmed, takes its
-        // key and beeps, rather than show or hide the bar of the folder it covers.
-        @Test func showFiltersWorksInTheViewerAndWaitsBesideTheList() async throws {
+        // In the Viewer view Show Filters shows and hides the folder's bar, as in any view (the owner, 2026-12-04), in
+        // the pane's own and in the other pane's.
+        @Test func showFiltersWorksInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             let folder = try harness.makeFolder(named: "Shots", files: 0)
             let picture = folder.appendingPathComponent("shot.jpg")
@@ -74,14 +73,15 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.paneFilters.isShown == shown)
             #expect(await tab.closeViewer(in: pane))
 
+            // The other pane's Viewer view, Open in Other Pane's, is a view of its folder too.
             tab.perform(.openSelectionInOtherPane)
-            let beside = try #require(tab.otherPane)
-            #expect(await waitUntil { beside.viewer?.showsPicture == true })
-            tab.activate(beside)
-            #expect(!tab.canPerform(.toggleFilterBar))
-            let besideShown = beside.content.paneFilters.isShown
-            #expect(tab.keyOfDimmedItem(try key(3, "f", [.command, .shift])))
-            #expect(beside.content.paneFilters.isShown == besideShown)
+            #expect(await waitUntil { tab.otherPane?.viewer?.showsPicture == true })
+            let other = try #require(tab.otherPane)
+            tab.activate(other)
+            #expect(tab.canPerform(.toggleFilterBar))
+            let otherShown = other.content.paneFilters.isShown
+            tab.perform(.toggleFilterBar)
+            #expect(other.content.paneFilters.isShown != otherShown)
             await harness.close()
         }
 

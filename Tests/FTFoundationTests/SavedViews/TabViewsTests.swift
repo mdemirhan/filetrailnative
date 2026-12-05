@@ -124,11 +124,12 @@ struct TabViewsTests {
                 == .icons)
     }
 
-    // Applied, a viewer starts as the pane's own Follow and Read or Edit, with what the tab view keeps of them over
-    // those, which are the pane's from then on; the list behind it takes the rest. Following, with a list in the
-    // other pane, it shows beside that list; otherwise it shows its own list's file in place. A pane given a view of a
-    // folder and no viewer closes its viewer.
-    @Test func aViewerOpensBesideTheOtherListOrInPlace() {
+    // Applied, a Viewer view starts as the pane's own Follow and Read or Edit, with what the tab view keeps of them
+    // over those, which are the pane's from then on; the list behind it takes the rest. Following, it shows what the
+    // other pane selects, whatever that pane shows; otherwise its own pane's selection. One pane follows the other at
+    // most. A pane given a view of a folder and no viewer closes its following Viewer view; one given the Viewer view
+    // keeps it.
+    @Test func aViewerFollowsTheOtherPaneOrShowsItsOwnSelection() {
         var tab = Self.tab(["/a", "/b"])
         tab.panes[1].viewerDefaults = PaneViewer(follows: true, editing: false)
         let applied = Self.apply(
@@ -146,14 +147,16 @@ struct TabViewsTests {
         #expect(applied.panesMoved == [1])
         #expect(applied.viewersClosed.isEmpty)
 
-        // Follow off: its own list's file, in place.
-        let pinned = Self.apply(TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerFollows: false)), tab)
-        #expect(pinned.viewersInPlace == [1] && pinned.tab.panes[1].viewerInPlace && pinned.tab.panes[1].viewer == nil)
-        // Both panes: neither has a list to follow, so both show in place.
+        // Follow off: its own selection.
+        let own = Self.apply(TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerFollows: false)), tab)
+        #expect(own.viewersInPlace == [1] && own.tab.panes[1].viewerInPlace && own.tab.panes[1].viewer == nil)
+        // Both panes following: the one that isn't active follows, the active one shows its own selection.
         let both = Self.apply(
-            TabViewKeeps(panes: 2, left: PaneKeeps(opensViewer: true), right: PaneKeeps(opensViewer: true)), tab)
-        #expect(both.viewersInPlace == [0, 1])
-        // One pane: in place.
+            TabViewKeeps(
+                panes: 2, left: PaneKeeps(opensViewer: true, viewerFollows: true),
+                right: PaneKeeps(opensViewer: true, viewerFollows: true)), tab)
+        #expect(both.viewersInPlace == [0] && both.tab.panes[1].viewer?.follows == true)
+        // One pane: its own selection.
         let one = Self.apply(TabViewKeeps(panes: 1, pane: PaneKeeps(opensViewer: true)), Self.tab(["/a"]))
         #expect(one.viewers.keys.sorted() == [0] && one.viewersInPlace == [0])
 
@@ -161,14 +164,19 @@ struct TabViewsTests {
         let list = Self.apply(TabViewKeeps(panes: 2, right: PaneKeeps(view: FolderViewKeeps(view: .details))), tab)
         #expect(list.viewersClosed == [1])
         #expect(list.tab.panes[1].viewer == nil)
+        // The Viewer view kept: it stays.
+        let kept = Self.apply(TabViewKeeps(panes: 2, right: PaneKeeps(view: FolderViewKeeps(view: .viewer))), tab)
+        #expect(kept.viewersClosed.isEmpty)
         // A tab view that keeps no view for the pane leaves its viewer.
         let sorted = Self.apply(
             TabViewKeeps(panes: 2, right: PaneKeeps(view: FolderViewKeeps(foldersFirst: false))), tab)
         #expect(sorted.viewersClosed.isEmpty)
-        // The left pane opening one, following: the right shows a viewer, not a list, so the left's shows in place,
-        // and the right's stays.
-        let left = Self.apply(TabViewKeeps(panes: 2, left: PaneKeeps(opensViewer: true)), tab)
-        #expect(left.viewersInPlace == [0] && left.viewersClosed.isEmpty)
+        // The left pane opening one, following, while the right follows it: the left follows, the right on its own.
+        var left = tab
+        left.panes[0].viewerDefaults = PaneViewer(follows: true, editing: false)
+        let leftFollows = Self.apply(TabViewKeeps(panes: 2, left: PaneKeeps(opensViewer: true)), left)
+        #expect(leftFollows.viewersInPlace.isEmpty && leftFollows.tab.panes[0].viewer?.follows == true)
+        #expect(leftFollows.tab.panes[1].viewer == nil && leftFollows.tab.panes[1].viewerInPlace)
     }
 
     // Each view's size is applied on its own.
@@ -284,16 +292,16 @@ struct TabViewsTests {
         #expect(SavedViewText.parts(forgets).prefix(2) == ["One pane", "Second pane forgotten"])
     }
 
-    // One pane keeps the active pane, but never a viewer on its own: with the viewer active, the viewer closes and the
-    // list stays.
-    @Test func onePaneKeepsTheListWhenTheViewerIsActive() {
+    // One pane keeps the active pane, as Two Panes does: a Viewer view that followed the other stays, on its own
+    // selection, and the other closes.
+    @Test func onePaneKeepsTheActivePane() {
         var tab = Self.tab(["/a", "/b"], active: 1)
         tab.panes[1].viewer = PaneViewer()
         let applied = Self.apply(TabViewKeeps(panes: 1), tab)
-        #expect(applied.secondPane == .closed(1))
-        #expect(applied.tab.panes.map(\.folder) == ["/a"] && applied.tab.panes[0].viewer == nil)
-        #expect(applied.tab.closedPane?.viewer == PaneViewer())
-        // A list active beside a viewer stays as ever: the viewer closes.
+        #expect(applied.secondPane == .closed(0))
+        #expect(applied.tab.panes.map(\.folder) == ["/b"])
+        #expect(applied.tab.panes[0].viewer == nil && applied.tab.panes[0].viewerInPlace)
+        // The list active beside it: the Viewer view closes.
         tab.active = 0
         #expect(Self.apply(TabViewKeeps(panes: 1), tab).secondPane == .closed(1))
         // Two lists: the one not active closes.

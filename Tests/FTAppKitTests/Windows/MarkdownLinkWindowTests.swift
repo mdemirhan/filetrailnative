@@ -165,8 +165,9 @@ extension ExplorerWindowlessTests {
             #expect(pane.navigationHistory.backTarget.map { samePath($0, real(harness, ".")) } == true)
         }
 
-        // Beside the list, a file a link leads to shows in the same viewer, which stops following the list.
-        @Test func besideTheListALinkShowsTheFileAndStopsFollowing() async throws {
+        // In a Viewer view following the other pane, a file a link leads to is selected there, and the Viewer view stops
+        // following, so the other pane's selection doesn't take it away again.
+        @Test func aFollowingViewerViewsLinkSelectsTheFileAndStopsFollowing() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try "# Notes\n\nSee [the data](b.json).\n".write(
@@ -178,13 +179,15 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: notes) != nil })
             tab.activePane.content.select(paths: [notes])
             tab.perform(.openSelectionInOtherPane)
-            let viewer = try #require(tab.otherPane?.viewer)
-            #expect(viewer.mode == .following)
+            #expect(await waitUntil { tab.otherPane?.viewer != nil })
+            let other = try #require(tab.otherPane)
+            let viewer = try #require(other.viewer)
+            #expect(viewer.follows)
             #expect(await waitUntil { viewer.isText && viewer.previewText.length > 0 })
 
             try click("the data", in: viewer)
             #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
-            #expect(viewer.mode == .pinned)
+            #expect(!viewer.follows && other.content.selection.paths == [real(harness, "b.json")])
         }
     }
 }

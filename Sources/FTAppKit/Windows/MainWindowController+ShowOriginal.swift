@@ -25,8 +25,7 @@ extension MainWindowController {
         }
         let parent = DiskPath(original).parent.string
         let onScreen =
-            searchRootPath == nil && !activePane.folderLetGo && besideViewer == nil
-            && samePath(parent, folderPath)
+            searchRootPath == nil && !activePane.folderLetGo && samePath(parent, folderPath)
         guard !onScreen else {
             selectOriginal(original)
             return

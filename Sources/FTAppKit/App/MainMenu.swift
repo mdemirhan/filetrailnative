@@ -100,8 +100,8 @@ public final class MainMenu {
             tabViews: tabViews().map { CommandPaletteSavedView(id: $0.id, name: $0.name) },
             windowViews: windowViews().map { CommandPaletteSavedView(id: $0.id, name: $0.name) },
             templates: templates(), tagKeys: tagKeys())
-        // A tag key is on where its key acts: what the window says it would tag now (a viewer beside the list, which
-        // no menu item's state covers, among them).
+        // A tag key is on where its key acts: what the window says it would tag now (the Viewer view's candidate or
+        // active picture, which no menu item's state covers, among them).
         if let tab = target.handle as? MainWindowController {
             let canTag = tab.tagKeyCanRun
             let slots = Set(TagKeys.slotCommands.map(\.rawValue))

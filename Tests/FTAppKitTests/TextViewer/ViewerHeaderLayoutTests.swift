@@ -9,7 +9,7 @@ import Testing
 struct ViewerHeaderLayoutTests {
     private func state(_ name: String, _ index: Int, of count: Int) -> ViewerHeaderView.State {
         ViewerHeaderView.State(
-            name: name, mode: .inPlace, isText: true, isEditing: false, isDirty: false, hasPreview: false,
+            name: name, isText: true, isEditing: false, isDirty: false, hasPreview: false,
             showsPreview: false, languageID: "plain", position: .init(index: index, count: count),
             settings: .defaults)
     }

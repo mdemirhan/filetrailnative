@@ -434,7 +434,7 @@ extension ExplorerWindowlessTests {
             #expect(shown.count == 2)
             try press("Space")
             #expect(shown.count == 2)
-            #expect(tab.activePane.viewer?.mode == .inPlace)
+            #expect(tab.viewerInView != nil)
             await harness.close()
         }
 

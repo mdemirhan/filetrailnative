@@ -133,13 +133,8 @@ extension MainWindowController {
         show(NSRect(x: visible.midX, y: top, width: 1, height: 1), of: list)
     }
 
-    /// File ▸ Share…, its key and the toolbar's button: what the commands act on, or beside the list, the file shown
-    /// (`CommandAvailability.actsOnFileShown`).
+    /// File ▸ Share…, its key and the toolbar's button: what the commands act on.
     func shareSelection(from button: NSView? = nil) {
-        if focusedPane != .tree, besideViewer != nil {
-            guard let path = fileInPlaceToOpen else { return NSSound.beep() }
-            return share([path], from: button)
-        }
         share(selectedPaths, from: button)
     }
 }

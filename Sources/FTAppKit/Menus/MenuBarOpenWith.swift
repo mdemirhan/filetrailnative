@@ -26,8 +26,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         tab = (focusedWindow() as? ExplorerTabWindow)?.explorerTab
-        // Nothing selected, or a file the pane shows in place of the list: the items under it aren't on screen.
-        guard let tab, !tab.selectedPaths.isEmpty, !tab.activePaneShowsFile else {
+        guard let tab, !tab.selectedPaths.isEmpty else {
             menu.removeAllItems()
             let none = NSMenuItem(title: "No Items Selected", action: nil, keyEquivalent: "")
             none.isEnabled = false

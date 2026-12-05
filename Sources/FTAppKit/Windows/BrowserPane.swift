@@ -15,15 +15,12 @@ struct ShownOrder: Equatable {
     var groupBy: GroupByPreference
 }
 
-/// Why a pane goes to a folder, which decides whether a viewer over its list gives way there: only a command sends a
-/// pane somewhere. What the pane reads on its own (its first folder, the folder again, the folder above one that is
-/// gone, a folder followed to its new name, Home for a disk that went) leaves the viewer as it is.
+/// Why a pane goes to a folder: only a command sends a pane somewhere, which asks about edits not saved first. What the
+/// pane reads on its own (its first folder, the folder again, the folder above one that is gone, a folder followed to
+/// its new name, Home for a disk that went) asks nothing.
 enum NavigationCause: Equatable, Sendable {
-    /// A command sends the pane there: a viewer over its list gives way once it has arrived in another folder.
+    /// A command sends the pane there.
     case command
-    /// A command sends the pane to the folder of the file it is about to show over its list (Open in Other Pane):
-    /// that viewer stays.
-    case viewersFolder
     /// The pane follows the disk, or reads its folder again.
     case followingDisk
 }
@@ -88,7 +85,7 @@ final class BrowserPane {
     /// folder: one made from a path gives an accent decomposed whatever the disk keeps, and paths are compared byte
     /// for byte. What needs a URL makes one from this path (`DiskPath.url(isDirectory:)`).
     private(set) var folderPath: String
-    /// A file shown in place of the folder, or following the other pane's selection; nil while the folder shows.
+    /// The Viewer view's viewer, while the pane shows its folder in the Viewer view; nil in any other view.
     var viewer: TextViewerController?
     /// The view the pane was in before the Viewer view, which Esc's last step and the bar's ✕ go back to; nil before it
     /// was ever in one.
@@ -97,6 +94,9 @@ final class BrowserPane {
     /// the pane carries, its folder's own or its results', stays as it was and is saved as it was; it is what shows
     /// again as the Viewer view is left. A view chosen (⌘6 too) ends it (the owner, 2026-12-05).
     var viewerIsPassing = false
+    /// The folder a Viewer view following the other pane is going to: arriving there, the Viewer view stays, as a
+    /// passing look over the folder's own view where it keeps one, Follow being a link between the panes.
+    var followsInto: DiskPath?
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
     var viewerFileSoonSkips: Set<DiskPath>?
@@ -999,29 +999,14 @@ final class BrowserPane {
         // moves: Cancel leaves the pane, its file and the sidebar's row as they were. So does one choosing the folder
         // search results show the items of, which puts the results away for it (below).
         let leavesResults = cause == .command && !keepingSearch && searchStore?.session.isSearchMode == true
-        var leftEdits: TextViewerController?
         if cause == .command, let viewer, viewer.isDirty, !samePath(path, folderPath) || leavesResults {
             guard await viewer.confirmLeave() else {
                 if drivesSidebar { sidebar.openDeclined() }
                 return .declined
             }
-            leftEdits = viewer
         }
         navigationToken += 1
         let token = navigationToken
-        // Save or Don't Save closes the viewer beside the list, as agreed, wherever the pane ends: one that arrives
-        // elsewhere closes it (`paneWasSentElsewhere`), and so does one whose folder couldn't be read, or that came to
-        // the folder on screen by another spelling of its path, rather than leave the text on screen with its edits let
-        // go and nothing to save them with. Edits made since the question stay, to be asked about; a navigation sent
-        // after this one takes it on. The Viewer view stays, a view of whichever folder the pane shows, its text as
-        // saved or as it was before the edits.
-        defer {
-            if let leftEdits, viewer === leftEdits, !leftEdits.isDirty, token == navigationToken,
-                content.viewerPane?.viewer !== leftEdits
-            {
-                tab?.closeViewerLeft(leftEdits, in: self)
-            }
-        }
         isNavigating = true
         navigationTarget = path
         defer {
@@ -1182,11 +1167,18 @@ final class BrowserPane {
         folderLetGo = false
         placeTaken = false
         if opensAnotherFolder { settingsOnArrival = PaneSettingsOnArrival(self) }
+        let followedHere = followsInto == DiskPath(shownPath) && shownViewMode == .viewer
+        followsInto = nil
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
         if opensAnotherFolder, folderView != nil || view != nil {
             folderView = view
-            // A folder's own view wins over a passing look, as it wins over a view chosen.
-            if viewerIsPassing, folderViewShown(.view) != nil { viewerIsPassing = false }
+            // A folder's own view wins over a passing look, as it wins over a view chosen; but not over a Viewer view
+            // following the other pane there, which stays as a passing look over it.
+            if followedHere, let own = folderViewShown(.view)?.view, own != .viewer {
+                viewerIsPassing = true
+            } else if viewerIsPassing, folderViewShown(.view) != nil {
+                viewerIsPassing = false
+            }
             showFolderView()
         } else if opensAnotherFolder {
             folderViewChanged()
@@ -1245,8 +1237,6 @@ final class BrowserPane {
         updatePathBar()
         // A write's end waiting for this folder shows now; one that waited for the folder just left never will.
         if opensWithError { dropWriteEndRead() } else { writeEndShown(in: shownPath) }
-        // Sent from search results to the folder they cover, the pane moved too: the viewer gives way to the folder.
-        if cause == .command, opensAnotherFolder || leavesResults { tab.paneWasSentElsewhere(self) }
         tab.paneChanged(.folder, in: self)
         window?.contentView?.layoutSubtreeIfNeeded()
         if let carried { content.pane?.scrollPosition = (carried.contentScroll.y, carried.contentScroll.x) }

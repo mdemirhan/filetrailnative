@@ -63,7 +63,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.shownViewMode == .viewer && pane.content.mode == .viewer)
             #expect(pane.viewBeforeViewer == .icons)
             let viewer = try viewer(tab)
-            #expect(viewer.mode == .inPlace && viewer.path == real(harness, "p2.jpg"))
+            #expect(!viewer.follows && viewer.path == real(harness, "p2.jpg"))
             #expect(pane.navigationHistory == history, "no step of Back")
             #expect(tab.stepFile(by: 1, beeps: false))
             #expect(await waitUntil { viewer.path == real(harness, "p3.jpg") })

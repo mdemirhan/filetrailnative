@@ -303,9 +303,9 @@ extension ExplorerWindowlessTests {
             #expect(rows(ViewerPDFView.selectionItems(of: own)) == ["Copy"])
         }
 
-        // Beside the list, the menu is the file's too, and Reveal in Folder selects the file in the list, which takes
-        // the keyboard; the viewer stays.
-        @Test func besideTheListRevealInFolderSelectsTheFileInTheList() async throws {
+        // The other pane's Viewer view, Open in Other Pane's, has the list's menu for its own selection, as the pane's
+        // own Viewer view has; a right-click there makes it the active pane.
+        @Test func theOtherPanesViewerViewHasTheListsMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
@@ -313,15 +313,18 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: note) != nil })
             let list = tab.activePane
             tab.openFileInOtherPane(note)
+            #expect(await waitUntil { tab.otherPane?.viewer?.isText == true && tab.otherPane?.viewer?.path == note })
             let pane = try #require(tab.otherPane)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.isText && viewer.path == note })
-            list.content.select(paths: [])
+            #expect(tab.activePane === list)
             let menu = try #require(viewer.fileContextMenu())
             #expect(tab.activePane === pane && rows(menu).contains("Move to Trash"))
-            try choose("Reveal in Folder", in: menu)
-            #expect(tab.activePane === list && list.content.selection.paths == [note])
-            #expect(pane.viewer === viewer)
+            #expect(!rows(menu).contains("Open in Viewer"))
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            tab.contextMenus.pasteboard = pasteboard
+            try choose("Copy Path", in: menu)
+            #expect(pasteboard.string(forType: .string) == note)
         }
 
         // Quick Look's preview makes a menu of its own: a right-click there has the file's in its place.

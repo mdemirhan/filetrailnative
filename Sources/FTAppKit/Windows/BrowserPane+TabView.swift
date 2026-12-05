@@ -28,7 +28,6 @@ extension BrowserPane {
         }
         if let editing = keeps.viewerEditing { changeOwnSettings { $0.viewerEditing = editing } }
         if let follows = keeps.viewerFollows { setViewSize { $0.viewerFollows = follows } }
-        if let editing = keeps.viewerEditing, let viewer, viewer.mode != .inPlace { viewer.opensForEditing = editing }
     }
 
     // MARK: What a tab view sees and gives
@@ -38,16 +37,15 @@ extension BrowserPane {
     /// so a setting checked there keeps what the folder shows.
     var tabViewState: PaneState {
         let settings = shownKeeps
-        // A viewer beside the other pane's list; a file in place of the folder is the folder's, for a tab view.
+        // A Viewer view following the other pane's selection; one on its own selection is the folder's, for a tab
+        // view: the Viewer view chosen is the pane's view (`settings.view`), a passing look over another view is that
+        // view, opening the Viewer over it (`viewerInPlace`), as a saved session brings it back.
         let viewer = self.viewer.flatMap { viewer in
-            viewer.mode == .inPlace
-                ? nil : PaneViewer(follows: viewer.mode == .following, editing: viewer.isEditing)
+            viewer.follows ? PaneViewer(follows: true, editing: viewer.isEditing) : nil
         }
-        // The Viewer view chosen is the pane's view (`settings.view`); a passing look over another view is that view,
-        // opening the Viewer over it (`viewerInPlace`), as a saved session brings it back.
         return PaneState(
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
-            viewerInPlace: self.viewer?.mode == .inPlace && viewerIsPassing, viewerDefaults: viewerDefaults,
+            viewerInPlace: self.viewer != nil && viewer == nil && viewerIsPassing, viewerDefaults: viewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
             pictureTools: tab.map { viewerSettings($0.preferences).pictureTools } ?? PictureToolsShown())
     }

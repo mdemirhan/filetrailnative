@@ -250,11 +250,16 @@ extension MainWindowController {
     /// one.
     func apply(_ keeps: TabViewKeeps) {
         let applied = TabViews.applying(keeps, to: tabViewState, columnWidth: workspace.paneColumnWidth)
-        // A pane given settings whose Viewer view shows a file with edits not saved: they are asked about before its
-        // view or folder changes; Cancel applies nothing.
-        if let index = keeps.paneKeeps(active: activePaneIndex).map(\.0).first(where: { index in
-            panes.indices.contains(index) && viewerOfView(in: panes[index])?.isDirty == true
-        }) {
+        // A pane whose Viewer view shows a file with edits not saved, given another view or folder: they are asked
+        // about before either changes; Cancel applies nothing. A tab view that keeps the Viewer view there (the same
+        // one again) keeps them.
+        if let index = keeps.paneKeeps(active: activePaneIndex).first(where: { index, paneKeeps in
+            guard panes.indices.contains(index), viewerOfView(in: panes[index])?.isDirty == true else { return false }
+            if applied.viewersClosed.contains(index) { return true }
+            if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(panes[index].folderPath) { return true }
+            if let view = paneKeeps.view.view, view != .viewer, applied.viewers[index] == nil { return true }
+            return false
+        })?.0 {
             afterLeavingViewer(of: panes[index]) { $0.apply(keeps) }
             return
         }
@@ -310,9 +315,8 @@ extension MainWindowController {
                 pane.showTabViewSettings(orderBefore: before)
             }
         }
-        // A viewer goes in once its own pane, and the list beside it it follows, have taken their folders and
-        // settings: it shows what a list selects there, and its pane going to its folder would close it. Each
-        // navigation is under way by now.
+        // A Viewer view goes in once its own pane, and the other pane it follows, have taken their folders and
+        // settings: it shows what the other pane selects there. Each navigation is under way by now.
         for (index, setting) in viewers {
             if applied.viewersInPlace.contains(index) {
                 showViewerInPlaceWhenSettled(setting, in: panes[index])

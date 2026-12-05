@@ -180,7 +180,7 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [note.path])
             space(tab)
             let viewer = try #require(tab.activePane.viewer)
-            #expect(viewer.mode == .inPlace && viewer.path == note.path)
+            #expect(tab.viewerInView === viewer && viewer.path == note.path)
             #expect(fake.presented == 0)
             await harness.close()
         }

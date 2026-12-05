@@ -23,17 +23,19 @@ struct TabViewDraftTests {
         #expect(draft.foldersNow.map(\.pane) == ["the Left Pane Now", "the Right Pane Now"])
     }
 
-    // A pane showing the viewer now, beside the other's list or in place of its folder, opens it to begin with, its
-    // view kept too; any pane opens the viewer, each on its own. Read or Edit and Follow start as the pane's own, and
-    // are kept apart.
+    // A pane showing the Viewer view now, following the other pane or on its own, opens it to begin with, its view kept
+    // too, and whether it follows; any pane opens the viewer, each on its own. Read or Edit starts as the pane's own;
+    // the two are kept apart.
     @Test func anyPaneOpensTheViewer() {
         var state = Self.tab(["/a", "/b"])
         state.panes[1].viewer = PaneViewer(follows: true, editing: true)
         state.panes[1].viewerDefaults = PaneViewer(follows: false, editing: true)
         var draft = TabViewDraft(tab: state, columnWidth: 1009)
-        #expect(draft.keeps.right == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true))
+        #expect(
+            draft.keeps.right
+                == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: true))
         #expect(draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .icons)))
-        #expect(draft.right.viewer == PaneViewer(follows: false, editing: true))
+        #expect(draft.right.viewer == PaneViewer(follows: true, editing: true))
         // Both panes can.
         draft.setOpensViewer(.left, true)
         #expect(draft.left.opensViewer && draft.right.opensViewer)
@@ -47,11 +49,13 @@ struct TabViewDraftTests {
         draft[.left].viewer.editing = true
         draft[.left].keepsEditing = true
         #expect(draft.keeps.left == PaneKeeps(viewerEditing: true))
-        // One pane: a file shown in place opens the viewer to begin with, and it is kept.
+        // One pane: its Viewer view opens the viewer to begin with, on its own selection, and it is kept.
         var one = Self.tab(["/a"])
         one.panes[0].viewerInPlace = true
         var single = TabViewDraft(tab: one, columnWidth: 1009)
-        #expect(single.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true))
+        #expect(
+            single.keeps.pane
+                == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: false))
         single[.onePane].keepsFollows = true
         single[.onePane].viewer.follows = false
         #expect(
@@ -174,7 +178,7 @@ struct TabViewDraftTests {
                         view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: false,
                         viewerEditing: false)))
                 == [
-                    "Two panes", "Left: Icons", "Left: viewer", "Left: viewer stays on its file", "Left: read",
+                    "Two panes", "Left: Icons", "Left: viewer", "Left: viewer shows its own selection", "Left: read",
                     "Folders from the tab",
                 ])
         let sizes = ViewSizesKeeps(

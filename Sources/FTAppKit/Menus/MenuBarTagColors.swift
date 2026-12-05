@@ -46,7 +46,7 @@ final class MenuBarTagColors {
         let show = shows
         let names = tab?.tagColorNames() ?? FinderTagColor.systemNames
         row.showKeys(tab.map { TagKeyLabel.labels($0.preferences, colorNames: names) } ?? [:], names: names)
-        let paths = tab?.tagColorPaths ?? []
+        let paths = tab?.selectedPaths ?? []
         row.isEnabled = !paths.isEmpty
         guard !paths.isEmpty, paths.count <= TagColorsMenuRow.stateLimit else { return }
         Task { @MainActor [weak self, weak row] in
@@ -59,7 +59,7 @@ final class MenuBarTagColors {
 
     private func choose(_ color: FinderTagColor) {
         guard let tab else { return }
-        let paths = tab.tagColorPaths
+        let paths = tab.selectedPaths
         guard !paths.isEmpty else { return NSSound.beep() }
         tab.contextMenus.contextMenu(toggleTag: color, paths: paths)
     }

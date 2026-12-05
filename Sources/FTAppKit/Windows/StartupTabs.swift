@@ -28,7 +28,7 @@ public struct StartupTab: Equatable, Sendable {
     public var searchGroupBy: GroupByPreference = .none
     public var groupReversed = false
     public var searchGroupReversed = false
-    /// The file its first pane shows in place of its folder.
+    /// Its first pane's Viewer view.
     public var viewer: ViewerPreference? = nil
     /// Its first pane's filter bar and what is chosen in it.
     public var filters: PaneFilters? = nil

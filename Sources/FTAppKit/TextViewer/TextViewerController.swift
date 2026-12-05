@@ -4,29 +4,19 @@ import FTFoundation
 import UniformTypeIdentifiers
 
 /// A file shown in a pane: its text with colors, read or edited, a picture, a PDF, a movie or a sound, or Quick Look's
-/// preview of a file that is none of these. It takes the place of the pane's list (`ContentPaneController.showViewer`).
+/// preview of a file that is none of these. It is the large area of the pane's Viewer view (`ViewerFolderPane`).
 @MainActor
 final class TextViewerController: NSViewController, NSTextViewDelegate {
-    typealias Mode = ViewerPreference.Mode
-
-    var mode: Mode {
+    /// The Viewer view shows what the other pane's list selects (Follow), as the pane's setting says; the window
+    /// sets it.
+    var follows = false {
         didSet {
-            // Compare and Survey are a file in place's: beside the list (Follow turned on, Open in Other Pane) they end,
-            // the picture shown alone.
-            if mode != .inPlace {
-                if pictures.survey != nil { leaveSurveyPictures(forget: true) }
-                compareWhenShown = nil
-                pictures.endCompare()
-            }
-            updateFilmstripShown()
+            guard follows != oldValue else { return }
             refreshChrome()
-            // In full screen, only a picture in place has the screen to itself and the dark bars.
-            updateFullScreenBars()
-            updateChromeLook()
+            // Kept with the tab, as the rest of what the viewer shows.
+            onStateChange()
         }
     }
-    /// The pane was opened for the viewer, and closes with it.
-    var ownsPane = false
     private(set) var path: String?
     private(set) var file: ViewerFile?
     /// How the file shown went while it was shown: moved to the Trash, or nowhere it can be found. Nil while it is
@@ -48,7 +38,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var savedText: NSString = ""
     /// Markdown shows its preview while reading.
     private(set) var showsPreview = true
-    /// The file's place among the folder's files, for a file in place: "3 of 12".
+    /// The file's place among the folder's files: "3 of 12".
     var position: (index: Int, count: Int)? {
         didSet { refreshChrome() }
     }
@@ -62,11 +52,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
     /// The items the filmstrip shows: a step among the same items moves its rings only.
     weak var filmstripItems: ViewerStrip?
-    /// The folder's files under whatever file shows, in place of the folder: shown or hidden for every kind of file
+    /// The folder's items under whatever file shows: shown or hidden for every kind of file
     /// alike, as the viewer's settings keep it.
     let filmstrip = FilmstripView()
-    /// The filmstrip has files to show: the viewer is in place of a folder that has some.
-    var filmstripApplies: Bool { mode == .inPlace && (filmstripItems?.count ?? 0) > 0 }
+    /// The filmstrip has items to show: the folder has some.
+    var filmstripApplies: Bool { (filmstripItems?.count ?? 0) > 0 }
     var settings: TextViewerSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -80,8 +70,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet { if showsNextAfterTagKey != oldValue { refreshChrome() } }
     }
     var onShowsNextAfterTagKeyChange: (Bool) -> Void = { _ in }
-    /// What is drawn behind pictures: the Viewer view's own; beside a list, the pane's preview view's, Preview Grid's
-    /// from the other views.
+    /// What is drawn behind pictures: the Viewer view's own.
     var pictureBackground = PictureBackground.window {
         didSet { if pictureBackground != oldValue { applyLook() } }
     }
@@ -98,18 +87,23 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onClose: () -> Void = {}
     var onPrevious: () -> Void = {}
     var onNext: () -> Void = {}
-    /// First File (false) or Last File (true), for a file in place.
+    /// First File (false) or Last File (true).
     var onStepToEnd: (_ last: Bool) -> Void = { _ in }
-    /// Follow turned on or off, for a viewer beside the list.
+    /// Follow turned on or off, with two panes.
     var onFollowChange: (Bool) -> Void = { _ in }
-    /// Whether Follow applies now: two panes, the other showing a folder.
+    /// Whether Follow applies now: two panes.
     var canFollow: () -> Bool = { false }
+    /// Whether the viewer's pane is alone in the window, where a picture in full screen has the screen to itself.
+    var hasScreenToItself: () -> Bool = { true }
     /// What the bar was last told of it.
     private var shownCanFollow = false
 
-    /// The panes changed (two panes, a viewer opened or closed beside): the bar shows Follow or not.
+    /// The panes changed (one or two): the bar shows Follow or not, and a picture in full screen has the screen to
+    /// itself or not.
     func refreshFollow() {
-        guard isViewLoaded, canFollow() != shownCanFollow else { return }
+        guard isViewLoaded else { return }
+        updateFullScreenBars()
+        guard canFollow() != shownCanFollow else { return }
         refreshChrome()
     }
     /// What the menus show changed: the file, Read or Edit, unsaved edits, the mode.
@@ -281,8 +275,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var keyboardAwaitsQuickLook = false
 
     /// `opensForEditing`: its pane's Read or Edit.
-    init(mode: Mode, settings: TextViewerSettings, opensForEditing: Bool) {
-        self.mode = mode
+    init(settings: TextViewerSettings, opensForEditing: Bool) {
         self.settings = settings
         self.opensForEditing = opensForEditing
         let storage = NSTextStorage()
@@ -450,7 +443,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.applyLook() }
         applyLook()
-        showMessage(nothingShown)
+        showMessage(.noFiles)
     }
 
     /// Whether `point`, in the window's coordinates, is over the card shown (not the bar or the strip).
@@ -463,10 +456,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows.
     var messageTitle: String? { shownBody == .message ? message.shownTitle : nil }
-
-    /// What shows with no file: the Viewer view selects a file whenever its folder has one, so it has none; beside the
-    /// list, nothing is selected there.
-    private var nothingShown: ViewerMessageView.Kind { mode == .inPlace ? .noFiles : .empty }
 
     // MARK: Showing a file
 
@@ -512,11 +501,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether Select All selects in the file shown rather than the folder's items: the keyboard in text, a PDF or Quick
-    /// Look's preview, which select their own text. Over a picture, a movie or a card it selects the folder's files;
-    /// beside the list, where the viewer's own is all there is, everything shown selects its own.
+    /// Look's preview, which select their own text. Over a picture, a movie or a card it selects the folder's files.
     var selectsAllItsOwn: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
-        if mode != .inPlace || keyboardInReadText { return true }
+        if keyboardInReadText { return true }
         return [pdfView, quickLook].contains { responder.isDescendant(of: $0) }
     }
 
@@ -843,7 +831,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Esc. With the keyboard in the source's find bar it closes the bar only. In Edit it goes to Read, keeping the
-    /// keyboard. In Read it closes the viewer, in place and beside the list: the pane shows its folder again. Compare
+    /// keyboard. In Read it leaves the Viewer view for the view before it. Compare
     /// ends before Survey: Compare begun from Survey's picture alone (Return, then C) goes back to that picture.
     private func cancel() -> Bool {
         if closeTextFind() { return true }
@@ -901,7 +889,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         isEditing = false
         textView.isEditable = false
         guard let path else {
-            showMessage(nothingShown)
+            showMessage(.noFiles)
             refreshChrome()
             return
         }
@@ -1036,7 +1024,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     pictures.confirm(modified: file.modified)
                 }
                 labelPicture()
-                if let compareWith, mode == .inPlace {
+                if let compareWith {
                     beginCompare(candidate: compareWith)
                     onCompareBegun()
                 }
@@ -1059,8 +1047,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .card:
             showCard()
         case .folder:
-            // In the Viewer view a folder selected is a card that opens it; beside the list, a file in it is asked for.
-            if mode == .inPlace { showCard() } else { showMessage(.folder(fileName ?? "")) }
+            // A folder selected is a card that opens it.
+            showCard()
         case .tooLarge(let size):
             showMessage(.tooLarge(fileName ?? "", size))
         case .unreadable(let text):
@@ -1579,8 +1567,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             onTab()
             return true
         case .forward where flags.isEmpty, .back where flags.isEmpty:
-            // Beside the list, where ← and → don't step through the files, they step a PDF's page or a document's
-            // slide, and move what is wider than the pane sideways.
+            // Where ← and → aren't Next and Previous File (Settings gave those other keys), they step a PDF's page or
+            // a document's slide, and move what is wider than the pane sideways.
             let forward = Self.pageStep(event) == .forward
             switch shownBody {
             case .pdf: return pdfView.stepPage(forward: forward) || pdfView.arrowKeyDown(event)
@@ -1644,12 +1632,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerZoom200,
     ]
 
-    /// Whether one of `barCommands` would act now: First File and Last File for a file in place, Read or Edit for
+    /// Whether one of `barCommands` would act now: First File and Last File, Read or Edit for
     /// text, Follow where the bar has it, the zooms where they change what shows.
     func barCommandApplies(_ command: ShortcutCommandID) -> Bool {
         switch command {
         case .closeViewer: true
-        case .firstViewerFile, .lastViewerFile: mode == .inPlace
+        case .firstViewerFile, .lastViewerFile: true
         case .viewerEditing: isText
         case .viewerFollow: canFollow()
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: canZoom(to: Self.presetScale(command))
@@ -1672,7 +1660,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .firstViewerFile: onStepToEnd(false)
         case .lastViewerFile: onStepToEnd(true)
         case .viewerEditing: perform(.editing(!isEditing))
-        case .viewerFollow: perform(.follow(mode != .following))
+        case .viewerFollow: perform(.follow(!follows))
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: zoom(to: Self.presetScale(command))
         default: return false
         }
@@ -1736,11 +1724,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// Next File or Previous File for a file in place, if `command` is one of them and the key is the viewer's now: a
+    /// Next File or Previous File, if `command` is one of them and the key is the viewer's now: a
     /// key text uses for itself (← and → move the caret) stays with text being edited, the file's in Edit or the find
     /// bar's. Not while Survey shows, whose arrows move its active picture (`surveyKey`): the key goes on to it.
     private func fileStep(_ command: ShortcutCommandID?, _ event: NSEvent) -> (() -> Void)? {
-        guard mode == .inPlace, !pictures.isSurveying else { return nil }
+        guard !pictures.isSurveying else { return nil }
         let step: () -> Void
         switch command {
         case .nextViewerFile: step = onNext
@@ -1750,7 +1738,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return keyStaysWithText(event) ? nil : step
     }
 
-    /// ⌘S, ⌘F, and for a file in place Next File and Previous File, while the keyboard is in the viewer. Save File's
+    /// ⌘S, ⌘F, Next File and Previous File, while the keyboard is in the viewer. Save File's
     /// key, which may be a letter on its own, stays with text being edited that types it, as every viewer command's
     /// does. With nothing to save it does nothing in Edit, as an editor's Save does, and beeps in Read.
     private func handleKey(_ event: NSEvent) -> Bool {
@@ -2220,8 +2208,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
         // panel says which is the select.
         let name =
-            surveyTitle ?? comparePath.map(NodePath.basename) ?? fileName
-            ?? (mode == .following ? "Nothing selected" : "")
+            surveyTitle ?? comparePath.map(NodePath.basename) ?? fileName ?? ""
         // The tags of the file named: Survey's active picture, the candidate in Compare, whose panels each say their
         // own.
         let tags = targetPath.map(tagsOf) ?? (colors: [], names: [])
@@ -2229,7 +2216,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
-                name: name, mode: mode, isText: isText,
+                name: name, follows: follows, isText: isText,
                 isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
                 position: surveying
@@ -2247,8 +2234,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                             keyLabel(zoom.command).map { (zoom, $0) }
                         }), tools: pictureToolKeys), pictureBar: pictureBar, tools: pictureMenuTools,
                 pictureMenu: showsPicture,
-                filmstrip: mode == .inPlace
-                    ? ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip) : nil,
+                filmstrip: ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip),
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, zoomPercent: percent,
                 canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names, rating: namedRating))
@@ -2333,7 +2319,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// system hides them. The keys work as ever.
     func updateFullScreenBars(pointer: NSPoint? = nil) {
         guard isViewLoaded, let window = view.window else { return }
-        let fullScreen = isInFullScreen(window) && showsPicture && mode == .inPlace
+        let fullScreen = isInFullScreen(window) && showsPicture && hasScreenToItself()
         Self.autoHidesToolbar(fullScreen)
         var hidden = fullScreen
         if fullScreen, let pointer {
@@ -2369,7 +2355,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var chromeIsDark: Bool {
         guard isViewLoaded else { return false }
         if shownBody == .image || shownBody == .card, pictureBackground.wantsLightText { return true }
-        guard shownBody == .image, mode == .inPlace, let window = view.window else { return false }
+        guard shownBody == .image, let window = view.window else { return false }
         return isInFullScreen(window)
     }
 

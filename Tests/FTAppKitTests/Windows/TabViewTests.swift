@@ -387,7 +387,7 @@ extension ExplorerWindowlessTests {
                     tab.panes.count == 2 && tab.panes[1].viewer?.path.map { samePath($0, note) } == true
                 })
             let viewer = try #require(tab.panes[1].viewer)
-            #expect(viewer.mode == .following)
+            #expect(viewer.follows && tab.viewerOfView(in: tab.panes[1]) === viewer)
             #expect(await waitUntil { viewer.isEditing })
             #expect(tab.activePane === tab.panes[0])
             tab.perform(.saveTabView)
@@ -470,7 +470,8 @@ extension ExplorerWindowlessTests {
             #expect(try String(contentsOfFile: note, encoding: .utf8) == "x")
         }
 
-        // A viewer beside a list the tab view sends to another folder follows that list there, once it has arrived.
+        // A Viewer view following a list the tab view sends to another folder follows that list there, once it has
+        // arrived.
         @Test func aViewerWaitsForItsListsFolder() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -489,30 +490,31 @@ extension ExplorerWindowlessTests {
             tab.applyTabView(id: "v")
             #expect(await waitUntil { tab.panes[0].viewer != nil })
             #expect(samePath(tab.panes[1].folderPath, beta))
-            #expect(tab.panes[0].viewer?.mode == .following)
+            #expect(tab.panes[0].viewer?.follows == true)
         }
 
-        // A one-pane tab view applied with the viewer active keeps the list, never the viewer alone; forgetting the
-        // second pane, Two Panes then opens a new list beside it, with no viewer.
-        @Test func onePaneOverAnActiveViewerKeepsTheList() async throws {
+        // A one-pane tab view applied with a following Viewer view active keeps that pane, as Two Panes would, on its
+        // own selection now; forgetting the second pane, Two Panes then opens a copy beside it.
+        @Test func onePaneOverAnActiveViewerKeepsThatPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
             tab.openFileInOtherPane(note)
             #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
-            tab.focusPane(tab.panes[1])
+            let viewerPane = tab.panes[1]
+            tab.focusPane(viewerPane)
             #expect(tab.activePaneIndex == 1)
             tab.updatePreferences {
                 $0.tabViews = [viewerView("one", TabViewKeeps(panes: 1, forgetsSecondPane: true))]
             }
             tab.applyTabView(id: "one")
             #expect(await waitUntil { tab.panes.count == 1 })
-            #expect(tab.panes[0].viewer == nil && tab.panes[0].folderPath == real(harness))
+            #expect(tab.panes[0] === viewerPane && viewerPane.viewer?.follows == false)
             #expect(tab.closedSecondPane == nil && tab.closedSecondViewer == nil)
             tab.perform(.toggleTwoPanes)
             #expect(await waitUntil { tab.panes.count == 2 })
-            #expect(tab.panes.allSatisfy { $0.viewer == nil })
+            #expect(tab.panes[1].viewer == nil)
             #expect(tab.workspace.paneSplit == PaneSplit.even)
         }
 
@@ -553,9 +555,9 @@ extension ExplorerWindowlessTests {
             #expect(try String(contentsOfFile: note, encoding: .utf8) == "x")
         }
 
-        // With a viewer, not a list, in the other pane, a pane's viewer has nothing to follow: it opens over its own
-        // list on the file selected there, and the other pane's stays.
-        @Test func aViewerOpensInPlaceWhereThereIsNoListToFollow() async throws {
+        // A tab view giving a pane a following Viewer view while the other pane follows it: one pane follows the other
+        // at most, so this one follows and the other shows its own selection now.
+        @Test func aFollowingViewerTabViewUnlinksTheOtherPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
@@ -569,10 +571,10 @@ extension ExplorerWindowlessTests {
             tab.applyTabView(id: "v")
             #expect(
                 await waitUntil {
-                    tab.panes[0].viewer?.mode == .inPlace
+                    tab.panes[0].viewer?.follows == true
                         && tab.panes[0].viewer?.path.map { samePath($0, note) } == true
                 })
-            #expect(tab.panes[1].viewer?.mode == .following)
+            #expect(tab.panes[1].viewer?.follows == false)
         }
 
         // A tab view of one pane that opens the viewer shows the pane in the Viewer view, on the file selected, read or
@@ -592,7 +594,7 @@ extension ExplorerWindowlessTests {
             tab.applyTabView(id: "one")
             #expect(
                 await waitUntil {
-                    pane.viewer?.mode == .inPlace && pane.viewer?.path.map { samePath($0, note) } == true
+                    pane.viewer?.follows == false && pane.viewer?.path.map { samePath($0, note) } == true
                 })
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isEditing })
@@ -601,12 +603,12 @@ extension ExplorerWindowlessTests {
             #expect(await tab.closeViewer(in: pane))
             pane.content.select(paths: [])
             tab.applyTabView(id: "one")
-            #expect(await waitUntil { pane.viewer?.mode == .inPlace })
+            #expect(await waitUntil { pane.viewer?.follows == false })
             #expect(await waitUntil { pane.viewer?.path.map { samePath($0, note) } == true })
         }
 
-        // A second pane closed in another folder than the list's comes back with the viewer the tab view gives it:
-        // the pane reading the folder it was closed in is not the pane leaving the viewer's folder.
+        // A second pane whose Viewer view followed the list, closed with ⌘W, comes back with the Viewer view the tab
+        // view gives it, in the folder it was closed in, showing what the list selects.
         @Test func aViewerTabViewShowsInASecondPaneOpenedAgainElsewhere() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -636,14 +638,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.panes[1].viewer == nil })
             tab.closePaneLeavingViewer()
             #expect(await waitUntil { tab.panes.count == 1 })
-            #expect(tab.closedSecondPane.map { samePath($0.start.path, real(harness)) } == true)
+            #expect(tab.closedSecondPane.map { samePath($0.start.path, real(harness, "Beta")) } == true)
 
             tab.applyTabView(id: "v")
             #expect(await waitUntil { tab.panes.count == 2 })
-            // The pane opened again reads the folder it was closed in, which isn't the list's.
+            // The pane opened again reads the folder it was closed in, the file's, where it followed the list.
             let reopened = tab.panes[1]
             await withCheckedContinuation { done in reopened.whenFirstReadFinished { _ in done.resume() } }
-            #expect(samePath(reopened.folderPath, real(harness)))
+            #expect(samePath(reopened.folderPath, real(harness, "Beta")))
             #expect(await waitUntil { reopened.viewer != nil })
             await settled(tab)
             #expect(

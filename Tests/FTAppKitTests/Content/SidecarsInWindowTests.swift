@@ -560,8 +560,8 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // A picture shown in the other pane's viewer, which follows this pane's list while that pane shows another
-        // folder: its sidecar changed on disk, found by this pane's folder read again, makes that viewer show it anew.
+        // A picture shown in the other pane's Viewer view, Open in Other Pane's: its sidecar changed on disk, found by
+        // this pane's folder read again, makes that viewer show it anew.
         @Test func aViewerInTheOtherPaneFollowsASidecarChanged() async throws {
             let window = try await open()
             let tab = window.tab
@@ -576,9 +576,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             tab.focusPane(tab.panes[0])
             tab.openFileInOtherPane(picture)
+            #expect(await waitUntil { tab.panes[1].viewer?.path.map(DiskPath.init) == DiskPath(picture) })
             let viewer = try #require(tab.panes[1].viewer)
-            #expect(await waitUntil { viewer.path.map(DiskPath.init) == DiskPath(picture) })
-            #expect(!samePath(tab.panes[1].folderPath, tab.panes[0].folderPath))
             let reads = OSAllocatedUnfairLock(initialState: 0)
             let read = viewer.readFile
             viewer.readFile = { path in

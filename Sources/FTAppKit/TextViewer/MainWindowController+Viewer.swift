@@ -1,21 +1,10 @@
-// A file shown in a pane: in place of its folder (Open in Viewer), or in the other pane, following the list's
-// selection (Open in Other Pane on a file)
+// A pane's Viewer view: the file its selection leads with, or, with Follow, what the other pane selects (Open in Other
+// Pane on a file)
 import AppKit
 import FTFileSystem
 import FTFoundation
 
 extension MainWindowController {
-    /// The pane showing a file beside the other one, following its selection or not.
-    var viewerPane: BrowserPane? {
-        panes.first { $0.viewer.map { $0.mode != .inPlace } ?? false }
-    }
-
-    /// The pane whose selection the viewer beside it follows.
-    private var followedPane: BrowserPane? {
-        guard let viewerPane else { return nil }
-        return panes.first { $0 !== viewerPane }
-    }
-
     /// The item the selection leads with in `pane`.
     private func leadPath(of pane: BrowserPane) -> String? {
         let selection = pane.content.selection
@@ -34,32 +23,23 @@ extension MainWindowController {
 
     // MARK: Open in Viewer
 
-    /// Reveal in Folder, from the menu of the file a pane shows: the file selected in a list, which has the keyboard.
-    /// In the Viewer view, the pane goes back to the view it was in before, the file selected (after asking about
-    /// edits); beside the list, the list shows it, opening its folder if it shows another.
+    /// Reveal in Folder, from the Viewer view: the pane goes back to the view it was in before, the file selected in
+    /// it (after asking about edits), its folder opened first where the pane shows search results.
     func revealFileShown(_ path: String) {
         let pane = activePane
-        guard let viewer = pane.viewer else { return revealSearchResult(path) }
-        func select(in list: BrowserPane) {
-            guard list.content.listedEntry(at: path) != nil, list.searchRootPath == nil else {
-                activate(list)
-                return revealSearchResult(path)
-            }
-            list.content.select(paths: [path])
-            focusPane(list)
-        }
-        guard viewer.mode == .inPlace else {
-            if let list = panes.first(where: { $0 !== pane }) { select(in: list) }
-            return
-        }
+        guard pane.viewer != nil else { return revealSearchResult(path) }
         Task { [weak self] in
             guard let self, await self.closeViewer(in: pane) else { return }
-            select(in: pane)
+            guard pane.content.listedEntry(at: path) != nil, pane.searchRootPath == nil else {
+                activate(pane)
+                return revealSearchResult(path)
+            }
+            pane.content.select(paths: [path])
+            focusPane(pane)
         }
     }
 
-    /// The tags of the file at `path`, as the list it is in knows them now: the viewer's own pane's, or the list beside
-    /// it that a following viewer shows a file of.
+    /// The tags of the file at `path`, as the lists know them now: the viewer's own pane's first.
     private func tags(of path: String, in pane: BrowserPane) -> (colors: [FinderTagColor], names: [String]) {
         ([pane] + panes.filter { $0 !== pane }).lazy.compactMap { $0.content.tagsNow(at: path) }.first ?? ([], [])
     }
@@ -116,9 +96,8 @@ extension MainWindowController {
     // MARK: Links in Markdown's Preview
 
     /// A link clicked in the Preview of `viewer`, the viewer of `pane`. A web page or an email address opens in the
-    /// app the system has for it. A file shows in the same viewer, at the heading the link names: in place of the
-    /// folder as a step of Back, its own folder opened first if it is in another; beside the list, the viewer stops
-    /// following it. A folder opens in the pane as a step of Back, and a package is selected in its folder, never
+    /// app the system has for it. A file is selected and shown at the heading the link names, its own folder opened
+    /// first if it is in another, a step of Back; a Viewer view following the other pane stops following it. A folder opens in the pane as a step of Back, and a package is selected in its folder, never
     /// opened. One that isn't there says so. A file with edits not saved is asked about first.
     func openLink(_ link: MarkdownLink, from viewer: TextViewerController, in pane: BrowserPane) {
         switch link {
@@ -152,19 +131,13 @@ extension MainWindowController {
     private func showLinkedFile(
         _ path: String, heading: String?, in viewer: TextViewerController, of pane: BrowserPane
     ) async {
-        guard viewer.mode == .inPlace else {
-            viewer.mode = .pinned
-            viewer.position = nil
-            viewer.show(path, focus: true, heading: heading)
-            commandsChanged()
-            return
-        }
-        // In the Viewer view, the file is selected, in its own folder, a step of Back and Forward, if it is another;
-        // shown first, at its heading, so the selection finds it shown.
+        // The file is selected, in its own folder, a step of Back and Forward, if it is another; shown first, at its
+        // heading, so the selection finds it shown. Following the other pane would take it away again.
         let parent = DiskPath(path).parent.string
         if !samePath(parent, pane.shownFolderPath) {
             guard await navigate(to: parent), activePane === pane, viewerOfView(in: pane) === viewer else { return }
         }
+        viewer.follows = false
         guard pane.content.listedEntry(at: path) != nil else { return }
         viewer.show(path, focus: true, heading: heading)
         pane.content.select(paths: [path])
@@ -186,93 +159,115 @@ extension MainWindowController {
 
     // MARK: In the other pane
 
-    /// Open in Other Pane on a file: the other pane shows it in the viewer, and follows the list's selection from then
-    /// on. With one pane, the second opens first, as it does for a folder. From a file shown in place there is no list
-    /// to follow: it stays on that file.
+    /// The pane that shows what `pane` selects: the other of two panes, in the Viewer view with Follow on.
+    private func follower(of pane: BrowserPane) -> BrowserPane? {
+        guard showsTwoPanes, let other = panes.first(where: { $0 !== pane }),
+            viewerOfView(in: other)?.follows == true
+        else { return nil }
+        return other
+    }
+
+    /// Whether `path` leads the selection of `pane`.
+    private func leads(_ path: String, in pane: BrowserPane) -> Bool {
+        leadPath(of: pane).map { samePath($0, path) } ?? false
+    }
+
+    /// `pane` shows the Viewer view: entered as a passing look over the view it shows, where it shows another (a
+    /// list Open in Other Pane is sent to, or a folder's own view having won as the pane arrived), the view it shows
+    /// the one Esc goes back to.
+    private func enterViewerView(_ pane: BrowserPane) {
+        guard viewerOfView(in: pane) == nil else { return }
+        pane.viewBeforeViewer = pane.shownViewMode
+        pane.showViewerPassing()
+    }
+
+    /// `pane`'s Viewer view follows the other pane, or not. One pane follows the other at most: turned on in one, it
+    /// goes off in the other, so neither sends back what it was sent.
+    private func link(_ pane: BrowserPane, follows: Bool) {
+        guard let viewer = viewerOfView(in: pane) else { return }
+        viewer.follows = follows
+        if follows, let other = panes.first(where: { $0 !== pane }) { viewerOfView(in: other)?.follows = false }
+    }
+
+    /// Open in Other Pane on a file: the other pane shows it in the Viewer view, selected in its own folder, following
+    /// this pane's selection from then on as its Follow says. With one pane, the second opens first, as it does for a
+    /// folder. The keyboard stays here. A path through a link is known by the folder the disk has it in, as the
+    /// folder's listing names its items. A file there with edits not saved is asked about first, and Cancel leaves
+    /// the pane as it was; an item the pane doesn't list (a sidecar its Viewer folds) beeps.
     func openFileInOtherPane(_ path: String) {
         let source = activePane
         let target = otherPane ?? openSecondPane(reopening: false)
-        // The other pane in the Viewer view selects the file, in its own folder, and shows it there.
-        if viewerOfView(in: target) != nil {
-            return selectInViewerView(path, of: target)
-        }
-        let mode: TextViewerController.Mode =
-            source.viewer == nil && target.viewerDefaults.follows ? .following : .pinned
-        if let viewer = target.viewer {
-            Task { [weak self] in
-                if !Self.isShown(path, in: viewer) {
-                    guard await viewer.confirmLeave() else { return }
-                }
-                guard let self else { return }
-                viewer.mode = mode
-                viewer.position = nil
-                if !Self.isShown(path, in: viewer) { viewer.show(path) }
-                self.commandsChanged()
-            }
-            return
-        }
-        let folder = ExplorerTabs.parentDirectoryPath(path) ?? target.shownFolderPath
-        if !samePath(target.shownFolderPath, folder) { target.go(to: folder, cause: .viewersFolder) }
-        openViewer(in: target, mode: mode, path: path, focus: false)
         focusPane(source)
-        notify(.panels)
+        Task { [weak self, weak target, weak source] in
+            let item = await BlockingWork.run { DiskPath(path).itemAsOnDisk().string }
+            guard let self, let target, self.panes.contains(where: { $0 === target }) else { return }
+            if let viewer = self.viewerOfView(in: target), viewer.isDirty, !Self.isShown(item, in: viewer) {
+                guard await viewer.confirmLeave(), self.panes.contains(where: { $0 === target }) else { return }
+            }
+            self.selectInViewerView(item, of: target, missing: { NSSound.beep() }) {
+                [weak self, weak target, weak source] in
+                guard let self, let target else { return }
+                self.enterViewerView(target)
+                self.link(target, follows: target.viewerDefaults.follows)
+                if let source, self.panes.contains(where: { $0 === source }) { self.focusPane(source) }
+                self.notify(.panels)
+            }
+        }
     }
 
-    /// `pane`, in the Viewer view, selects the file at `path` alone and shows it: in its folder, gone to first where it
-    /// shows another (a step of its Back), after asking about edits not saved; once the folder is read, in a pane
-    /// still reading it (a second pane just opened on it).
-    private func selectInViewerView(_ path: String, of pane: BrowserPane) {
+    /// `pane` selects the item at `path` alone: in its folder, gone to first where it shows another (a step of its
+    /// Back), after asking about edits not saved; once the folder is read, in a pane still reading it (a second pane
+    /// just opened on it). `then` runs once it is selected; `missing` when the pane, there, doesn't list it. Nothing
+    /// for a pane that didn't arrive (Cancel to the edits' question, a folder that couldn't be read). `following`: its
+    /// Viewer view stays over a folder's own view there (`BrowserPane.followsInto`).
+    private func selectInViewerView(
+        _ path: String, of pane: BrowserPane, following: Bool = false, missing: (() -> Void)? = nil,
+        then: (() -> Void)? = nil
+    ) {
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
-        if !samePath(folder, pane.shownFolderPath) { pane.go(to: folder, cause: .command) }
-        pane.whenNavigationSettles { [weak pane] in
-            guard let pane, pane.content.listedEntry(at: path) != nil else { return }
+        if !samePath(folder, pane.shownFolderPath) || pane.searchRootPath != nil {
+            if following { pane.followsInto = DiskPath(folder) }
+            pane.go(to: folder, cause: .command)
+        }
+        // Nothing for a pane closed meanwhile (Two Panes), which may still finish its read.
+        pane.whenNavigationSettles { [weak self, weak pane] in
+            guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
+                samePath(folder, pane.shownFolderPath)
+            else { return }
+            guard pane.content.listedEntry(at: path) != nil else {
+                missing?()
+                return
+            }
             pane.content.select(paths: [path])
+            then?()
         }
     }
 
-    /// A tab view's viewer: `pane` shows the file `list` selects, following its selection or staying on that file,
-    /// read or edited. The keyboard stays in the list.
-    ///
-    /// A viewer there already takes this on. Shown the same file the same way, it keeps it, edits and all: only how
-    /// it follows changes. Another file, or the same one read rather than edited, asks about edits not saved first,
-    /// and Cancel leaves the viewer as it was. A file shown in place of the pane's folder gives way first, as Back
-    /// would.
+    /// A tab view's viewer that follows: `pane` shows the Viewer view, read or edited as `setting` says, following
+    /// what `list` selects, or on its own selection with Follow off. The keyboard stays in the list.
     func showTabViewViewer(_ setting: PaneViewer, in pane: BrowserPane, beside list: BrowserPane) {
-        let mode: TextViewerController.Mode = setting.follows ? .following : .pinned
-        guard let viewer = pane.viewer else {
-            let viewer = makeViewer(in: pane, mode: mode)
-            viewer.show(leadPath(of: list), editing: setting.editing)
-            focusPane(list)
-            notify(.panels)
-            return
+        showTabViewViewerInPlace(setting, in: pane)
+        guard viewerOfView(in: pane) != nil else { return }
+        link(pane, follows: setting.follows)
+        if setting.follows, let path = leadPath(of: list), !leads(path, in: pane) {
+            selectInViewerView(path, of: pane, following: true)
         }
-        if viewer.mode == .inPlace {
-            Task { [weak self] in
-                guard let self, await closeViewer(in: pane), pane.viewer == nil else { return }
-                showTabViewViewer(setting, in: pane, beside: list)
-            }
-            return
-        }
-        if Self.isShown(leadPath(of: list), in: viewer), viewer.isEditing == setting.editing {
-            follow(with: viewer, mode: mode, beside: list)
-            return
-        }
-        Task { [weak self] in
-            if viewer.isDirty {
-                guard await viewer.confirmLeave() else { return }
-            }
-            // The question may have been open a while: the viewer may be gone, and the list may select another file.
-            guard let self, pane.viewer === viewer else { return }
-            follow(with: viewer, mode: mode, beside: list)
-            viewer.show(leadPath(of: list), editing: setting.editing)
-        }
+        focusPane(list)
+        commandsChanged()
     }
 
     /// A tab view's viewer over the pane's own list: the pane shows its folder in the Viewer view, read or edited as
     /// `setting` says, the view it was in the one Esc goes back to. A Viewer view the pane shows already stays, with
     /// its file and its edits.
     func showTabViewViewerInPlace(_ setting: PaneViewer, in pane: BrowserPane) {
-        guard pane.viewer == nil else { return }
+        guard pane.viewer == nil else {
+            // On its own selection now, read or edited as the tab view says (its edits asked about before).
+            viewerOfView(in: pane)?.follows = false
+            if let viewer = viewerOfView(in: pane), viewer.isEditing != setting.editing, !viewer.isDirty {
+                viewer.setEditing(setting.editing)
+            }
+            return
+        }
         pane.keepsOwnViewerEditing(setting.editing)
         pane.viewBeforeViewer = pane.shownViewMode
         pane.showViewerPassing()
@@ -287,81 +282,54 @@ extension MainWindowController {
         return path
     }
 
-    /// `viewer` follows `list` as `mode` says, the keyboard in the list.
-    private func follow(with viewer: TextViewerController, mode: TextViewerController.Mode, beside list: BrowserPane) {
-        viewer.mode = mode
-        viewer.position = nil
-        focusPane(list)
-        commandsChanged()
-    }
-
-    /// The selection of `pane` changed: the viewer beside it shows its lead item a moment after the last change, as
-    /// the Info panel waits (`InfoMetrics.fetchDelay`), so holding an arrow key reads only where it stops. A file
-    /// with unsaved edits is asked about first; Cancel keeps it, and the list's selection goes back to it.
+    /// The selection of `pane` changed: the other pane, in the Viewer view with Follow on, selects its lead item a
+    /// moment after the last change, as the Info panel waits (`InfoMetrics.fetchDelay`), so holding an arrow key
+    /// reads only where it stops; in its own folder, gone to first. A file there with edits not saved is asked about
+    /// first, as any change of its selection asks; Cancel keeps it.
     func followSelection(of pane: BrowserPane) {
-        guard let viewerPane, viewerPane !== pane, let viewer = viewerPane.viewer, viewer.mode == .following else {
+        guard let follower = follower(of: pane), let path = leadPath(of: pane), !leads(path, in: follower) else {
             return
         }
-        let path = leadPath(of: pane)
-        guard !Self.isShown(path, in: viewer) else { return }
         viewerFollowNumber += 1
-        let number = viewerFollowNumber
-        DispatchQueue.main.asyncAfter(deadline: .now() + InfoMetrics.fetchDelay) { [weak self, weak viewer] in
+        follow(pane, number: viewerFollowNumber)
+    }
+
+    /// The follow of `pane`'s selection numbered `number`, a moment from now, if no later one came meanwhile. While a
+    /// question is open (edits not saved), it waits for the answer, so no second question stacks on the first.
+    private func follow(_ pane: BrowserPane, number: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + InfoMetrics.fetchDelay) { [weak self, weak pane] in
             MainActor.assumeIsolated {
-                guard let self, let viewer, number == self.viewerFollowNumber, viewer.mode == .following,
-                    !Self.isShown(path, in: viewer)
+                guard let self, let pane, number == self.viewerFollowNumber else { return }
+                if self.viewerAsking || self.isDialogOpen { return self.follow(pane, number: number) }
+                guard let follower = self.follower(of: pane), let path = self.leadPath(of: pane),
+                    !self.leads(path, in: follower)
                 else { return }
-                self.follow(path, in: viewer, from: pane)
+                self.selectInViewerView(path, of: follower, following: true)
             }
         }
     }
 
-    private func follow(_ path: String?, in viewer: TextViewerController, from pane: BrowserPane) {
-        guard viewer.isDirty else {
-            viewer.show(path)
-            return
-        }
-        // Nothing selected, or another folder: the edited file stays on screen until something else is chosen.
-        guard let path, !viewerAsking else { return }
-        viewerAsking = true
-        Task { [weak self] in
-            let leave = await viewer.confirmLeave()
-            guard let self else { return }
-            self.viewerAsking = false
-            if leave {
-                // The selection may have moved on while the question was open.
-                viewer.show(self.leadPath(of: pane) ?? path)
-            } else if let kept = viewer.path, pane.content.listedEntry(at: kept) != nil {
-                pane.content.select(paths: [kept])
-            }
-        }
-    }
-
-    /// Follow, in the bar of a viewer beside the list: on shows the list's selection again, after asking about
-    /// edits; off keeps the file on screen whatever the list selects.
+    /// Follow, in the bar of a Viewer view beside another pane: on shows what the other pane selects, from then on;
+    /// off leaves the pane on its own selection. The pane's from then on: Open in Other Pane starts the same way.
     private func setFollow(_ on: Bool, viewer: TextViewerController) {
-        // The pane's from then on: a viewer opened in it after starts the same way.
-        if let pane = panes.first(where: { $0.viewer === viewer }) {
-            pane.setViewSize { $0.viewerFollows = on }
-            group?.tabChanged(self)
-        }
-        guard on else {
-            viewer.mode = .pinned
-            commandsChanged()
-            return
-        }
-        viewer.mode = .following
-        if let source = followedPane, !Self.isShown(leadPath(of: source), in: viewer) {
-            follow(leadPath(of: source), in: viewer, from: source)
+        guard let pane = panes.first(where: { $0.viewer === viewer }) else { return }
+        pane.setViewSize { $0.viewerFollows = on }
+        group?.tabChanged(self)
+        link(pane, follows: on)
+        if on, let source = panes.first(where: { $0 !== pane }), let path = leadPath(of: source),
+            !leads(path, in: pane)
+        {
+            selectInViewerView(path, of: pane, following: true)
         }
         commandsChanged()
+        viewersChanged()
     }
 
     // MARK: The card
 
     /// The card's button, on the file it shows: what the command it names does. Extract takes the archive apart
-    /// beside it, as File ▸ Extract does; Show Original selects the original in its folder, the viewer in place giving
-    /// way to the list first; the rest open the file
+    /// beside it, as File ▸ Extract does; Show Original selects the original in its folder, the Viewer view giving
+    /// way to the view before first; the rest open the file
     /// as ⌘O does (an app launches, a disk image is mounted, a web link opens in the browser, any other file in its
     /// app).
     func runCardAction(_ card: ViewerCard, on path: String) {
@@ -370,18 +338,13 @@ extension MainWindowController {
             guard let actions = writeActions, !actions.refuseWhileBusy(.operation(.extract)) else { return }
             Task { _ = await actions.extract([path]) }
         case .link:
-            // The original is selected in a list: in place, the viewer gives way to its own list first, as Reveal in
-            // Folder does; beside a list, in that list.
+            // The original is selected in a list: the Viewer view gives way to the view before first, as Reveal in
+            // Folder does.
             let pane = activePane
-            guard let viewer = pane.viewer else { return showOriginal(of: path) }
-            if viewer.mode == .inPlace {
-                Task { [weak self] in
-                    guard let self, await self.closeViewer(in: pane) else { return }
-                    self.showOriginal(of: path)
-                }
-            } else if let list = panes.first(where: { $0 !== pane }) {
-                activate(list)
-                showOriginal(of: path)
+            guard pane.viewer != nil else { return showOriginal(of: path) }
+            Task { [weak self] in
+                guard let self, await self.closeViewer(in: pane) else { return }
+                self.showOriginal(of: path)
             }
         case .app, .diskImage, .installer, .webLink, .other:
             openFileShown(path)
@@ -406,30 +369,12 @@ extension MainWindowController {
         perform(OpenItems.openPlan([entry], limit: preferences.openItemLimit))
     }
 
-    /// The file ⌘O opens while the active pane shows one: the file shown, or Compare's candidate, whatever the list
-    /// selects under it (several items, while the viewer steps through them).
-    var fileInPlaceToOpen: String? {
-        guard let viewer = activePane.viewer, viewer.mode != .inPlace, viewer.gone == nil else { return nil }
-        return viewer.targetPath
-    }
-
     // MARK: Making and closing
 
-    /// A viewer of `pane` beside the other pane's list (`mode` following or pinned), showing `path`. The Viewer view's
-    /// is made by the view itself (`makeViewerPane`).
-    @discardableResult
-    func openViewer(
-        in pane: BrowserPane, mode: TextViewerController.Mode, path: String?, focus: Bool, heading: String? = nil
-    ) -> TextViewerController {
-        let viewer = makeViewer(in: pane, mode: mode)
-        if focus { window?.makeFirstResponder(viewer.view) }
-        viewer.show(path, focus: focus, heading: heading)
-        return viewer
-    }
-
-    func makeViewer(in pane: BrowserPane, mode: TextViewerController.Mode) -> TextViewerController {
+    /// The Viewer view's viewer of `pane`, made by the view itself (`makeViewerPane`).
+    func makeViewer(in pane: BrowserPane) -> TextViewerController {
         let viewer = TextViewerController(
-            mode: mode, settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
+            settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
         viewer.onClose = { [weak self, weak pane] in
@@ -447,14 +392,10 @@ extension MainWindowController {
             guard let viewer else { return }
             self?.setFollow(on, viewer: viewer)
         }
-        // Follow applies while the other of two panes shows a folder: not with one pane, nor beside another file.
-        // Beside the list only: the Viewer view shows its own pane's selection.
-        viewer.canFollow = { [weak self, weak pane, weak viewer] in
-            guard let self, let pane, let viewer, viewer.mode != .inPlace,
-                let other = self.panes.first(where: { $0 !== pane })
-            else { return false }
-            return other.viewer == nil
-        }
+        // Follow applies with two panes: the Viewer view shows what the other pane selects.
+        viewer.canFollow = { [weak self] in self?.showsTwoPanes == true }
+        // A picture in full screen has the screen to itself, the window's toolbar hidden, only in a pane alone.
+        viewer.hasScreenToItself = { [weak self] in self?.showsTwoPanes == false }
         viewer.onStateChange = { [weak self] in
             self?.commandsChanged()
             self?.viewersChanged()
@@ -489,7 +430,7 @@ extension MainWindowController {
         }
         viewer.onGone = { [weak self, weak pane, weak viewer] in
             guard let self, let pane, let viewer, pane.viewer === viewer else { return }
-            if viewer.mode == .inPlace { viewer.position = nil }
+            viewer.position = nil
             self.commandsChanged()
         }
         viewer.onLink = { [weak self, weak pane, weak viewer] link in
@@ -511,8 +452,8 @@ extension MainWindowController {
             // The viewer's own letters and arrows too, which are no other command's.
             return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
         }
-        // The background behind pictures: the Viewer view's own, or beside a list its pane's preview view's (Preview
-        // Grid's from the other views), which follows it; and the captions Survey takes from it.
+        // The background behind pictures, the Viewer view's own, which follows it; and the captions Survey takes from
+        // it.
         viewer.pictureBackground = pane.content.pictureBackground
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
@@ -623,11 +564,8 @@ extension MainWindowController {
             return self.filmstripMenu(index, in: pane)
         }
         viewer.fileMenu = { [weak self, weak pane, weak viewer] path, own in
-            guard let self, let pane, let viewer, pane.viewer === viewer else { return own }
-            guard self.viewerOfView(in: pane) === viewer else {
-                return self.contextMenus.viewerMenu(for: path, adding: own, viewer: viewer, in: pane)
-            }
-            // The Viewer view: the list's menu, for the selection in the one-file layout, for the picture clicked in
+            guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return own }
+            // The list's menu, for the selection in the one-file layout, for the picture clicked in
             // Compare and Survey, and for Survey's active picture shown alone after Return, as the keys act on it
             // (the owner, 2026-12-04).
             let content = pane.content
@@ -649,8 +587,6 @@ extension MainWindowController {
             return self.windowShortcuts.display.label(id)
         }
         pane.viewer = viewer
-        // Beside the list the viewer covers the pane; the Viewer view's is the pane's view (`ViewerFolderPane`).
-        if mode != .inPlace { pane.content.showViewer(viewer.view) { [weak viewer] in viewer?.keyboardView } }
         // The bars' look was told before the pane had the viewer: the status bar takes it now.
         pane.content.viewerChromeIsDark(viewer.chromeIsDark)
         commandsChanged()
@@ -658,7 +594,7 @@ extension MainWindowController {
     }
 
     /// Closes the viewer of `pane`, after asking about edits: the Viewer view goes back to the view the pane was in
-    /// before; beside the list, the pane shows its folder again. False on Cancel.
+    /// before. False on Cancel.
     @discardableResult
     func closeViewer(in pane: BrowserPane) async -> Bool {
         guard let viewer = pane.viewer else { return true }
@@ -671,22 +607,12 @@ extension MainWindowController {
     /// Closes `viewer`, the viewer of `pane`, whose edits were asked about already (Save or Don't Save), as
     /// `closeViewer` does after asking.
     func closeViewerLeft(_ viewer: TextViewerController, in pane: BrowserPane) {
-        guard pane.viewer === viewer else { return }
-        if viewerOfView(in: pane) === viewer {
-            // A passing look gives way to the view the pane carries, nothing written; a Viewer view chosen to the view
-            // before it, or with none (a folder that opens in it by its own view) to List.
-            if pane.viewerIsPassing, pane.viewUnderLook != .viewer { return pane.leaveViewerPassing() }
-            let before = pane.viewBeforeViewer.flatMap { $0 == .viewer ? nil : $0 } ?? .details
-            pane.setMode(before)
-            return
-        }
-        let hadKeyboard = viewer.hasKeyboard
-        pane.viewer = nil
-        pane.content.showViewer(nil)
-        viewersChanged()
-        if hadKeyboard || pane === activePane { focusPane(pane) }
-        commandsChanged()
-        notify(.panels)
+        guard pane.viewer === viewer, viewerOfView(in: pane) === viewer else { return }
+        // A passing look gives way to the view the pane carries, nothing written; a Viewer view chosen to the view
+        // before it, or with none (a folder that opens in it by its own view) to List.
+        if pane.viewerIsPassing, pane.viewUnderLook != .viewer { return pane.leaveViewerPassing() }
+        let before = pane.viewBeforeViewer.flatMap { $0 == .viewer ? nil : $0 } ?? .details
+        pane.setMode(before)
     }
 
     /// Whether every pane's file may be left: each with edits asks in turn.
@@ -716,9 +642,6 @@ extension MainWindowController {
         }
         return true
     }
-
-    /// The active pane is a viewer beside the other pane's list.
-    var activePaneShowsFile: Bool { besideViewer != nil }
 
     /// The keys every command has, as Settings → Shortcuts sets them, and as the menus write them: resolved once for
     /// each change of what was set, as every key pressed while a viewer is on screen asks for them, and its bar and
@@ -833,8 +756,8 @@ extension MainWindowController {
         }
     }
 
-    /// ⌘W while the active pane shows a file: the Viewer view gives way to the view before it, and a viewer beside the
-    /// list closes, as Close Viewer does. False with none.
+    /// ⌘W while the active pane is in the Viewer view: it gives way to the view before it, as Close Viewer does. False
+    /// in any other view.
     func leaveFileInPlace() -> Bool {
         guard activePane.viewer != nil else { return false }
         let pane = activePane
@@ -850,21 +773,6 @@ extension MainWindowController {
             // Its ⋯ menu writes the keys Settings → Shortcuts has now.
             pane.viewer?.refreshChrome()
         }
-    }
-
-    /// A command sent a pane with a viewer to another folder, and it arrived (the tree, the path bar, Back, a search's
-    /// result): the viewer gives way to the folder. Its edits were asked about before the pane moved
-    /// (`BrowserPane.attemptNavigation`); any made after that, or a folder reached by another spelling of the path on
-    /// screen, stay on screen until they are saved or dropped. Nothing the pane reads on its own closes it
-    /// (`NavigationCause`).
-    func paneWasSentElsewhere(_ pane: BrowserPane) {
-        // The Viewer view stays, as any view does: it shows the folder gone to.
-        guard let viewer = pane.viewer, viewer.mode != .inPlace, !viewer.isDirty else { return }
-        pane.viewer = nil
-        pane.content.showViewer(nil)
-        viewersChanged()
-        commandsChanged()
-        notify(.panels)
     }
 
     /// ⌘W closes the innermost thing first: a file a pane shows, then the pane, then the tab.
@@ -907,36 +815,34 @@ extension MainWindowController {
         guard let viewer = pane.viewer else { return nil }
         // Search results aren't brought back: nor is the Viewer view over them, whose file the folder may not list.
         if viewerOfView(in: pane) === viewer, pane.searchStore?.showsResults == true { return nil }
-        if viewer.mode != .following && viewer.path == nil { return nil }
+        guard viewer.path != nil else { return nil }
         return ViewerPreference(
-            mode: viewer.mode, path: viewer.path, preview: viewer.showsPreview, editing: viewer.isEditing,
-            before: viewer.mode == .inPlace ? pane.viewBeforeViewer : nil)
+            follows: viewer.follows, path: viewer.path, preview: viewer.showsPreview, editing: viewer.isEditing,
+            before: pane.viewBeforeViewer)
     }
 
-    /// A pane comes back with the file it showed, read or edited as it was. A following viewer's file is selected
-    /// again in the pane beside it, once that pane has read its folder, so the window opens showing what was being
-    /// read. A following viewer's pane opened again beside a list in use (`beside`, Two Panes after it was closed)
-    /// follows that list as it is now instead: it shows what the list selects, which keeps its selection.
+    /// A pane comes back with the file it showed, read or edited as it was (`restoreViewerView`); a Viewer view that
+    /// followed the other pane follows it again, showing what it selects now where the pane comes back beside another
+    /// in use (`beside`, Two Panes after it was closed).
     func restoreViewer(_ saved: ViewerPreference, in pane: BrowserPane, beside list: BrowserPane? = nil) {
-        // A file in place of the folder, as an earlier version kept it: the Viewer view on it, once the folder is
-        // read, the view the pane had the one Esc goes back to.
-        if saved.mode == .inPlace {
-            return restoreViewerView(saved, in: pane)
+        restoreViewerView(saved, in: pane)
+        if saved.follows, viewerOfView(in: pane) != nil {
+            link(pane, follows: true)
+            if let list, let path = leadPath(of: list), !leads(path, in: pane) {
+                return selectInViewerView(path, of: pane, following: true)
+            }
         }
-        let viewer = makeViewer(in: pane, mode: saved.mode)
-        viewer.setPreview(saved.preview)
-        if saved.mode == .following, let list {
-            viewer.show(leadPath(of: list), editing: saved.editing)
-            return
-        }
-        viewer.show(saved.path, editing: saved.editing)
-        if saved.mode == .following, let path = saved.path {
-            viewerSelectsAfterRead = path
+        // A file an earlier version showed beside the other pane, in another folder than the pane's own: the pane goes
+        // to it.
+        if let path = saved.path, let folder = ExplorerTabs.parentDirectoryPath(path),
+            !samePath(folder, pane.folderPath)
+        {
+            selectInViewerView(path, of: pane)
         }
     }
 
-    /// The pane saved in the Viewer view chosen as its view comes back in it; saved over another view (a passing look,
-    /// or a file in place as an earlier version kept it) it comes back as a passing look over that view. A selection
+    /// The pane saved in the Viewer view chosen as its view comes back in it; saved over another view (a passing look)
+    /// it comes back as a passing look over that view. A selection
     /// carried with the tab is kept, the file leading it.
     private func restoreViewerView(_ saved: ViewerPreference, in pane: BrowserPane) {
         if pane.shownViewMode != .viewer {
@@ -971,10 +877,7 @@ extension MainWindowController {
     /// left, as one moved to the Trash leaves, the next file taking its place (`dropFromSelection`, `candidateLeft`).
     func viewersFollow(_ moves: [PathMove]) {
         for pane in panes {
-            guard viewerOfView(in: pane) != nil else {
-                pane.viewer?.follow(moves)
-                continue
-            }
+            guard viewerOfView(in: pane) != nil else { continue }
             let folder = pane.shownFolderPath
             let moves =
                 pane.searchRootPath != nil
@@ -993,15 +896,6 @@ extension MainWindowController {
             // The names aren't listed until the folder is read again: the Viewer waits for that read to show them.
             pane.viewerWaitsForRead = true
             pane.content.selectionChanged(next)
-        }
-    }
-
-    /// A pane finished its first read: the file a following viewer showed is selected again in the list beside it,
-    /// if that list has it. Either way nothing waits any more, so no later read selects it.
-    func viewerPaneRead(_ pane: BrowserPane) {
-        if let path = viewerSelectsAfterRead, pane !== viewerPane {
-            viewerSelectsAfterRead = nil
-            if pane.content.listedEntry(at: path) != nil { pane.content.select(paths: [path]) }
         }
     }
 }

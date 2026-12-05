@@ -52,12 +52,8 @@ extension MainWindowController {
     /// Carries out a write command; false for any other command.
     func performWriteCommand(_ command: AppCommand) -> Bool {
         guard Self.writeCommands.contains(command) else { return false }
-        // A command the focused pane doesn't take does nothing (Move To with the tree focused, Cut on a favorite). The
-        // clipboard's own act on a file shown from its viewer too, its text with the keyboard among them.
-        let fromViewer =
-            [.addToCopied, .addToCut, .removeFromClipboard].contains(command) && besideViewer?.hasKeyboard == true
-            || runsFromViewerText(command)
-        guard fromViewer || Self.canRunWriteCommand(command, writeCommandContext), let actions = writeActions else {
+        // A command the focused pane doesn't take does nothing (Move To with the tree focused, Cut on a favorite).
+        guard Self.canRunWriteCommand(command, writeCommandContext), let actions = writeActions else {
             return true
         }
         switch command {
@@ -158,12 +154,6 @@ extension MainWindowController {
             guard let target = pasteAsFileTargetPath(actions) else { return true }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trashSelection:
-            // A viewer beside the other pane's list covers this pane's list: nothing out of sight under it goes, by
-            // whichever key arrives (one of Settings' own reaches the window without the menu item, dimmed).
-            guard besideViewer == nil else {
-                NSSound.beep()
-                return true
-            }
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
             trash(paths, actions)
@@ -281,8 +271,8 @@ extension MainWindowController {
     /// The file operations of the right-click menus: Rename, New Folder, Move to Trash,
     /// Delete Immediately, Empty Trash, Move and Duplicate. They act on what the menu was opened on, whichever pane has
     /// the keyboard: right-clicking a sidebar folder focuses the tree, where the commands of the same names refuse.
-    /// While the pane shows a file, the menus of the file and of the filmstrip rename in the dialog, as the list's row
-    /// is out of sight, and Move to Trash on the file shown in place goes on to the next file, as ⌘⌫ does.
+    /// In the Viewer view, the menus of the file and of the filmstrip rename in the dialog, as there is no row to rename
+    /// in, and Move to Trash on the file shown goes on to the next file, as ⌘⌫ does.
     func performContextFileOperation(_ action: ContextMenuActionID, _ subject: ContextMenuSubject) {
         guard let actions = writeActions else { return }
         let paths = subject.paths
@@ -439,11 +429,7 @@ extension MainWindowController {
     }
 
     var clipboardSourcePaths: [String] {
-        // While a pane shows a file beside the list, Cut and Copy act on that file, as Open and the tag keys do.
-        if focusedPane != .tree, besideViewer != nil {
-            return fileInPlaceToOpen.map { [$0] } ?? []
-        }
-        return Self.clipboardSource(
+        Self.clipboardSource(
             focusedPane: focusedPane, treeTargetKind: sidebarController.selectedTreeTargetKind,
             treeTargetPath: sidebarController.selectedTreeTargetPath, selectedPaths: selectedPaths)
     }

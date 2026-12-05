@@ -75,48 +75,55 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     }
 }
 
-/// What a pane shows of a file, kept with the pane in a saved tab and a workspace.
+/// A pane's Viewer view, kept with the pane in a saved tab and a workspace.
 public struct ViewerPreference: Codable, Equatable, Sendable {
+    /// How the Viewer view shows its file, saved as "mode".
     public enum Mode: String, Codable, Sendable {
-        /// The file in place of the pane's folder.
+        /// The file the pane's own selection leads with.
         case inPlace
-        /// The other pane's selected file.
+        /// What the other pane selects (Follow).
         case following
-        /// One file, whatever the other pane selects.
-        case pinned
     }
 
     public var mode: Mode
-    /// The file shown. A following viewer's is selected in the other pane again when the window comes back.
+    /// The Viewer view shows what the other pane selects (Follow).
+    public var follows: Bool { mode == .following }
+    /// The file shown, which the pane selects again when the window comes back.
     @NullEncoded public var path: String?
     /// Markdown shown as its preview rather than its source.
     public var preview: Bool
     /// The file was being edited, not only read.
     public var editing: Bool
-    /// The Viewer view's (`inPlace`): the view the pane was in before it, which Esc and the ✕ go back to; nil for none
-    /// (a folder that opens in the Viewer view by its own view) and beside a list.
+    /// The view the pane was in before the Viewer view, which Esc and the ✕ go back to; nil for none (a folder that
+    /// opens in the Viewer view by its own view).
     public var before: ExplorerViewMode?
 
     public init(
-        mode: Mode, path: String?, preview: Bool = true, editing: Bool = false, before: ExplorerViewMode? = nil
+        follows: Bool = false, path: String?, preview: Bool = true, editing: Bool = false,
+        before: ExplorerViewMode? = nil
     ) {
-        self.mode = mode
+        self.mode = follows ? .following : .inPlace
         self.path = path
         self.preview = preview
         self.editing = editing
         self.before = before == .viewer ? nil : before
     }
 
-    /// A saved record read back, or nil for none or one not understood.
+    /// The same Viewer view on its own selection: a pane alone has no other pane to follow.
+    public var unlinked: ViewerPreference {
+        ViewerPreference(path: path, preview: preview, editing: editing, before: before)
+    }
+
+    /// A saved record read back, or nil for none or one not understood. A file an earlier version showed beside the
+    /// other pane's list ("pinned") comes back as a Viewer view on its own.
     public static func sanitize(_ value: JSONNode?) -> ViewerPreference? {
-        guard let record = value?.object, let mode = record["mode"]?.string.flatMap(Mode.init(rawValue:)) else {
-            return nil
-        }
-        let path = record["path"]?.string.flatMap { $0.hasPrefix("/") ? $0 : nil }
-        if mode != .following && path == nil { return nil }
+        guard let record = value?.object, let mode = record["mode"]?.string,
+            ["inPlace", "following", "pinned"].contains(mode),
+            let path = record["path"]?.string, path.hasPrefix("/")
+        else { return nil }
         return ViewerPreference(
-            mode: mode, path: path, preview: record["preview"]?.bool ?? true,
+            follows: mode == "following", path: path, preview: record["preview"]?.bool ?? true,
             editing: record["editing"]?.bool ?? false,
-            before: mode == .inPlace ? record["before"]?.string.flatMap(ExplorerViewMode.init(rawValue:)) : nil)
+            before: record["before"]?.string.flatMap(ExplorerViewMode.init(rawValue:)))
     }
 }

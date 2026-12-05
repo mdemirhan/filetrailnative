@@ -18,7 +18,7 @@ extension MainWindowController {
 
     /// The Viewer view's pane for `pane`: a viewer wired as every viewer is, whose file is the selection's lead.
     func makeViewerPane(for pane: BrowserPane) -> ViewerFolderPane {
-        let viewer = makeViewer(in: pane, mode: .inPlace)
+        let viewer = makeViewer(in: pane)
         let folderPane = ViewerFolderPane(viewer: viewer)
         folderPane.onChange = { [weak self, weak pane] itemsChanged in
             guard let self, let pane else { return }
@@ -141,8 +141,6 @@ extension MainWindowController {
         if mode == .viewer, pane.viewerIsPassing { return pane.setMode(.viewer) }
         guard mode != pane.shownViewMode else { return }
         if mode == .viewer {
-            // A pane that is a viewer beside the other pane's list shows a file already, not a folder.
-            guard pane.viewer == nil else { return NSSound.beep() }
             pane.viewBeforeViewer = pane.shownViewMode
             pane.setMode(mode)
             focusViewerView(of: pane)
@@ -421,21 +419,19 @@ extension MainWindowController {
         viewer.labelPicture()
     }
 
-    /// The status bar under a viewer: what it says of its file, and in the Viewer view with several selected, how many
-    /// are, as a list's says ("480 × 320 · 100% · 109 KB · 3 of 12 selected").
+    /// The status bar under the Viewer view: what it says of its file, and with several selected, how many are, as a
+    /// list's says ("480 × 320 · 100% · 109 KB · 3 of 12 selected").
     func showViewerStatus(of pane: BrowserPane) {
         guard let viewer = pane.viewer else { return }
         var parts = [viewer.lastStatus ?? ""].filter { !$0.isEmpty }
         let content = pane.content
-        if viewerOfView(in: pane) === viewer, content.selection.paths.count > 1 {
+        if content.selection.paths.count > 1 {
             parts.append(
                 StatusSummary.content(itemCount: content.entries.count, selectedCount: content.selection.paths.count))
         }
-        // The Viewer view with nothing to say of what shows (no file, a folder's card): the folder's own status and path
-        // bar, as in any view. Beside a list the pane shows a file whatever is said of it.
-        let inView = viewerOfView(in: pane) === viewer
-        content.contentShell.pathBarRow.fileStatus =
-            parts.isEmpty && inView ? nil : parts.joined(separator: " \u{00B7} ")
+        // With nothing to say of what shows (no file, a folder's card): the folder's own status and path bar, as in
+        // any view.
+        content.contentShell.pathBarRow.fileStatus = parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
     }
 
     // MARK: Stepping

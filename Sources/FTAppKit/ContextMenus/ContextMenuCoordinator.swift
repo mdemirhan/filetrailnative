@@ -131,52 +131,18 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         return session(for: subject, hidden: [.openInViewer], keyShown: viewerKeys(for: subject.paths))
     }
 
-    /// A right-click on the file a pane's viewer shows, `path` (Compare's candidate, or the select): the list's items
-    /// for what is done to the file itself (`ContextMenuSurface.viewer`), after `own`, the items of the view clicked
-    /// (the text's, a PDF's), below a line. A file shown in place goes to the Trash as ⌘⌫ takes it, on to the next
-    /// file; one ⌘⌫ wouldn't take (gone from the folder's list, or the select while Compare shows a candidate) has no
-    /// Move to Trash. Rotate is for a picture.
-    func viewerMenu(
-        for path: String, adding own: NSMenu?, viewer: TextViewerController, in pane: BrowserPane
-    ) -> NSMenu? {
-        tab.activate(pane)
-        let listed = tab.panes.lazy.compactMap { $0.content.listedEntry(at: path) }.first
-        let entry = listed.map(Self.commandEntry) ?? CommandEntry(path: path, kind: .file)
-        var hidden = Set<ContextMenuActionID>()
-        if !viewer.showsPicture { hidden.formUnion([.rotateLeft, .rotateRight]) }
-        // In the Viewer view, Move to Trash for the file the keys act on, as ⌘⌫ takes it (Compare's candidate, not its
-        // select); none for a file in the Trash or gone from the list.
-        if viewer.mode == .inPlace,
-            pane.content.listedEntry(at: path) == nil || Paths.isInsideTrash(path, homePath: home)
-                || viewer.targetPath.map({ DiskPath($0) != DiskPath(path) }) ?? true
-        {
-            hidden.insert(.trash)
-        }
-        let subject = ContextMenuSubject(
-            surface: .viewer, scope: .selection, paths: [path], targetPath: path, entries: [entry])
-        guard let session = session(for: subject, hidden: hidden, keyShown: viewerKeys()) else { return own }
-        return session.adding(to: own)
-    }
-
-    /// The keys a menu over the file shown shows: those the window would run now, as the viewer has the keyboard;
-    /// ⌘C beside Copy where it copies the files; and R and ⇧R, the viewer's own. `paths`, in the Viewer view, the
-    /// items the menu is for: the file commands' keys show only when those are the items the keys act on
-    /// (`selectedPaths`), not over Compare's select, whose keys act on the candidate, nor over the selection in Compare
-    /// and Survey, whose keys act on one picture.
-    private func viewerKeys(for paths: [String]? = nil) -> (ShortcutCommandID) -> Bool {
+    /// The keys a menu of the Viewer view shows: those the window would run now on the same items as the menu's,
+    /// `paths` (not over Compare's select, whose keys act on the candidate, nor over the selection in Compare and
+    /// Survey, whose keys act on one picture: `selectedPaths`); ⌘C beside Copy where it copies the files; and R and ⇧R,
+    /// the viewer's own.
+    private func viewerKeys(for paths: [String]) -> (ShortcutCommandID) -> Bool {
         let canRun = tab.commandAvailability()
-        let viewer = tab.activePane.viewer
-        let actsOnThem = paths.map { Set($0.map(DiskPath.init)) == Set(tab.selectedPaths.map(DiskPath.init)) } ?? true
-        // ⌘C copies the files, not text or a PDF's selection: in the Viewer view over a picture, Survey, a card or text
-        // being read with nothing selected in it (a document, a movie, a PDF or text selected copy their own), or
-        // over a picture beside a list. Text being edited, or a field with the keyboard, copies its text.
+        let actsOnThem = Set(paths.map(DiskPath.init)) == Set(tab.selectedPaths.map(DiskPath.init))
+        // ⌘C copies the files, not text or a PDF's selection: over a picture, Survey, a card or text being read with
+        // nothing selected in it (a document, a movie, a PDF or text selected copy their own). Text being edited, or
+        // a field with the keyboard, copies its text.
         let fieldHasKeyboard = tab.isTextFieldEditing
-        let copiesFile =
-            !fieldHasKeyboard
-            && (viewer.map { viewer in
-                viewer.mode == .inPlace
-                    ? !viewer.copiesWhatIsSelected : viewer.shownBodyIsPicture && viewer.targetPath != nil
-            } ?? false)
+        let copiesFile = !fieldHasKeyboard && tab.activePane.viewer.map { !$0.copiesWhatIsSelected } ?? false
         return { command in
             if command == .viewerRotateLeft || command == .viewerRotateRight { return true }
             guard actsOnThem else { return false }
@@ -539,8 +505,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             return
         }
         switch action {
-        // From a viewer, as its key does: the view before the Viewer, the file selected in its folder.
-        case .revealInFolder where subject.surface == .viewer || tab.viewerInView != nil:
+        // From the Viewer view, as its key does: the view before the Viewer, the file selected in its folder.
+        case .revealInFolder where tab.viewerInView != nil:
             if let file = subject.targetPath ?? subject.paths.first { tab.revealFileShown(file) }
         case .revealInFolder:
             if let first = subject.paths.first { revealSearchResult(first) }
