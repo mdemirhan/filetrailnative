@@ -264,6 +264,8 @@ extension MainWindowController {
             if applied.viewersClosed.contains(index) { return true }
             if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(panes[pane].folderPath) { return true }
             if let view = paneKeeps.view.view, view != .viewer, applied.viewers[index] == nil { return true }
+            // Follow turned on: the pane goes on to what the other selects.
+            if applied.viewers[index]?.follows == true, viewerOfView(in: panes[pane])?.follows == false { return true }
             // Search results shown in the Viewer view, given another view of their own.
             if panes[pane].searchStore?.showsResults == true, let results = paneKeeps.searchResults,
                 results.view != .viewer

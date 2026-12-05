@@ -101,6 +101,9 @@ final class BrowserPane {
     /// The folder Follow last took the pane to: while the pane is still there, the next folder Follow takes it to
     /// takes its place in Back and Forward, so Back goes to where the pane was before it followed.
     var followedTo: DiskPath?
+    /// The Viewer view the pane came back with (a saved session, a tab duplicated or reopened), until its first read
+    /// shows its file: what is saved of it meanwhile, as the viewer shows nothing yet (a tab in the background).
+    var viewerComingBack: ViewerPreference?
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
     var viewerFileSoonSkips: Set<DiskPath>?
@@ -1176,7 +1179,11 @@ final class BrowserPane {
         folderLetGo = false
         placeTaken = false
         if opensAnotherFolder { settingsOnArrival = PaneSettingsOnArrival(self) }
-        let followedHere = viewerStaysIn == DiskPath(shownPath) && shownViewMode == .viewer
+        // By the path asked for, or by the one the disk gave (a link's folder).
+        let staysHere = viewerStaysIn.map { $0 == DiskPath(shownPath) || $0 == DiskPath(path) } ?? false
+        let followedHere = staysHere && shownViewMode == .viewer
+        // Arrived by any other way, the next folder Follow takes the pane to is a step of Back of its own.
+        if !staysHere { followedTo = nil }
         viewerStaysIn = nil
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
         if opensAnotherFolder, folderView != nil || view != nil {

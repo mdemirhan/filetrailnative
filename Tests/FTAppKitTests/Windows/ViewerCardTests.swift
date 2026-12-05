@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests {
             return tab
         }
 
-        /// `path` in place of the folder, any file shown before closed first.
+        /// `path` in the Viewer view, any Viewer view before closed first.
         private func open(_ path: String, in tab: MainWindowController) async throws -> TextViewerController {
             if tab.activePane.viewer != nil { #expect(await tab.closeViewer(in: tab.activePane)) }
             tab.activePane.content.select(paths: [path])

@@ -1241,11 +1241,11 @@ extension HelpContent {
             group: .photos, .command(.viewerExtendSurveyRight),
             "Extend the selection to the next file, or take back one added to the left"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerSurvey),
-            "Show the selected pictures together in the Viewer, or the lead alone again"),
-        HelpShortcutItem(
             group: .photos, .command(.viewerExtendSurveyLeft),
             "Extend the selection to the file before, or take back one added to the right"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerSurvey),
+            "Show the selected pictures together in the Viewer, or the lead alone again"),
         HelpShortcutItem(
             group: .photos, .command(.viewerFilmstrip),
             "Show or hide the folder’s files in a strip under the file shown in the viewer"),

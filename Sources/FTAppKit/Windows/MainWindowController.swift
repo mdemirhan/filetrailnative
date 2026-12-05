@@ -2622,8 +2622,10 @@ extension MainWindowController: ExplorerWindowHandle {
         case .convertImages:
             openConvertImagesSheet(selectedPaths)
         case .showOriginal:
-            // One link or alias selected; its item is dimmed otherwise, and a dimmed item's key still comes here.
-            if canPerform(.showOriginal), let path = selectedPaths.first { showOriginal(of: path) }
+            // One link or alias selected; its item is dimmed otherwise, and a dimmed item's key still comes here. From
+            // the Viewer view, as the card's button: the view before, the original selected in it.
+            guard canPerform(.showOriginal), let path = selectedPaths.first else { break }
+            if viewerInView != nil { runCardAction(.link, on: path) } else { showOriginal(of: path) }
         case .shareSelection:
             shareSelection()
         case .editTags:

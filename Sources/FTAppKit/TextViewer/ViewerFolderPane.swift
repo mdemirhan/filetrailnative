@@ -51,7 +51,12 @@ final class ViewerFolderPane: NSViewController, FolderPane {
 
     func refresh(paths: Set<DiskPath>?) { onDetailsChange(paths) }
 
-    func reloadRows(paths: Set<DiskPath>) { onDetailsChange(paths) }
+    /// Items changed on disk (another app saved them): their details, and their pictures in the strip, the picture
+    /// shown, Compare's and Survey's, drawn again.
+    func reloadRows(paths: Set<DiskPath>) {
+        onDetailsChange(paths)
+        onFilesChange(paths)
+    }
 
     func syncSelection() { onChange(false) }
 

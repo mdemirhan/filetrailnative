@@ -337,10 +337,13 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         case #selector(NSResponder.cancelOperation(_:)):
             // Esc ends search mode, or forgets a draft that was not searched yet.
             if session.isSearchMode {
-                session.hideResults()
-            } else {
-                session.abandonDraft()
+                afterViewerEdits { [weak self] in
+                    self?.session.hideResults()
+                    self?.dismissField()
+                }
+                return true
             }
+            session.abandonDraft()
             dismissField()
             return true
         default:
@@ -355,6 +358,14 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         // A word that can't be read is never searched without: the field keeps the keyboard, every such word is
         // marked, and the list says what is wrong with each and what would do.
         if !SearchQuery.problems(text).isEmpty, showProblems(in: text) { return }
+        // An empty field puts the results away: over a file's edits in the Viewer view, asked about first.
+        if SearchTiming.trimmed(text).isEmpty, showsResults, pane.content.mode == .viewer {
+            return afterViewerEdits { [weak self] in self?.submitNow(text) }
+        }
+        submitNow(text)
+    }
+
+    private func submitNow(_ text: String) {
         let onScreen = session.submit(text)
         // The list takes the keyboard every time, also after an empty field put the search away.
         dismissField()
@@ -402,8 +413,11 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
     /// Done: the results close and the list has the keyboard.
     private func done() {
         AppMenuPresenter.shared.close()
-        session.hideResults()
-        pane.content.focusList()
+        afterViewerEdits { [weak self] in
+            guard let self else { return }
+            session.hideResults()
+            pane.content.focusList()
+        }
     }
 
     // MARK: ⌘F, ⇧⌘F
@@ -414,6 +428,12 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         let content = pane.content
         let typed = content.filter
         let carried = !session.isSearchMode && !typed.isEmpty
+        // Results about to take the place of a file's edits in the Viewer view: asked about first.
+        if carried || session.hasCachedSearch, !showsResults, content.mode == .viewer,
+            !tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.focusField() }, stay: {})
+        {
+            return
+        }
         if carried {
             content.clearFilter()
             session.setDraft(typed)
@@ -433,6 +453,12 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     /// Show Last Search Results.
     func showLastResults() {
+        // Results about to take the place of a file's edits in the Viewer view: asked about first.
+        if !showsResults, pane.content.mode == .viewer,
+            !tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.showLastResults() }, stay: {})
+        {
+            return
+        }
         session.showCachedResults(focusPane: true)
     }
 
@@ -763,6 +789,10 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         }
         session.setDraft(text)
         if drivesField, let field, field.stringValue != text { field.stringValue = text }
+        // Nothing left to search puts the results away: over a file's edits in the Viewer view, asked about first.
+        if SearchTiming.trimmed(text).isEmpty {
+            return afterViewerEdits { [weak self] in self?.session.submit(text) }
+        }
         session.submit(text)
     }
 

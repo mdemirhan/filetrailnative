@@ -425,7 +425,7 @@ extension ExplorerWindowlessTests {
             return shown(in: viewer.view)
         }
 
-        // A file in place renamed to another letter case of its name, which its old path still opens on a disk that
+        // A file in the Viewer view renamed to another letter case of its name, which its old path still opens on a disk that
         // ignores case: the viewer takes the new name, keeps its place among the folder's files, and saves under it.
         @Test func aFileInPlaceFollowsARenameOfItsLetterCaseOnly() async throws {
             let harness = try ExplorerHarness.windowless()

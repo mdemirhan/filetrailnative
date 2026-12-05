@@ -196,9 +196,10 @@ public enum ContextMenuRules {
         } else if isItemListSurface {
             hidden.insert(.openInOtherPane)
         }
-        // From a list, one folder opens there and one file shows there in the viewer.
+        // From a list, one folder opens there and one item the viewer shows (a file, an app, an alias) shows there in
+        // the Viewer view.
         if isItemListSurface,
-            !(entries.count == 1 && (entries[0].kind.opensAsFolder || entries[0].kind.isEditableFile))
+            !(entries.count == 1 && (entries[0].kind.opensAsFolder || entries[0].kind.isViewerFile))
         {
             hidden.insert(.openInOtherPane)
         }
@@ -268,9 +269,9 @@ public enum ContextMenuRules {
         if subject.scope != .selection || entries.count != subject.paths.count || !ImageConversion.canConvert(entries) {
             hidden.insert(.convertImages)
         }
-        // Open in Viewer is for one file, of the list or of search results.
+        // Open in Viewer is for one item the viewer shows (a file, an app, an alias), of the list or of search results.
         if subject.scope != .selection || entries.count != 1 || subject.paths.count != 1
-            || !entries[0].kind.isEditableFile
+            || !entries[0].kind.isViewerFile
         {
             hidden.insert(.openInViewer)
         }

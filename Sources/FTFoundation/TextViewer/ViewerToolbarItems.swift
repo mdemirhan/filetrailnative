@@ -19,7 +19,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     case histogram, exposureWarnings, focusPeaking, info, navigator, rawPreview
     // Text's.
     case find, wrapLines, lineNumbers, textSize, openInEditor
-    // Compare's and Survey's, then what every file in place of a folder has.
+    // Compare's and Survey's, then what every file in the Viewer has.
     case compare, makeSelect, swapCompare, linkAgain, extendSurvey, filmstrip, nextAfterTagKey
     // The zoom and the turn.
     case faces, zoom, rotate

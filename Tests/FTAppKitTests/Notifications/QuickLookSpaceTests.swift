@@ -159,7 +159,7 @@ extension ExplorerWindowlessTests {
             window.sendEvent(event)
         }
 
-        // Space opens the selected file in the viewer, in place of the folder, and never Quick Look; on a folder it
+        // Space opens the selected file in the Viewer view, and never Quick Look; on a folder it
         // opens nothing.
         @Test func spaceOpensTheSelectedFileInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()

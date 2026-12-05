@@ -15,6 +15,8 @@ final class ViewerHeaderView: NSView {
         /// The Viewer view shows what the other pane selects (Follow).
         var follows = false
         var isText: Bool
+        /// The text may be edited: not one in the Trash.
+        var canEdit = true
         var isEditing: Bool
         var isDirty: Bool
         var hasPreview: Bool
@@ -572,7 +574,7 @@ final class ViewerHeaderView: NSView {
         saveButton.isHidden = !next.isDirty
         previewSwitch.isHidden = !next.hasPreview || next.isEditing
         previewSwitch.selectedSegment = next.showsPreview ? 1 : 0
-        editSwitch.isHidden = !next.isText
+        editSwitch.isHidden = !next.isText || !next.canEdit
         editSwitch.selectedSegment = next.isEditing ? 1 : 0
         // The tools' symbols while a picture shows, each with its key in its tooltip.
         for tool in PictureTool.allCases {

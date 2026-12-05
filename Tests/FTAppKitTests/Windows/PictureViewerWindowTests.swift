@@ -1499,7 +1499,7 @@ extension ExplorerWindowlessTests {
             #expect(isGreen(navigator.image.flatMap { TestPictures.middleColor(of: $0) }))
         }
 
-        // ⌘⌫ on a file shown in place: the next file shows, and the file goes to the Trash.
+        // ⌘⌫ on a file in the Viewer view: the next file shows, and the file goes to the Trash.
         @Test func moveToTrashGoesOnToTheNextFile() async throws {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()

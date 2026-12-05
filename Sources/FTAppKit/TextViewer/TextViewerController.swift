@@ -31,6 +31,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case missing
     }
     private(set) var isEditing = false
+    /// Text that may be edited: not one in the Trash, whose items are only put back or deleted.
+    var canEdit: Bool {
+        guard isText, let path else { return false }
+        return !Paths.isInsideTrash(path, homePath: DiskPath.home.string)
+    }
     private(set) var isDirty = false
     /// The beep of Save File's key in Read with nothing to save; a test listens for it.
     var saveKeyBeep: () -> Void = { NSSound.beep() }
@@ -1296,7 +1301,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             opensForEditing = editing
             onEditingChosen(editing)
         }
-        guard isText, editing != isEditing else { return }
+        guard isText, editing != isEditing, !editing || canEdit else { return }
         textView.stopGliding()
         previewView.stopGliding()
         isEditing = editing
@@ -1650,7 +1655,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch command {
         case .closeViewer: true
         case .firstViewerFile, .lastViewerFile: true
-        case .viewerEditing: isText
+        case .viewerEditing: canEdit || isEditing
         case .viewerFollow: canFollow()
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: canZoom(to: Self.presetScale(command))
         default: false
@@ -2228,7 +2233,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
-                name: name, follows: follows, isText: isText,
+                name: name, follows: follows, isText: isText, canEdit: canEdit,
                 isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
                 position: surveying

@@ -4,7 +4,7 @@ import Testing
 
 @testable import FTAppKit
 
-/// The bar over a file shown in place of its folder.
+/// The bar over a file in the Viewer view.
 @MainActor
 struct ViewerHeaderLayoutTests {
     private func state(_ name: String, _ index: Int, of count: Int) -> ViewerHeaderView.State {

@@ -80,6 +80,8 @@ extension MainWindowController {
     func viewerPaneGone(_ folderPane: ViewerFolderPane, of pane: BrowserPane) {
         guard pane.viewer === folderPane.viewer else { return }
         pane.viewer = nil
+        // A file it followed to a new name is the Viewer view's no longer.
+        pane.viewerFileMovedTo = nil
         // The status bar says the folder's again, in the theme's look.
         pane.content.contentShell.pathBarRow.fileStatus = nil
         pane.content.viewerChromeIsDark(false)
@@ -261,11 +263,8 @@ extension MainWindowController {
         guard let moved = pane.viewerFileMovedTo else { return false }
         let content = pane.content
         guard content.listedEntry(at: moved.to) != nil else {
-            if content.listedEntry(at: moved.from) == nil,
-                !samePath(DiskPath(moved.to).parent.string, pane.shownFolderPath)
-            {
-                pane.viewerFileMovedTo = nil
-            }
+            // Read again with neither name: gone to another folder, or to a name the list doesn't show (a hidden one).
+            if content.listedEntry(at: moved.from) == nil { pane.viewerFileMovedTo = nil }
             return false
         }
         pane.viewerFileMovedTo = nil
@@ -363,6 +362,8 @@ extension MainWindowController {
     /// first, and Cancel leaves the selection as it was.
     func changeViewerSelection(in pane: BrowserPane, to next: ContentSelection) {
         let content = pane.content
+        // What is chosen now takes over from a file followed to a new name not listed yet.
+        pane.viewerFileMovedTo = nil
         guard let viewer = viewerOfView(in: pane), viewer.isDirty,
             let lead = next.leadPath ?? next.paths.first, !Self.isShown(lead, in: viewer)
         else { return content.selectionChanged(next) }
@@ -583,8 +584,10 @@ extension MainWindowController {
             return changeViewerSelection(in: pane, to: Self.leading(selection, with: chosen))
         }
         if viewer.isComparing, let select = viewer.path {
+            // What can't be the candidate (a folder, another kind of file, the select) is selected alone, which ends
+            // Compare, as a click does in Survey.
             guard Self.isListedPicture(chosen, in: pane.content), !samePath(chosen, select) else {
-                return NSSound.beep()
+                return changeViewerSelection(in: pane, to: .single(chosen))
             }
             if selected, compareStepsAmongSelection(in: pane) {
                 return changeViewerSelection(in: pane, to: Self.leading(selection, with: chosen))
@@ -679,12 +682,10 @@ extension MainWindowController {
             return growViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
         }
         // The run is the anchor's: the unbroken stretch of selected items around it, out to its last picture after
-        // it, or else before it. A picture ⌘-clicked in apart from it isn't of it, and stays as it is.
+        // it, or else before it, from an anchor that isn't a picture too (a folder ⇧→ began on). A picture ⌘-clicked
+        // in apart from it isn't of it, and stays as it is.
         let selected = Set(selection.paths.lazy.map(DiskPath.init))
-        let anchor =
-            selection.anchorPath.flatMap { anchor in
-                selected.contains(DiskPath(anchor)) && Self.isListedPicture(anchor, in: content) ? anchor : nil
-            } ?? lead
+        let anchor = selection.anchorPath.flatMap { selected.contains(DiskPath($0)) ? $0 : nil } ?? lead
         guard let anchorPlace = content.position(of: anchor) else { return false }
         let listed = content.entryPaths
         func runEnd(by step: Int) -> Int? {
@@ -845,24 +846,31 @@ extension MainWindowController {
             next = ContentSelection(
                 paths: Self.inListOrder([select, candidate], in: content), anchorPath: select, leadPath: candidate)
         }
-        beginCompare(select: select, candidate: candidate, in: viewer)
+        guard beginCompare(select: select, candidate: candidate, in: viewer) else { return NSSound.beep() }
         content.selectionChanged(next)
         showStrip(of: viewer, in: pane)
     }
 
     /// Compare shows `select` on the left and `candidate` on the right: at once over the select drawn already, or once
     /// its picture is read.
-    private func beginCompare(select: String, candidate: String, in viewer: TextViewerController) {
-        // Survey shown ends; one waiting behind its active picture shown alone (Return) waits behind Compare too.
-        if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
+    /// False where the select, read already, can't be drawn (a picture that fails, one Quick Look shows): no Compare.
+    private func beginCompare(select: String, candidate: String, in viewer: TextViewerController) -> Bool {
         if !Self.isShown(select, in: viewer) {
+            if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
             viewer.show(select, focus: viewer.hasKeyboard)
             viewer.compareWhenShown = candidate
         } else if viewer.shownBodyIsPicture, viewer.showsPicture || viewer.pictures.main.path != nil {
+            // Survey shown ends; one waiting behind its active picture shown alone (Return) waits behind Compare too.
+            if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
             viewer.beginCompare(candidate: candidate)
-        } else {
+        } else if viewer.file == nil {
+            // Still being read: Compare begins once it is drawn.
+            if viewer.isSurveying { viewer.leaveSurveyPictures(forget: true) }
             viewer.compareWhenShown = candidate
+        } else {
+            return false
         }
+        return true
     }
 
     /// The selection changed in Compare: the candidate is the lead, which steps there; a lead that isn't a picture,
@@ -897,11 +905,17 @@ extension MainWindowController {
             let place = (before ?? viewerStrip(of: pane)).place(of: candidate)
         else { return false }
         let before = before ?? viewerStrip(of: pane)
-        let among = compareStepsAmongSelection(in: pane)
+        // Compare stepped among the selection while three pictures or more were selected, the candidate one of them,
+        // whether or not the change took it out of the selection already.
+        let selected = Set(content.selection.paths.map(DiskPath.init))
+        let others = content.selection.paths.lazy.filter { path in
+            !samePath(path, candidate) && content.listedEntry(at: path).map(Self.isPictureEntry) == true
+        }.count
+        let among = others + 1 >= 3
         func usable(_ path: String) -> Bool {
-            !samePath(path, select) && Self.isListedPicture(path, in: content)
+            !samePath(path, select) && Self.isListedPicture(path, in: content) && content.position(of: path) != nil
                 && !content.droppedByWrite.contains(DiskPath(path))
-                && (!among || content.selection.paths.contains { samePath($0, path) })
+                && (!among || selected.contains(DiskPath(path)))
         }
         guard let next = before.item(after: place, where: usable) ?? before.item(before: place, where: usable) else {
             viewer.endCompareQuietly()
@@ -1005,8 +1019,13 @@ extension MainWindowController {
     private func surveySelectionChanged(_ viewer: TextViewerController, in pane: BrowserPane, lead: String) {
         guard let shown = viewer.pictures.survey else { return }
         if !viewer.isSurveying {
-            // Its active picture alone: the same picture keeps the Survey waiting for Return.
-            if Self.isShown(lead, in: viewer), surveyState(of: pane, lead: lead).paths.count >= 2 { return }
+            // Its active picture alone: the same picture keeps the Survey waiting for Return, with the selection's
+            // pictures as they are now (one taken out or gone meanwhile), which Return shows.
+            let waiting = surveyState(of: pane, lead: lead)
+            if Self.isShown(lead, in: viewer), waiting.paths.count >= 2 {
+                viewer.pictures.survey = waiting
+                return
+            }
             viewer.leaveSurveyPictures(forget: true)
             if !Self.isShown(lead, in: viewer) { viewer.show(lead, focus: viewer.hasKeyboard) }
             return
@@ -1092,7 +1111,8 @@ extension MainWindowController {
             let other = survey.paths.first(where: { !samePath($0, active) })
         else { return false }
         viewer.leaveSurveyPictures(forget: true)
-        beginCompare(select: active, candidate: other, in: viewer)
+        // The active picture, drawn in Survey, is drawn here too: Compare begins, or waits for it to be read.
+        guard beginCompare(select: active, candidate: other, in: viewer) else { return false }
         pane.content.selectionChanged(Self.leading(pane.content.selection, with: other))
         showStrip(of: viewer, in: pane)
         return true

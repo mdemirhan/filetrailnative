@@ -17,7 +17,7 @@ extension ExplorerWindowlessTests {
             return String(cString: resolved)
         }
 
-        /// `notes.md` with `markdown` beside `b.json` and the folder Alpha, shown in place of the folder, read.
+        /// `notes.md` with `markdown` beside `b.json` and the folder Alpha, shown in the Viewer view, read.
         private func notesInPlace(
             _ harness: ExplorerHarness, _ markdown: String
         ) async throws -> (MainWindowController, TextViewerController) {
@@ -134,6 +134,22 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "notes.md") && viewer.isText })
             #expect(viewer.previewText.string.hasPrefix("Notes"))
             #expect(clip.bounds.origin.y == 0)
+        }
+
+        // A link to a file the folder doesn't show (a hidden one, with hidden files off) says so and leaves the file
+        // shown.
+        @Test func aLinkToAFileNotShownSaysSo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "root = true\n".write(to: harness.folder.appending(".editorconfig"), atomically: true, encoding: .utf8)
+            let (tab, viewer) = try await notesInPlace(harness, "# Notes\n\nSee [the settings](.editorconfig).\n")
+            let notes = real(harness, "notes.md")
+            try click("the settings", in: viewer)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(tab.frontAlert?.titleLabel.stringValue == "The Linked File Isn\u{2019}t Shown")
+            #expect(viewer.path == notes && tab.activePane.content.selection.paths == [notes])
+            DialogKeys.press(KeyCode.returnKey, "\r", in: tab.window)
+            #expect(await waitUntil { tab.frontAlert == nil })
         }
 
         // A folder opens in the pane as a step of Back, the Viewer view kept; one that isn't there says so and leaves

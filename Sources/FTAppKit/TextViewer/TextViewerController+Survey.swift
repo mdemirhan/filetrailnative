@@ -37,8 +37,10 @@ extension TextViewerController {
     func showSurvey(slides: Bool = false) {
         guard let survey = pictures.survey, survey.paths.count >= 2 else { return }
         let hadKeyboard = hasKeyboard
-        // Compare ends first: Survey shown again over Compare begun on its picture shown alone (Return, then C).
+        // Compare ends first: Survey shown again over Compare begun on its picture shown alone (Return, then C), or
+        // waiting for its select to be read.
         if pictures.isComparing { pictures.endCompare() }
+        compareWhenShown = nil
         pictures.showSurvey(survey.paths, slides: slides)
         lookSurvey()
         updateFilmstripShown()

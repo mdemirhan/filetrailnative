@@ -107,6 +107,23 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.hasUnsavedChanges == true && pane.folderView?.shown.view == .viewer)
         }
 
+        // A tab come back in the Viewer view and not read yet (in the background) keeps it in what is saved of it.
+        @Test func aTabNotReadYetKeepsItsViewerInWhatIsSaved() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            tab.activePane.content.select(paths: [real(harness, "t.txt")])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let saved = try #require(tab.savedViewer(of: tab.activePane))
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            let copy = try #require(group.tabs.count == 2 ? group.tabs[1] : nil)
+            // At once, before its first read shows the file.
+            #expect(!copy.activePane.firstReadFinished)
+            #expect(copy.savedViewer(of: copy.activePane) == saved)
+        }
+
         // A passing look in a folder that keeps its own view comes back as a look over that view, not the view alone.
         @Test func aLookInAFolderWithItsOwnViewComesBackAsALook() async throws {
             let harness = try ExplorerHarness.windowless()

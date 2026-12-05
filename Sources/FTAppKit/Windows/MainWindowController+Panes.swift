@@ -258,6 +258,14 @@ extension MainWindowController {
 
     /// `paths` of the active pane go into the other pane's folder (the right-click menu's Copy and Move).
     func sendToOtherPane(_ sources: [String], copying: Bool) {
+        // Moved, a file's edits not saved in a Viewer view are asked about first.
+        if !copying, panes.contains(where: { viewerOfView(in: $0)?.isDirty == true }) {
+            return afterEdits(of: sources) { [weak self] in self?.sendToOtherPaneNow(sources, copying: copying) }
+        }
+        sendToOtherPaneNow(sources, copying: copying)
+    }
+
+    private func sendToOtherPaneNow(_ sources: [String], copying: Bool) {
         guard let other = otherPane, let destination = otherPaneDestination(other), let actions = writeActions else {
             return
         }

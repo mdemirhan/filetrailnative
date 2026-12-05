@@ -263,13 +263,13 @@
           },
           {
             "group": "photos",
-            "shortcut": "N",
-            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
+            "shortcut": "Shift+Left",
+            "description": "Extend the selection to the file before, or take back one added to the right"
           },
           {
             "group": "photos",
-            "shortcut": "Shift+Left",
-            "description": "Extend the selection to the file before, or take back one added to the right"
+            "shortcut": "N",
+            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
           },
           {
             "group": "photos",
@@ -1705,13 +1705,13 @@
           },
           {
             "group": "photos",
-            "shortcut": "N",
-            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
+            "shortcut": "Shift+Left",
+            "description": "Extend the selection to the file before, or take back one added to the right"
           },
           {
             "group": "photos",
-            "shortcut": "Shift+Left",
-            "description": "Extend the selection to the file before, or take back one added to the right"
+            "shortcut": "N",
+            "description": "Show the selected pictures together in the Viewer, or the lead alone again"
           },
           {
             "group": "photos",

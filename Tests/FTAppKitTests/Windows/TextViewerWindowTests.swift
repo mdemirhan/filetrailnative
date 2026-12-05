@@ -1539,7 +1539,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == b)
         }
 
-        /// A file shown in place is kept for the next launch as soon as it shows, and a file closed is gone from what
+        /// A file in the Viewer view is kept for the next launch as soon as it shows, and a file closed is gone from what
         /// the window keeps, so quitting right after doesn't bring it back.
         @Test func aViewerClosedIsNoLongerKeptForTheNextLaunch() async throws {
             let harness = try ExplorerHarness.windowless()

@@ -26,7 +26,11 @@ extension BrowserPane {
             changeOwnSettings { $0.pictureTools = tools }
             viewer?.settings = viewerSettings(tab.preferences)
         }
-        if let editing = keeps.viewerEditing { changeOwnSettings { $0.viewerEditing = editing } }
+        if let editing = keeps.viewerEditing {
+            changeOwnSettings { $0.viewerEditing = editing }
+            // The Viewer view open in it opens the next text that way.
+            viewer?.opensForEditing = editing
+        }
         if let follows = keeps.viewerFollows { setViewSize { $0.viewerFollows = follows } }
     }
 

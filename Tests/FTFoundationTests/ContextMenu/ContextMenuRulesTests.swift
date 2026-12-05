@@ -172,7 +172,11 @@ struct ContextMenuRulesTests {
     /// Make Alias is where Duplicate is, and not in the Trash.
     @Test func showOriginalIsForOneLinkAndMakeAliasWhereDuplicateIs() {
         let link = labels(subject(.content, [("/a/b alias", .alias)]), world())
-        #expect(link.prefix(4) == ["Open", "Open With", "Quick Look", "Show Original"])
+        // An alias is shown in the Viewer, its own pane's or the other's, as a card that goes to its original.
+        #expect(
+            link.prefix(6) == [
+                "Open", "Open With", "Open in Viewer", "Open in Other Pane", "Quick Look", "Show Original",
+            ])
         let linkToFile = labels(subject(.content, [("/a/b link", .symlinkFile)]), world(), editor: "TextEdit")
         #expect(linkToFile.contains("Show Original"))
         #expect(linkToFile.contains("Make Alias"))

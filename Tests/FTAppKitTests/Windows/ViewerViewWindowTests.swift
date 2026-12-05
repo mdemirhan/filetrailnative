@@ -247,6 +247,76 @@ extension ExplorerWindowlessTests {
             #expect(tab.shownViewMode == .viewer)
         }
 
+        // In Compare a click in the strip on what can't be the candidate (a folder, a text, the select) selects it
+        // alone, which ends Compare, as in Survey.
+        @Test func aClickInCompareOnWhatCantBeTheCandidateEndsIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.showsPicture })
+            tab.perform(.compare)
+            #expect(await waitUntil { viewer.isComparing })
+            tab.filmstripChose(try place("t.txt", harness, tab), click: .plain, in: pane)
+            #expect(await waitUntil { !viewer.isComparing && viewer.path == real(harness, "t.txt") })
+            #expect(pane.content.selection.paths == [real(harness, "t.txt")])
+        }
+
+        // ⇧→ begun on a folder's card goes on through the files, Survey showing at two pictures, and on: the run is
+        // the folder's, so the next ⇧→ adds the next picture.
+        @Test func shiftArrowFromAFolderKeepsGrowingSurvey() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "Gamma")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.shownCard == .folder })
+            // To note.txt, then p1, each shown before the next step; then p2 over p1, which shows Survey.
+            for name in ["note.txt", "p1.jpg"] {
+                #expect(tab.extendViewerSelection(forward: true, in: pane))
+                #expect(await waitUntil { viewer.path == real(harness, name) && viewer.file != nil })
+            }
+            #expect(await waitUntil { viewer.showsPicture })
+            #expect(tab.extendViewerSelection(forward: true, in: pane))
+            #expect(await waitUntil { viewer.isSurveying })
+            #expect(tab.extendViewerSelection(forward: true, in: pane))
+            let paths = Set(pane.content.selection.paths.map(NodePath.basename))
+            #expect(paths.isSuperset(of: ["p1.jpg", "p2.jpg", "p3.jpg"]), "\(paths)")
+            #expect(await waitUntil { viewer.pictures.survey?.paths.count == 3 })
+        }
+
+        // Move to Other Pane over a file with edits not saved in the Viewer view asks about them first: Cancel moves
+        // nothing.
+        @Test func movingAFileWithEditsAsksFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let text = real(harness, "t.txt")
+            pane.content.select(paths: [text])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            tab.sendToOtherPane([text], copying: false)
+            // With one pane there is nowhere to send it, so nothing is asked; with two, it is asked first.
+            #expect(tab.frontAlert == nil)
+            let other = tab.openSecondPane(at: real(harness, "Alpha"), reopening: false)
+            #expect(await waitUntil { other.loaded && !other.isNavigating })
+            tab.activate(pane)
+            tab.sendToOtherPane([text], copying: false)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(FileManager.default.fileExists(atPath: text) && viewer.isDirty)
+        }
+
         // MARK: Commands act on the selection
 
         // Move to Trash moves the selection to the Trash, as in any view, and the file after them shows.

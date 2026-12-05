@@ -97,8 +97,9 @@ extension MainWindowController {
 
     /// A link clicked in the Preview of `viewer`, the viewer of `pane`. A web page or an email address opens in the
     /// app the system has for it. A file is selected and shown at the heading the link names, its own folder opened
-    /// first if it is in another, a step of Back; a Viewer view following the other pane stops following it. A folder opens in the pane as a step of Back, and a package is selected in its folder, never
-    /// opened. One that isn't there says so. A file with edits not saved is asked about first.
+    /// first if it is in another, a step of Back; a Viewer view following the other pane stops following it. A folder
+    /// opens in the pane as a step of Back, and a package is selected in its folder, never opened. One that isn't there
+    /// says so, as does one the folder doesn't show. A file with edits not saved is asked about first.
     func openLink(_ link: MarkdownLink, from viewer: TextViewerController, in pane: BrowserPane) {
         switch link {
         case .heading:
@@ -138,9 +139,18 @@ extension MainWindowController {
             guard await navigate(to: parent), activePane === pane, viewerOfView(in: pane) === viewer else { return }
         }
         viewer.follows = false
-        guard pane.content.listedEntry(at: path) != nil else { return }
+        guard pane.content.listedEntry(at: path) != nil else { return showLinkNotShown(path) }
         viewer.show(path, focus: true, heading: heading)
         pane.content.select(paths: [path])
+    }
+
+    /// The file a link leads to is there, but the folder doesn't list it: hidden, or a sidecar folded into its picture.
+    private func showLinkNotShown(_ path: String) {
+        showNotice(
+            title: "The Linked File Isn\u{2019}t Shown",
+            message:
+                "\u{201C}\(NodePath.basename(path))\u{201D} is in this folder, but the folder doesn\u{2019}t show it: it is hidden, or a sidecar shown with its picture."
+        )
     }
 
     private func showLinkMissing(_ path: String) {
@@ -204,7 +214,9 @@ extension MainWindowController {
             if let viewer = self.viewerOfView(in: target), viewer.isDirty, !Self.isShown(item, in: viewer) {
                 guard await viewer.confirmLeave(), self.panes.contains(where: { $0 === target }) else { return }
             }
-            self.selectInViewerView(item, of: target, missing: { NSSound.beep() }) {
+            // A Viewer view there already stays over the folder's own view, as for Follow.
+            let keeps = self.viewerOfView(in: target) != nil
+            self.selectInViewerView(item, of: target, keepsViewer: keeps, missing: { NSSound.beep() }) {
                 [weak self, weak target, weak source] in
                 guard let self, let target else { return }
                 self.enterViewerView(target)
@@ -221,12 +233,13 @@ extension MainWindowController {
     /// for a pane that didn't arrive (Cancel to the edits' question, a folder that couldn't be read). `following`: its
     /// Viewer view stays over a folder's own view there (`BrowserPane.viewerStaysIn`).
     private func selectInViewerView(
-        _ path: String, of pane: BrowserPane, following: Bool = false, missing: (() -> Void)? = nil,
-        then: (() -> Void)? = nil
+        _ path: String, of pane: BrowserPane, following: Bool = false, keepsViewer: Bool = false,
+        missing: (() -> Void)? = nil, then: (() -> Void)? = nil
     ) {
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
         if !samePath(folder, pane.shownFolderPath) || pane.searchRootPath != nil {
             var history = HistoryMove.push
+            if keepsViewer { pane.viewerStaysIn = DiskPath(folder) }
             if following {
                 pane.viewerStaysIn = DiskPath(folder)
                 if pane.followedTo == DiskPath(pane.folderPath), pane.searchRootPath == nil { history = .replace }
@@ -238,7 +251,7 @@ extension MainWindowController {
         pane.whenNavigationSettles { [weak self, weak pane] in
             // Arrived or not (Cancel to the edits' question, a folder that couldn't be read): a later navigation there
             // is another's.
-            if following { pane?.viewerStaysIn = nil }
+            if following || keepsViewer { pane?.viewerStaysIn = nil }
             guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
                 samePath(folder, pane.shownFolderPath)
             else { return }
@@ -246,6 +259,8 @@ extension MainWindowController {
                 missing?()
                 return
             }
+            // Following, an item the pane's filters hide leaves the pane on its own selection, its filters kept.
+            if following, pane.content.position(of: path) == nil { return }
             pane.content.select(paths: [path])
             then?()
         }
@@ -823,7 +838,8 @@ extension MainWindowController {
         guard let viewer = pane.viewer else { return nil }
         // Search results aren't brought back: nor is the Viewer view over them, whose file the folder may not list.
         if viewerOfView(in: pane) === viewer, pane.searchStore?.showsResults == true { return nil }
-        guard viewer.path != nil else { return nil }
+        // Come back and not read yet (a tab in the background): as it came back.
+        guard viewer.path != nil else { return pane.viewerComingBack }
         return ViewerPreference(
             follows: viewer.follows, path: viewer.path, preview: viewer.showsPreview, editing: viewer.isEditing,
             before: pane.viewBeforeViewer)
@@ -841,11 +857,14 @@ extension MainWindowController {
             }
         }
         // A file an earlier version showed beside the other pane, in another folder than the pane's own: the pane goes
-        // to it.
+        // to it once it has read its own folder, the Viewer view staying over the other folder's own view.
         if let path = saved.path, let folder = ExplorerTabs.parentDirectoryPath(path),
             !samePath(folder, pane.folderPath)
         {
-            selectInViewerView(path, of: pane)
+            pane.whenFirstReadFinished { [weak self, weak pane] _ in
+                guard let self, let pane, self.panes.contains(where: { $0 === pane }) else { return }
+                self.selectInViewerView(path, of: pane, keepsViewer: true)
+            }
         }
     }
 
@@ -856,13 +875,19 @@ extension MainWindowController {
         if pane.shownViewMode != .viewer {
             pane.viewBeforeViewer = saved.before ?? pane.shownViewMode
             pane.showViewerPassing()
-            // A folder's own view, met as the pane first reads it, leaves the look as it was saved.
-            if !pane.firstReadFinished {
-                pane.viewerStaysIn = DiskPath(pane.folderPath)
-                pane.whenFirstReadFinished { [weak pane] _ in pane?.viewerStaysIn = nil }
-            }
         } else if let before = saved.before {
             pane.viewBeforeViewer = before
+        }
+        // A folder's own view, met as the pane first reads it, leaves the Viewer view as it was saved, chosen or a look.
+        if !pane.firstReadFinished {
+            let folder = DiskPath(pane.folderPath)
+            pane.viewerStaysIn = folder
+            pane.viewerComingBack = saved
+            pane.whenFirstReadFinished { [weak pane] _ in
+                guard let pane else { return }
+                if pane.viewerStaysIn == folder { pane.viewerStaysIn = nil }
+                pane.viewerComingBack = nil
+            }
         }
         guard let path = saved.path else { return }
         // The file read or edited as it was; the files after it as the pane's own choice has them, which its saved

@@ -106,7 +106,7 @@ extension MainWindowController {
             // Move To says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return true }
-            chooseMoveDestination(for: paths, actions)
+            afterEdits(of: paths) { [weak self] in self?.chooseMoveDestination(for: paths, actions) }
         case .renameSelection:
             // One item in its row; several in the Rename sheet.
             renameSelected()
@@ -148,7 +148,7 @@ extension MainWindowController {
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
                     homePath: actions.session.coordinator.homePath)
             else { return true }
-            Task { _ = await actions.newFolderWithSelection(paths, in: target) }
+            afterEdits(of: paths) { Task { _ = await actions.newFolderWithSelection(paths, in: target) } }
         case .pasteAsFile:
             // Into the folder on screen, whatever is selected and whichever pane has the keyboard, as New Folder.
             guard let target = pasteAsFileTargetPath(actions) else { return true }
@@ -165,7 +165,7 @@ extension MainWindowController {
                 NSSound.beep()
                 return true
             }
-            Task { _ = await actions.deleteImmediately(paths) }
+            afterEdits(of: paths) { Task { _ = await actions.deleteImmediately(paths) } }
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .undo, .redo:
@@ -317,7 +317,7 @@ extension MainWindowController {
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
                     homePath: actions.session.coordinator.homePath)
             else { return }
-            Task { _ = await actions.newFolderWithSelection(paths, in: target) }
+            afterEdits(of: paths) { Task { _ = await actions.newFolderWithSelection(paths, in: target) } }
         case .pasteAsFile:
             // The background's menu: the folder on screen.
             guard let target = pasteAsFileTargetPath(actions) else { return }
@@ -332,13 +332,13 @@ extension MainWindowController {
         case .trash:
             trash(paths, actions, askFirst: subject.surface == .treeFolder)
         case .deleteImmediately:
-            Task { _ = await actions.deleteImmediately(paths) }
+            afterEdits(of: paths) { Task { _ = await actions.deleteImmediately(paths) } }
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .move:
             // Says so as soon as chosen, not after a folder was chosen.
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return }
-            openMoveDialog(paths, actions)
+            afterEdits(of: paths) { [weak self] in self?.openMoveDialog(paths, actions) }
         case .duplicate:
             duplicateFromMenu(subject, actions)
         case .makeAlias:
@@ -582,6 +582,21 @@ extension MainWindowController {
     /// Moves `paths` to the Trash. A file the Viewer view shows with edits not saved among them is asked about first,
     /// and Cancel keeps it all; the Viewer then goes on to the file that takes their place, as the list's selection
     /// does.
+    /// What moves `paths` elsewhere or deletes them for good (Move to…, Move to Other Pane, New Folder with Selection,
+    /// Delete Immediately) asks first about the edits not saved of a file a Viewer view shows among them, as Move to
+    /// Trash does: `action` runs after Save or Don't Save, nothing after Cancel.
+    func afterEdits(of paths: [String], _ action: @escaping () -> Void) {
+        let edited = panes.lazy.compactMap { self.viewerOfView(in: $0) }.first { viewer in
+            guard viewer.isDirty, let shown = viewer.path else { return false }
+            return paths.contains { samePath($0, shown) }
+        }
+        guard let edited else { return action() }
+        Task {
+            guard await edited.confirmLeave() else { return }
+            action()
+        }
+    }
+
     func trash(_ paths: [String], _ actions: WindowWriteActions, askFirst: Bool = false) {
         let pane = activePane
         guard let viewer = viewerOfView(in: pane), viewer.isDirty, let shown = viewer.path,
