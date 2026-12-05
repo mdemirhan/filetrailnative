@@ -41,10 +41,27 @@ struct FilmstripItem: Equatable {
 /// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
 /// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
 final class FilmstripView: NSView {
-    static let height: CGFloat = 84
     static let place: CGFloat = 64
     static let gap: CGFloat = 6
     static let inset: CGFloat = 10
+    /// The room above and below a place.
+    static let padding: CGFloat = 5
+    /// The line along its top.
+    static let border: CGFloat = 1
+    static let height: CGFloat = border + padding + place + padding
+
+    /// Where the tags go on `drawn`, what a place draws: its top right corner, on a dark backdrop, as Preview Grid
+    /// puts them. `count` tags.
+    static func tagBackdrop(on drawn: NSRect, count: Int) -> NSRect {
+        let width = TagDotsView.width(count: count) + tagPadding * 2
+        let height = TagDotsView.diameter + tagPadding * 2
+        return NSRect(x: drawn.maxX - tagInset - width, y: drawn.minY + tagInset, width: width, height: height)
+    }
+
+    /// Between the tags' backdrop and the corner of what is drawn.
+    static let tagInset: CGFloat = 3
+    /// Between the tags and the edge of their backdrop.
+    static let tagPadding: CGFloat = 3
 
     /// A file was clicked: its place in `items`, and how.
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
@@ -179,7 +196,7 @@ final class FilmstripView: NSView {
 
     private func layoutStrip() {
         let width = Self.inset * 2 + CGFloat(strip.items.count) * (Self.place + Self.gap) - Self.gap
-        strip.frame = NSRect(x: 0, y: 0, width: max(width, scroll.bounds.width), height: Self.height)
+        strip.frame = NSRect(x: 0, y: 0, width: max(width, scroll.bounds.width), height: Self.height - Self.border)
         strip.needsDisplay = true
     }
 
@@ -235,7 +252,7 @@ final class FilmstripView: NSView {
 
     override func layout() {
         super.layout()
-        scroll.frame = NSRect(x: 0, y: 1, width: bounds.width, height: bounds.height - 1)
+        scroll.frame = NSRect(x: 0, y: Self.border, width: bounds.width, height: bounds.height - Self.border)
         layoutStrip()
         if centersOnLayout { centerCurrent() }
         // The previews of the places on screen are asked for once the strip has its size: shown first before it had
@@ -250,7 +267,7 @@ final class FilmstripView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         ChromeColors.color(infoTheme.palette.borderLight).setFill()
-        NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: Self.border).fill()
     }
 
     /// The places of `count` that `shown`, a part of the strip, shows, and a screen's width either side: none past
@@ -270,6 +287,12 @@ final class FilmstripView: NSView {
         get { strip.iconStore }
         set { strip.iconStore = newValue }
     }
+
+    /// The place at `index`, in this view's coordinates, for a test.
+    func placeRect(of index: Int) -> NSRect { strip.convert(strip.rect(of: index), to: self) }
+
+    /// The part of this view its strip shows, under the line along its top, for a test.
+    var shownRect: NSRect { scroll.convert(scroll.contentView.frame, to: self) }
 
     /// What the place at `index` draws now, for a test.
     func drawnPicture(at index: Int) -> NSImage { strip.picture(of: strip.items[index]) }
@@ -326,7 +349,7 @@ private final class FilmstripStrip: NSView {
     func retag(_ changes: [(index: Int, colors: [FinderTagColor])]) {
         for change in changes where items.indices.contains(change.index) {
             tags[change.index] = change.colors
-            setNeedsDisplay(rect(of: change.index).insetBy(dx: -2, dy: -14))
+            setNeedsDisplay(rect(of: change.index).insetBy(dx: -2, dy: -2))
         }
     }
 
@@ -358,8 +381,7 @@ private final class FilmstripStrip: NSView {
     func rect(of index: Int) -> NSRect {
         NSRect(
             x: FilmstripView.inset + CGFloat(index) * (FilmstripView.place + FilmstripView.gap),
-            y: (FilmstripView.height - FilmstripView.place) / 2 - 2, width: FilmstripView.place,
-            height: FilmstripView.place)
+            y: FilmstripView.padding, width: FilmstripView.place, height: FilmstripView.place)
     }
 
     /// The places on screen, and a screen's width either side: what the strip's scroll view shows of it, which is
@@ -465,15 +487,18 @@ private final class FilmstripStrip: NSView {
                 edge.stroke()
             }
             let tagColors = tags[index] ?? item.tagColors
-            // The dots are round, so drawn in the flipped strip they look as they would upright.
+            // On the picture's corner, as Preview Grid's. The dots are round, so drawn in the flipped strip they look
+            // as they would upright.
             if !tagColors.isEmpty,
                 let dots = TagDotsView.picture(
                     tagColors, scale: window?.backingScaleFactor ?? 2, appearance: effectiveAppearance)
             {
-                let width = TagDotsView.width(count: tagColors.count)
-                let at = NSRect(
-                    x: place.midX - width / 2, y: place.maxY + 3, width: width, height: TagDotsView.diameter)
-                NSGraphicsContext.current?.cgContext.draw(dots, in: at)
+                let backdrop = FilmstripView.tagBackdrop(on: drawn, count: tagColors.count)
+                NSColor.black.withAlphaComponent(0.35).setFill()
+                NSBezierPath(roundedRect: backdrop, xRadius: backdrop.height / 2, yRadius: backdrop.height / 2).fill()
+                let padding = FilmstripView.tagPadding
+                NSGraphicsContext.current?.cgContext.draw(
+                    dots, in: backdrop.insetBy(dx: padding, dy: padding))
             }
         }
     }
