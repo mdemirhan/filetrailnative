@@ -1,20 +1,76 @@
 import Foundation
 
-/// The settings a folder's view can keep (View ▸ Folder View), in the order Folder View Options lists them: the six
-/// of the view on screen, then the Viewer's own, which shows over every view.
+/// The settings a folder's view can keep (View ▸ Folder View), in the order Folder View Options lists them: the view
+/// (with the one the Viewer closes to, where it is the Viewer), the three that hold in every view, then each view's
+/// own options in the toolbar's order: the Icons view's icon size, the List's columns, the Compact List's column width,
+/// each preview view's size with its captions, background and sidecars, and the Viewer's.
 public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
-    case view, groupBy, sort, foldersFirst, columns, size, viewer
+    case view, groupBy, sort, foldersFirst, icons, columns, compactList, previewGrid, previewRows, viewer
 
-    /// What Folder View Options calls it, and the unsaved changes popover.
+    /// What the Folder Views list tags it with.
     public var label: String {
         switch self {
         case .view: "View"
         case .groupBy: "Group By"
         case .sort: "Sort"
         case .foldersFirst: "Folders First"
+        case .icons: "Icons"
         case .columns: "Columns"
-        case .size: "Size"
+        case .compactList: "Compact List"
+        case .previewGrid: "Preview Grid"
+        case .previewRows: "Preview Rows"
         case .viewer: "Viewer"
+        }
+    }
+
+    /// Each view's own options, one setting a view, in the toolbar's order of the views.
+    public static let eachView: [FolderViewSetting] = [
+        .icons, .columns, .compactList, .previewGrid, .previewRows, .viewer,
+    ]
+
+    /// The view whose own options it is; nil for the settings of every view.
+    public var ownView: ExplorerViewMode? {
+        switch self {
+        case .view, .groupBy, .sort, .foldersFirst: nil
+        case .icons: .icons
+        case .columns: .details
+        case .compactList: .list
+        case .previewGrid: .previewGrid
+        case .previewRows: .previewRows
+        case .viewer: .viewer
+        }
+    }
+
+    /// The view's own options of `mode`.
+    public static func options(of mode: ExplorerViewMode) -> FolderViewSetting {
+        switch mode {
+        case .icons: .icons
+        case .details: .columns
+        case .list: .compactList
+        case .previewGrid: .previewGrid
+        case .previewRows: .previewRows
+        case .viewer: .viewer
+        }
+    }
+
+    /// The size it keeps; nil for a setting that keeps none (the List's are its columns' widths).
+    public var size: ViewSizeKind? {
+        switch self {
+        case .icons: .icons
+        case .compactList: .compactList
+        case .previewGrid: .previewGrid
+        case .previewRows: .previewRows
+        case .view, .groupBy, .sort, .foldersFirst, .columns, .viewer: nil
+        }
+    }
+
+    /// The setting that keeps `size`.
+    public init(_ size: ViewSizeKind) {
+        switch size {
+        case .icons: self = .icons
+        case .compactList: self = .compactList
+        case .previewGrid: self = .previewGrid
+        case .previewRows: self = .previewRows
         }
     }
 }
@@ -81,6 +137,13 @@ public struct FolderViewColumns: Codable, Equatable, Sendable {
         self.widths = widths
     }
 
+    /// As the List shows them: the columns shown in their order, and every width. A hidden column's place shows
+    /// nowhere (one shown again takes its standard place among those shown), so two that differ only in it look the
+    /// same, and the one isn't a change of the other.
+    public var asShown: FolderViewColumns {
+        FolderViewColumns(visibility: visibility, order: order.filter { visibility[$0] }, widths: widths)
+    }
+
     /// Read column by column, as the app's own columns are: a column the file doesn't have (one added since it was
     /// written) is as it first is, and one the app doesn't know is passed over, so a new column costs no folder the
     /// columns it keeps.
@@ -121,8 +184,9 @@ private struct FolderViewFileKey: CodingKey {
     init?(intValue: Int) { nil }
 }
 
-/// The views' sizes, and each preview view's captions and sidecar files: kept together, as Make Bigger changes the one
-/// of the view on screen.
+/// Every view's size, and each preview view's captions, background and sidecar files, as a pane has them all. A folder's
+/// view and a tab view keep each view's apart (`ViewSizesKeeps`); one written before December 2026 kept these whole,
+/// and is read as keeping each view's.
 public struct FolderViewSizes: Codable, Equatable, Sendable {
     public var iconSize: Int
     public var compactListWidth: Int
@@ -150,6 +214,11 @@ public struct FolderViewSizes: Codable, Equatable, Sendable {
         self.previewLooks = previewLooks
         self.previewSidecars = previewSidecars
     }
+
+    /// Every view's as it first is.
+    public static let defaults = FolderViewSizes(
+        iconSize: ViewSizeKind.icons.defaultValue, compactListWidth: ViewSizeKind.compactList.defaultValue,
+        previewSizes: .defaults)
 
     /// Read size by size, each checked as the app's own sizes are; one the file doesn't have is as it first is. An
     /// earlier build's count of previews at a time is read as a size, one Previews size saved before each layout had
@@ -204,7 +273,7 @@ public struct FolderViewSizes: Codable, Equatable, Sendable {
 }
 
 /// One view's own size: the Icons view's icon size, the Compact List's column width, a preview view's size (with its
-/// captions and sidecar files). A tab view keeps each apart; a folder's view keeps them together. (The List's are its
+/// captions, background and sidecar files). A folder's view and a tab view keep each apart. (The List's are its
 /// columns' widths.)
 public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
     case icons, compactList, previewGrid, previewRows
@@ -319,8 +388,8 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
     }
 }
 
-/// The views' sizes a tab view keeps, each only if kept: nil follows the pane. Each preview view's size is kept with its
-/// captions and sidecar files.
+/// The views' sizes a folder's view or a tab view keeps, each only if kept: nil follows the pane. Each preview view's
+/// size is kept with its captions, background and sidecar files.
 public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     public var iconSize: Int?
     public var compactListWidth: Int?
@@ -427,27 +496,69 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         }
         return next
     }
+
+    /// `preferences` with the ones kept here in place of theirs: what a view shows of them.
+    public func applied(to preferences: AppPreferences) -> AppPreferences {
+        var next = preferences
+        if let iconSize { next.iconSize = iconSize }
+        if let compactListWidth { next.compactListWidth = compactListWidth }
+        for layout in PreviewsLayout.allCases {
+            guard let kept = self[layout] else { continue }
+            next.previewPointSizes[layout] = kept.size
+            next.previewLooks[layout] = kept.look
+            next.previewSidecars[layout] = kept.sidecars
+        }
+        return next
+    }
+
+    /// `other` with the ones kept here in place of its own.
+    public func applied(to other: ViewSizesKeeps) -> ViewSizesKeeps {
+        var next = other
+        for size in kept { next.take(size, from: self) }
+        return next
+    }
+
+    /// Takes `size` from `other`: kept there, kept here with its value; not kept there, not kept here.
+    public mutating func take(_ size: ViewSizeKind, from other: ViewSizesKeeps) {
+        switch size {
+        case .icons: iconSize = other.iconSize
+        case .compactList: compactListWidth = other.compactListWidth
+        case .previewGrid: previewGrid = other.previewGrid
+        case .previewRows: previewRows = other.previewRows
+        }
+    }
 }
 
-/// What a folder's view keeps: a setting that is nil is not kept, and follows the pane.
+/// What a folder's view keeps: a setting that is nil is not kept, and follows the pane. Each view's size is kept apart
+/// (`sizes`), a view's not kept following the pane.
 public struct FolderViewKeeps: Codable, Equatable, Sendable {
-    public var view: ExplorerViewMode?
+    /// The view; set with `setView`, which keeps the view the Viewer closes to with it.
+    public private(set) var view: ExplorerViewMode?
+    /// Where the view is the Viewer, the view it closes to (Esc, Close Viewer): never the Viewer, and nil with any other
+    /// view. Kept with the view.
+    public private(set) var viewerClosesTo: ExplorerViewMode?
     public var groupBy: GroupByPreference?
     /// Whether the groups are in the reverse of their order; kept with the grouping, and written only when they are.
     public var groupReversed: Bool?
     public var sort: FolderViewSort?
     public var foldersFirst: Bool?
     public var columns: FolderViewColumns?
-    public var size: FolderViewSizes?
+    /// The Icons view's icon size, the Compact List's column width and each preview view's size with its captions,
+    /// background and sidecars, each kept on its own.
+    public var sizes: ViewSizesKeeps
     /// The Viewer's background and sidecars, Read or Edit and picture tools, whatever view the folder shows in.
     public var viewer: ViewerKeeps?
 
+    /// The view the Viewer closes to where none is said: List, as a Viewer view with no view before it closes to.
+    public static let viewerClosesToFirst = ExplorerViewMode.details
+
     public init(
-        view: ExplorerViewMode? = nil, groupBy: GroupByPreference? = nil, groupReversed: Bool = false,
-        sort: FolderViewSort? = nil, foldersFirst: Bool? = nil, columns: FolderViewColumns? = nil,
-        size: FolderViewSizes? = nil, viewer: ViewerKeeps? = nil
+        view: ExplorerViewMode? = nil, viewerClosesTo: ExplorerViewMode? = nil, groupBy: GroupByPreference? = nil,
+        groupReversed: Bool = false, sort: FolderViewSort? = nil, foldersFirst: Bool? = nil,
+        columns: FolderViewColumns? = nil, sizes: ViewSizesKeeps = ViewSizesKeeps(), viewer: ViewerKeeps? = nil
     ) {
         self.view = view
+        self.viewerClosesTo = Self.closesTo(view, viewerClosesTo)
         // Folder is search results' own: a folder's view can't keep it.
         self.groupBy = groupBy?.isForFolders == false ? nil : groupBy
         // No groups have no order: a Reverse left on from the last grouping is not a setting of its own.
@@ -455,28 +566,77 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         self.sort = sort
         self.foldersFirst = foldersFirst
         self.columns = columns
-        self.size = size
+        self.sizes = sizes
         self.viewer = viewer
+    }
+
+    /// The view the Viewer closes to, with `view`: one of the other views where `view` is the Viewer (`closesTo`, or
+    /// List where it is none or the Viewer itself), and none with any other view.
+    private static func closesTo(_ view: ExplorerViewMode?, _ closesTo: ExplorerViewMode?) -> ExplorerViewMode? {
+        guard view == .viewer else { return nil }
+        guard let closesTo, closesTo != .viewer else { return viewerClosesToFirst }
+        return closesTo
+    }
+
+    /// `view` kept, or not (nil). Into the Viewer, it closes to `closesTo` where one is given, else to the one it
+    /// closed to already, else to List; out of it, to none.
+    public mutating func setView(_ view: ExplorerViewMode?, closingTo closesTo: ExplorerViewMode? = nil) {
+        let given = closesTo == .viewer ? nil : closesTo
+        viewerClosesTo = Self.closesTo(view, given ?? viewerClosesTo)
+        self.view = view
+    }
+
+    /// The view the Viewer closes to, where the view is the Viewer; with any other view, nothing changes.
+    public mutating func setViewerClosesTo(_ closesTo: ExplorerViewMode) {
+        guard view == .viewer, closesTo != .viewer else { return }
+        viewerClosesTo = closesTo
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case view, viewerClosesTo, groupBy, groupReversed, sort, foldersFirst, columns, sizes, viewer
+        /// Every view's size in one, kept whole, in a file written before December 2026 (`FolderViewSizes`).
+        case size
     }
 
     /// Each setting is read on its own: one that can't be read (a view or a field the app doesn't know) is not
     /// kept, and the others are.
     /// The one Previews view of an earlier file is Preview Grid or Preview Rows by the layout its size kept
-    /// (`previewLook`'s `layout`).
+    /// (`previewLook`'s `layout`). An earlier file's sizes, kept whole, are each view's kept.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let layout = (try? container.decode(JSONNode.self, forKey: .size))?.object?["previewLook"]?.object?["layout"]
+        let sizes =
+            container.contains(.sizes)
+            ? (try? container.decode(ViewSizesKeeps.self, forKey: .sizes))
+            : (try? container.decode(FolderViewSizes.self, forKey: .size)).map { ViewSizesKeeps($0) }
         self.init(
             view: (try? container.decode(String.self, forKey: .view)).flatMap {
                 ExplorerViewMode(saved: $0, layout: layout?.string)
+            },
+            viewerClosesTo: (try? container.decode(String.self, forKey: .viewerClosesTo)).flatMap {
+                ExplorerViewMode(saved: $0)
             },
             groupBy: try? container.decode(GroupByPreference.self, forKey: .groupBy),
             groupReversed: (try? container.decode(Bool.self, forKey: .groupReversed)) ?? false,
             sort: try? container.decode(FolderViewSort.self, forKey: .sort),
             foldersFirst: try? container.decode(Bool.self, forKey: .foldersFirst),
             columns: try? container.decode(FolderViewColumns.self, forKey: .columns),
-            size: try? container.decode(FolderViewSizes.self, forKey: .size),
+            sizes: sizes ?? ViewSizesKeeps(),
             viewer: try? container.decode(ViewerKeeps.self, forKey: .viewer))
+    }
+
+    /// What is kept, and nothing else: the sizes only where one is.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(view, forKey: .view)
+        try container.encodeIfPresent(viewerClosesTo, forKey: .viewerClosesTo)
+        try container.encodeIfPresent(groupBy, forKey: .groupBy)
+        try container.encodeIfPresent(groupReversed, forKey: .groupReversed)
+        try container.encodeIfPresent(sort, forKey: .sort)
+        try container.encodeIfPresent(foldersFirst, forKey: .foldersFirst)
+        try container.encodeIfPresent(columns, forKey: .columns)
+        if !sizes.isEmpty { try container.encode(sizes, forKey: .sizes) }
+        try container.encodeIfPresent(viewer, forKey: .viewer)
     }
 
     public var isEmpty: Bool { kept.isEmpty }
@@ -491,7 +651,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         case .sort: sort != nil
         case .foldersFirst: foldersFirst != nil
         case .columns: columns != nil
-        case .size: size != nil
+        case .icons, .compactList, .previewGrid, .previewRows: setting.size.map(sizes.keeps) == true
         case .viewer: viewer != nil
         }
     }
@@ -499,14 +659,17 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
     /// Takes `setting` from `other`: kept there, kept here with its value; not kept there, not kept here.
     public mutating func take(_ setting: FolderViewSetting, from other: FolderViewKeeps) {
         switch setting {
-        case .view: view = other.view
+        case .view:
+            view = other.view
+            viewerClosesTo = other.viewerClosesTo
         case .groupBy:
             groupBy = other.groupBy
             groupReversed = other.groupReversed
         case .sort: sort = other.sort
         case .foldersFirst: foldersFirst = other.foldersFirst
         case .columns: columns = other.columns
-        case .size: size = other.size
+        case .icons, .compactList, .previewGrid, .previewRows:
+            if let size = setting.size { sizes.take(size, from: other.sizes) }
         case .viewer: viewer = other.viewer
         }
     }
@@ -515,14 +678,17 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         take(setting, from: FolderViewKeeps())
     }
 
-    /// The settings kept here or in `other` that differ: kept in one only, or with another value.
+    /// The settings kept here or in `other` that differ: kept in one only, or with another value, as it shows (the
+    /// List's columns as `FolderViewColumns.asShown` has them).
     public func differences(from other: FolderViewKeeps) -> [FolderViewSetting] {
         FolderViewSetting.allCases.filter { setting in
             guard keeps(setting) || other.keeps(setting) else { return false }
             var mine = FolderViewKeeps()
             mine.take(setting, from: self)
+            mine.columns = mine.columns?.asShown
             var theirs = FolderViewKeeps()
             theirs.take(setting, from: other)
+            theirs.columns = theirs.columns?.asShown
             return mine != theirs
         }
     }

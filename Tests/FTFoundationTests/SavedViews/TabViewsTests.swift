@@ -7,7 +7,7 @@ import Testing
 struct TabViewsTests {
     static func pane(_ folder: String?, view: ExplorerViewMode = .icons) -> PaneState {
         var settings = PaneViewResolutionGoldenTests.carried
-        settings.view = view
+        settings.setView(view)
         return PaneState(folder: folder, settings: settings)
     }
 
@@ -185,10 +185,11 @@ struct TabViewsTests {
         let keeps = TabViewKeeps(
             pane: PaneKeeps(sizes: ViewSizesKeeps(iconSize: 112)))
         let applied = Self.apply(keeps, tab)
-        let before = tab.panes[0].settings.size
-        #expect(applied.tab.panes[0].settings.size?.iconSize == 112)
-        #expect(applied.tab.panes[0].settings.size?.compactListWidth == before?.compactListWidth)
-        #expect(applied.tab.panes[0].settings.size?.previewSizes == before?.previewSizes)
+        let before = tab.panes[0].settings.sizes
+        #expect(applied.tab.panes[0].settings.sizes.iconSize == 112)
+        #expect(applied.tab.panes[0].settings.sizes.compactListWidth == before.compactListWidth)
+        #expect(applied.tab.panes[0].settings.sizes.previewGrid == before.previewGrid)
+        #expect(applied.tab.panes[0].settings.sizes.previewRows == before.previewRows)
     }
 
     @Test func aDividerIsKeptWithinWhatADragAllows() {

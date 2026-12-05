@@ -44,10 +44,10 @@ struct SharedSettingChanges: Equatable {
     var columnWidths: [DetailColumnKey: Change<Int>] = [:]
     var iconSize: Change<Int>?
     var compactListWidth: Change<Int>?
-    /// The Previews view's sizes, each layout's.
+    /// Each preview view's size, captions and background, and sidecars.
     var previewSizes: [PreviewsLayout: Change<Int>] = [:]
-    var previewLooks: Change<PreviewLooks>?
-    var previewSidecars: Change<PreviewSidecars>?
+    var previewLooks: [PreviewsLayout: Change<PreviewLook>] = [:]
+    var previewSidecars: [PreviewsLayout: Change<SidecarMode>] = [:]
     /// The Viewer's own background and sidecar choice.
     var viewerBackground: Change<PictureBackground>?
     var viewerSidecars: Change<SidecarMode>?
@@ -79,9 +79,11 @@ struct SharedSettingChanges: Equatable {
         for layout in PreviewsLayout.allCases {
             previewSizes[layout] = Self.noted(
                 previewSizes[layout], before.previewPointSizes[layout], after.previewPointSizes[layout])
+            previewLooks[layout] = Self.noted(
+                previewLooks[layout], before.previewLooks[layout], after.previewLooks[layout])
+            previewSidecars[layout] = Self.noted(
+                previewSidecars[layout], before.previewSidecars[layout], after.previewSidecars[layout])
         }
-        previewLooks = Self.noted(previewLooks, before.previewLooks, after.previewLooks)
-        previewSidecars = Self.noted(previewSidecars, before.previewSidecars, after.previewSidecars)
         viewerBackground = Self.noted(viewerBackground, before.viewerBackground, after.viewerBackground)
         viewerSidecars = Self.noted(viewerSidecars, before.viewerSidecars, after.viewerSidecars)
         viewerEditing = Self.noted(
@@ -103,19 +105,28 @@ struct SharedSettingChanges: Equatable {
         return next
     }
 
-    /// `now` with the sizes the pane changed as they were before, where they are still as it left them.
-    func sizesPutBack(in now: AppPreferences) -> AppPreferences {
+    /// `now` with `size` as it was before the pane changed it (a preview view's with its captions, background and
+    /// sidecars), each part only where it is still as the pane left it.
+    func sizePutBack(_ size: ViewSizeKind, in now: AppPreferences) -> AppPreferences {
         var next = now
-        if let iconSize, now.iconSize == iconSize.after { next.iconSize = iconSize.before }
-        if let compactListWidth, now.compactListWidth == compactListWidth.after {
-            next.compactListWidth = compactListWidth.before
-        }
-        for (layout, change) in previewSizes where now.previewPointSizes[layout] == change.after {
-            next.previewPointSizes[layout] = change.before
-        }
-        if let previewLooks, now.previewLooks == previewLooks.after { next.previewLooks = previewLooks.before }
-        if let previewSidecars, now.previewSidecars == previewSidecars.after {
-            next.previewSidecars = previewSidecars.before
+        switch size {
+        case .icons:
+            if let iconSize, now.iconSize == iconSize.after { next.iconSize = iconSize.before }
+        case .compactList:
+            if let compactListWidth, now.compactListWidth == compactListWidth.after {
+                next.compactListWidth = compactListWidth.before
+            }
+        case .previewGrid, .previewRows:
+            guard let layout = size.previewsLayout else { break }
+            if let change = previewSizes[layout], now.previewPointSizes[layout] == change.after {
+                next.previewPointSizes[layout] = change.before
+            }
+            if let change = previewLooks[layout], now.previewLooks[layout] == change.after {
+                next.previewLooks[layout] = change.before
+            }
+            if let change = previewSidecars[layout], now.previewSidecars[layout] == change.after {
+                next.previewSidecars[layout] = change.before
+            }
         }
         return next
     }
@@ -148,8 +159,8 @@ struct SharedSettingChanges: Equatable {
         if let iconSize, now.iconSize != iconSize.after { self.iconSize = nil }
         if let compactListWidth, now.compactListWidth != compactListWidth.after { self.compactListWidth = nil }
         previewSizes = previewSizes.filter { now.previewPointSizes[$0.key] == $0.value.after }
-        if let previewLooks, now.previewLooks != previewLooks.after { self.previewLooks = nil }
-        if let previewSidecars, now.previewSidecars != previewSidecars.after { self.previewSidecars = nil }
+        previewLooks = previewLooks.filter { now.previewLooks[$0.key] == $0.value.after }
+        previewSidecars = previewSidecars.filter { now.previewSidecars[$0.key] == $0.value.after }
         if let viewerBackground, now.viewerBackground != viewerBackground.after { self.viewerBackground = nil }
         if let viewerSidecars, now.viewerSidecars != viewerSidecars.after { self.viewerSidecars = nil }
         if let viewerEditing, now.textViewerSettings.opensForEditing != viewerEditing.after {
@@ -164,12 +175,16 @@ struct SharedSettingChanges: Equatable {
         columnWidths = [:]
     }
 
-    mutating func forgetSizes() {
-        iconSize = nil
-        compactListWidth = nil
-        previewSizes = [:]
-        previewLooks = nil
-        previewSidecars = nil
+    mutating func forgetSize(_ size: ViewSizeKind) {
+        switch size {
+        case .icons: iconSize = nil
+        case .compactList: compactListWidth = nil
+        case .previewGrid, .previewRows:
+            guard let layout = size.previewsLayout else { return }
+            previewSizes[layout] = nil
+            previewLooks[layout] = nil
+            previewSidecars[layout] = nil
+        }
     }
 
     mutating func forgetViewer() {
@@ -211,8 +226,11 @@ extension BrowserPane {
     private func showShownMode() {
         // The folder's own view is the Viewer view (kept by it, or come with it): a look over it is no look any more.
         if viewerIsPassing, carriedMode == .viewer { viewerIsPassing = false }
-        // A folder's own view bringing the Viewer view: the view it was in is the one Esc goes back to.
-        if shownMode == .viewer, content.mode != .viewer { viewBeforeViewer = content.mode }
+        // A folder's own view bringing the Viewer view: the view it closes to is the one Esc goes back to, where the
+        // folder's view keeps one, else the view it was in.
+        if shownMode == .viewer, content.mode != .viewer {
+            viewBeforeViewer = folderViewShown(.view)?.viewerClosesTo ?? content.mode
+        }
         guard content.mode == .viewer, shownMode != .viewer, let tab else { return content.setMode(shownMode) }
         let now = tab.viewerViewMayGo(
             in: self,
@@ -287,12 +305,13 @@ extension BrowserPane {
             shown.detailColumnOrder = columns.order
             shown.detailColumnWidths = columns.widths
         }
-        if let sizes = folderViewShown(.size)?.size {
-            shown.iconSize = sizes.iconSize
-            shown.compactListWidth = sizes.compactListWidth
-            shown.previewPointSizes = sizes.previewSizes
-            shown.previewLooks = sizes.previewLooks
-            shown.previewSidecars = sizes.previewSidecars
+        // Each view's size the folder's view decides, a preview view's with its captions, background and sidecars.
+        if let view = folderView {
+            var sizes = ViewSizesKeeps()
+            for size in ViewSizeKind.allCases where folderViewShown(FolderViewSetting(size)) != nil {
+                sizes.take(size, from: view.shown.sizes)
+            }
+            shown = sizes.applied(to: shown)
         }
         // The Viewer's own look over the folder; search results have the pane's.
         if let look = folderViewer {
@@ -308,22 +327,23 @@ extension BrowserPane {
         searchStore?.showsResults == true ? nil : folderViewShown(.viewer)?.viewer
     }
 
-    /// The seven settings as on screen now.
+    /// Every setting as on screen now, each view's size among them.
     var shownKeeps: FolderViewKeeps {
         let preferences = shownPreferences(tab.preferences)
         // A passing look at the Viewer view is no view of the folder's: Remember View, Keep and a tab view saved meanwhile
         // keep the view under it (the owner, 2026-12-05: a passing look saves nothing).
         return FolderViewKeeps(
-            view: carriedMode, groupBy: shownGroupBy, groupReversed: shownGroupReversed,
-            sort: FolderViewSort(by: shownSortBy, direction: shownSortDirection),
+            view: carriedMode, viewerClosesTo: viewAfterViewer, groupBy: shownGroupBy,
+            groupReversed: shownGroupReversed, sort: FolderViewSort(by: shownSortBy, direction: shownSortDirection),
             foldersFirst: shownFoldersFirst,
             columns: FolderViewColumns(
                 visibility: preferences.detailColumns, order: preferences.detailColumnOrder,
                 widths: preferences.detailColumnWidths),
-            size: FolderViewSizes(
-                iconSize: preferences.iconSize, compactListWidth: preferences.compactListWidth,
-                previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
-                previewSidecars: preferences.previewSidecars),
+            sizes: ViewSizesKeeps(
+                FolderViewSizes(
+                    iconSize: preferences.iconSize, compactListWidth: preferences.compactListWidth,
+                    previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
+                    previewSidecars: preferences.previewSidecars)),
             viewer: ViewerKeeps(
                 background: preferences.viewerBackground, sidecars: preferences.viewerSidecars,
                 editing: viewerDefaults.editing, pictureTools: viewerSettings(tab.preferences).pictureTools))
@@ -434,18 +454,23 @@ extension BrowserPane {
             case .groupBy:
                 groupBy = arrival.groupBy
                 groupReversed = arrival.groupReversed
-            case .size:
+            case .icons, .compactList, .previewGrid, .previewRows:
+                guard let size = setting.size else { break }
                 if let sizes = arrival.viewSizes {
-                    setViewSize {
-                        $0.iconSize = sizes.iconSize
-                        $0.compactListWidth = sizes.compactListWidth
-                        $0.previewSizes = sizes.previewSizes
-                        $0.previewLooks = sizes.previewLooks
-                        $0.previewSidecars = sizes.previewSidecars
+                    setViewSize { own in
+                        switch size {
+                        case .icons: own.iconSize = sizes.iconSize
+                        case .compactList: own.compactListWidth = sizes.compactListWidth
+                        case .previewGrid, .previewRows:
+                            guard let layout = size.previewsLayout else { return }
+                            own.previewSizes[layout] = sizes.previewSizes[layout]
+                            own.previewLooks[layout] = sizes.previewLooks[layout]
+                            own.previewSidecars[layout] = sizes.previewSidecars[layout]
+                        }
                     }
                 }
                 let now = tab.preferences
-                let back = arrival.shared.sizesPutBack(in: now)
+                let back = arrival.shared.sizePutBack(size, in: now)
                 if back != now {
                     tab.updatePreferences {
                         if back.iconSize != now.iconSize { $0.iconSize = back.iconSize }
@@ -459,7 +484,7 @@ extension BrowserPane {
                         if back.previewSidecars != now.previewSidecars { $0.previewSidecars = back.previewSidecars }
                     }
                 }
-                settingsOnArrival?.shared.forgetSizes()
+                settingsOnArrival?.shared.forgetSize(size)
             case .viewer:
                 if let sizes = arrival.viewSizes {
                     setViewSize {
@@ -511,8 +536,8 @@ extension BrowserPane {
         tab.group?.tabChanged(tab)
     }
 
-    /// View ▸ Folder View ▸ Remember View for This Folder: the folder keeps all seven settings as they are on screen,
-    /// saved at once.
+    /// View ▸ Folder View ▸ Remember View for This Folder: the folder keeps every setting as it is on screen, each
+    /// view's size among them, saved at once.
     func rememberFolderView() {
         let keeps = shownKeeps
         let subfolders = folderView?.shownSubfolders
@@ -583,6 +608,17 @@ extension BrowserPane {
         }
     }
 
+    /// "Each View's Options" in Folder View Options: every view's own options kept, with their values on screen, or
+    /// none; on screen until Save.
+    func setFolderViewKeeps(_ settings: [FolderViewSetting], _ keeps: Bool) {
+        let current = shownKeeps
+        changeOnScreen { view in
+            for setting in settings {
+                if keeps { view.shown.take(setting, from: current) } else { view.shown.forget(setting) }
+            }
+        }
+    }
+
     /// A value changed in Folder View Options: kept, with that value, on screen until Save.
     /// The value already on screen, chosen again, is no change: it doesn't start keeping the setting, and Save stays
     /// dimmed, as a setting changed back by hand is no change (a Keep box checked does keep it).
@@ -623,11 +659,14 @@ enum FolderViewText {
         return whose + keeps + (view.hasUnsavedChanges ? " · Unsaved changes" : "")
     }
 
-    /// A setting's value, as the menus and tooltips say it.
-    static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps, mode: ExplorerViewMode) -> String {
+    /// A setting's value, as the rows' summaries and the tooltips say it: "Viewer, closes to Icons", "Date Modified,
+    /// descending", "160 pt · name below · neutral grey background · sidecars folded". Empty where it isn't kept.
+    static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps) -> String {
         switch setting {
         case .view:
-            return keeps.view?.menuName ?? ""
+            guard let view = keeps.view else { return "" }
+            guard view == .viewer, let closesTo = keeps.viewerClosesTo else { return view.menuName }
+            return "Viewer, closes to \(closesTo.menuName)"
         case .groupBy:
             guard let groupBy = keeps.groupBy else { return "" }
             return keeps.groupReversed == true ? "\(groupBy.title), reversed" : groupBy.title
@@ -635,64 +674,61 @@ enum FolderViewText {
             guard let sort = keeps.sort else { return "" }
             return "\(sort.by.title), \(sort.direction == .asc ? "ascending" : "descending")"
         case .foldersFirst:
-            return keeps.foldersFirst == false ? "Mixed with Files" : "Before Files"
+            guard let foldersFirst = keeps.foldersFirst else { return "" }
+            return foldersFirst ? "Before Files" : "Mixed with Files"
         case .columns:
             guard let columns = keeps.columns else { return "" }
-            let shown = DetailsColumns.visible(visibility: columns.visibility, order: columns.order)
-            return shown.map(DetailsColumns.title).joined(separator: ", ")
-        case .size:
-            guard let size = keeps.size else { return "" }
-            return sizeParts(size).map { "\($0.name) \($0.value)" }.joined(separator: ", ")
+            return columnNames(columns)
+        case .icons:
+            return keeps.sizes.iconSize.map { "\($0) pt" } ?? ""
+        case .compactList:
+            return keeps.sizes.compactListWidth.map { "\($0) pt" } ?? ""
+        case .previewGrid, .previewRows:
+            guard let layout = setting.ownView?.previewsLayout, let preview = keeps.sizes[layout] else { return "" }
+            return self.preview(preview)
         case .viewer:
-            return keeps.viewer.map(viewer) ?? ""
+            return keeps.viewer.map { viewer($0) } ?? ""
         }
     }
 
-    /// The Viewer's as the menus and tooltips say it: its background, its sidecar files where they are folded, Read
-    /// or Edit, and the picture tools shown.
-    static func viewer(_ keeps: ViewerKeeps) -> String {
-        var parts = [keeps.background.title]
+    /// The List's columns shown, in their order, Name first: "Name, Date Modified, Size, Kind".
+    static func columnNames(_ columns: FolderViewColumns) -> String {
+        DetailsColumns.visible(visibility: columns.visibility, order: columns.order).map(DetailsColumns.title)
+            .joined(separator: ", ")
+    }
+
+    /// A preview view's, its size first: "160 pt · name below · on Neutral Grey", and "sidecars folded" where they are.
+    static func preview(_ preview: PreviewViewKeeps) -> String {
+        let look = preview.look
+        let captions =
+            look.caption == .none
+            ? "no captions" : "\(look.caption.title.lowercased()) \(look.captionPlace.title.lowercased())"
+        var parts = ["\(preview.size) pt", captions, "on \(look.background.title)"]
+        if preview.sidecars == .fold { parts.append("sidecars folded") }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    /// The Viewer's: "on Black · sidecars folded · Read · Filmstrip, Info", with Follow where a tab view keeps it
+    /// (`follows`). Three picture tools or more are counted.
+    static func viewer(_ keeps: ViewerKeeps, follows: Bool? = nil) -> String {
+        var parts = ["on \(keeps.background.title)"]
         if keeps.sidecars == .fold { parts.append("sidecars folded") }
         if let editing = keeps.editing { parts.append(editing ? "Edit" : "Read") }
+        if let follows { parts.append(follows ? "follows" : "own selection") }
         if let tools = keeps.pictureTools {
             let on = PictureToolsShown.rows.filter { tools[keyPath: $0.tool] }.map(\.title)
-            parts.append(on.isEmpty ? "no picture tools" : on.joined(separator: ", "))
+            parts.append(
+                on.isEmpty
+                    ? "no picture tools" : on.count > 2 ? "\(on.count) picture tools" : on.joined(separator: ", "))
         }
-        return parts.joined(separator: ", ")
+        return parts.joined(separator: " \u{00B7} ")
     }
 
-    /// The sizes a folder's size keeps, each named, each preview view's with its captions, its background where it
-    /// isn't the window's, and its sidecar files where they are folded.
-    static func sizeParts(_ size: FolderViewSizes) -> [(name: String, value: String)] {
-        func previews(_ layout: PreviewsLayout) -> (name: String, value: String) {
-            let look = size.previewLooks[layout]
-            let background = look.background == .window ? "" : ", on \(look.background.title.lowercased())"
-            let sidecars = size.previewSidecars[layout] == .fold ? ", sidecars folded" : ""
-            return (
-                layout.title,
-                "\(size.previewSizes[layout]) pt, \(look.captionsSummary)\(background)\(sidecars)"
-            )
-        }
-        return [
-            ("Icon size", "\(size.iconSize) pt"),
-            ("Column width", "\(size.compactListWidth) pt"),
-            previews(.grid), previews(.rows),
-        ]
-    }
-
-    /// What is saved of a setting changed on screen, for the tooltip of its mark: only the sizes that differ.
-    static func saved(_ setting: FolderViewSetting, of view: FolderViewOnScreen, mode: ExplorerViewMode) -> String {
-        let (shown, saved) = (view.shown, view.saved)
-        if !saved.keeps(setting) { return "Saved: not kept" }
-        if !shown.keeps(setting) {
-            return "Saved: kept, \(value(setting, of: saved, mode: mode))"
-        }
-        if setting == .size, let now = shown.size, let was = saved.size {
-            let differ = zip(sizeParts(now), sizeParts(was))
-                .filter { $0.0.value != $0.1.value }
-                .map { "\($0.1.name) \($0.1.value)" }
-            if !differ.isEmpty { return "Saved: " + differ.joined(separator: ", ") }
-        }
-        return "Saved: " + value(setting, of: saved, mode: mode)
+    /// What is saved of a setting changed on screen, for the tooltip of its mark.
+    static func saved(_ setting: FolderViewSetting, of view: FolderViewOnScreen) -> String {
+        let saved = view.saved
+        guard saved.keeps(setting) else { return "Saved: not kept" }
+        let value = value(setting, of: saved)
+        return view.shown.keeps(setting) ? "Saved: \(value)" : "Saved: kept, \(value)"
     }
 }

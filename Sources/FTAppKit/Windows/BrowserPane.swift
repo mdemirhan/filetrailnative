@@ -316,6 +316,22 @@ final class BrowserPane {
     var shownMode: ExplorerViewMode { viewerIsPassing ? .viewer : carriedMode }
     /// The view the pane carries, its folder's own where it keeps one: what a passing Viewer view leaves as it is.
     var carriedMode: ExplorerViewMode { folderViewShown(.view)?.view ?? viewMode }
+    /// The view the Viewer view goes to as it closes (Esc's last step, the bar's ✕, Close Viewer): the view the
+    /// folder's view keeps for it, where its view is the Viewer; else the view the pane was in before it; else List.
+    var viewAfterViewer: ExplorerViewMode {
+        if searchStore?.showsResults != true, let keeps = folderViewShown(.view), keeps.view == .viewer,
+            let closesTo = keeps.viewerClosesTo
+        {
+            return closesTo
+        }
+        return viewBeforeViewer.flatMap { $0 == .viewer ? nil : $0 } ?? FolderViewKeeps.viewerClosesToFirst
+    }
+    /// The view the Viewer closes to as the folder's view is changed to it, from `leaving`: the one saved with it, where
+    /// the folder's view saved is the Viewer, so choosing the Viewer again is no change; else the view left.
+    func viewerClosesTo(leaving: ExplorerViewMode?) -> ExplorerViewMode? {
+        guard let saved = folderView?.saved, saved.view == .viewer else { return leaving }
+        return saved.viewerClosesTo
+    }
     /// What a passing look is over: the results' view while they show, else the view the pane carries.
     var viewUnderLook: ExplorerViewMode { searchStore?.showsResults == true ? searchViewMode : carriedMode }
     var shownSortBy: SortByPreference { folderViewShown(.sort)?.sort?.by ?? sortBy }
@@ -1335,7 +1351,8 @@ final class BrowserPane {
             tab.updatePreferences { $0.searchViewMode = mode }
         } else if folderView?.shown.keeps(.view) == true {
             // A folder's view that keeps the view: changed on screen only, until Save.
-            folderView?.shown.view = mode
+            let closesTo = viewerClosesTo(leaving: viewBeforeViewer)
+            folderView?.shown.setView(mode, closingTo: closesTo)
         } else {
             viewMode = mode
         }

@@ -121,11 +121,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.shownFolderPath.hasSuffix("/Folder") && tab.groupTitles.isEmpty })
             tab.go(to: path)
             #expect(await waitUntil { tab.groupTitles == ["Today", "Yesterday", "2020"] })
-            // Folder View Options has the row, between View and Sort By.
-            #expect(FolderViewPopover.settings(for: .details).prefix(3) == [.view, .groupBy, .sort])
-            #expect(
-                FolderViewText.value(.groupBy, of: FolderViewKeeps(groupBy: .size), mode: .details)
-                    == "Size")
+            // Folder View Options has the row, first of every view's, before Sort By.
+            #expect(FolderViewPopover.everyView.prefix(2) == [.groupBy, .sort])
+            #expect(FolderViewText.value(.groupBy, of: FolderViewKeeps(groupBy: .size)) == "Size")
         }
 
         // Search results group by name, folder or kind; the dates, sizes and tags are dimmed there, Folder is dimmed
@@ -189,7 +187,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.groupTitles == ["2020", "Yesterday", "Today"])
             #expect(pane.folderView?.shown.groupReversed == true && !pane.groupReversed)
             #expect(
-                FolderViewText.value(.groupBy, of: pane.shownKeeps, mode: .details)
+                FolderViewText.value(.groupBy, of: pane.shownKeeps)
                     == "Date Modified, reversed")
             // From Folder View Options's direction pop-up, back in order.
             pane.setFolderViewValue(.groupBy) { $0.groupReversed = nil }

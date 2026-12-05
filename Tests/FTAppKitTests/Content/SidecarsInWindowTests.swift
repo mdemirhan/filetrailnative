@@ -255,14 +255,14 @@ extension ExplorerWindowlessTests {
             await show(tab, .viewAsPreviewGrid, .previewGrid)
             tab.perform(.rememberFolderView)
             let shoot = pane.folderPath
-            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.previewSidecars.grid == .files)
+            #expect(pane.folderViews.views.own(shoot)?.keeps.sizes.previewGrid?.sidecars == .files)
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { tab.content.entries.count == 7 })
-            #expect(pane.shownFolderView?.unsaved == [.size])
+            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
             // The pane and the app carry nothing of it.
             #expect(pane.viewSizes?.previewSidecars.grid != .fold && tab.preferences.previewSidecars.grid == .files)
             tab.perform(.updateFolderView)
-            #expect(pane.folderViews.views.own(shoot)?.keeps.size?.previewSidecars.grid == .fold)
+            #expect(pane.folderViews.views.own(shoot)?.keeps.sizes.previewGrid?.sidecars == .fold)
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
             // Elsewhere the pane's own choice shows; back in the folder, its view's.
             await tab.navigate(to: NodePath.dirname(shoot))
@@ -283,7 +283,7 @@ extension ExplorerWindowlessTests {
             await fold(window)
             #expect(tab.preferences.previewSidecars.grid == .fold)
             tab.perform(.rememberFolderView)
-            #expect(pane.folderViews.views.own(pane.folderPath)?.keeps.size?.previewSidecars.grid == .fold)
+            #expect(pane.folderViews.views.own(pane.folderPath)?.keeps.sizes.previewGrid?.sidecars == .fold)
             #expect(tab.preferences.previewSidecars.grid == .files)
             #expect(tab.content.columnState.previewSidecars.grid == .fold && tab.content.entries.count == 7)
             await window.close()
@@ -296,7 +296,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             await fold(window)
             let draft = TabViewDraft(tab: tab.tabViewState, columnWidth: tab.workspace.paneColumnWidth)
-            #expect(draft.active.values.size?.previewSidecars.grid == .fold)
+            #expect(draft.active.values.sizes.previewGrid?.sidecars == .fold)
             var pane = draft.active
             pane.keep(.previewGrid, true)
             #expect(pane.keeps.sizes?.previewGrid?.sidecars == .fold)

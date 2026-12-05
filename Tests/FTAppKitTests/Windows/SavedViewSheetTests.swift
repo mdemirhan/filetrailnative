@@ -149,14 +149,25 @@ extension ExplorerWindowlessTests {
                 SheetInput.tabOrder(sheet) == [
                     "tabViewOptions.name", "tabViewOptions.parts", "tabViewOptions.keep.Starts In",
                     "tabViewOptions.view", "tabViewOptions.keep.Group By", "tabViewOptions.keep.Sort By",
-                    "tabViewOptions.keep.Folders First", "tabViewOptions.keep.Icon Size", "tabViewOptions.keep.Columns",
-                    "tabViewOptions.keep.Column Width", "tabViewOptions.keep.Preview Grid",
-                    "tabViewOptions.keep.Preview Rows",
+                    "tabViewOptions.keep.Folders First", "tabViewOptions.keep.eachView", "tabViewOptions.icons.keep",
+                    "tabViewOptions.icons.open", "tabViewOptions.columns.keep", "tabViewOptions.columns.open",
+                    "tabViewOptions.compactList.keep", "tabViewOptions.compactList.open",
+                    "tabViewOptions.previewGrid.keep", "tabViewOptions.previewGrid.open",
+                    "tabViewOptions.previewRows.keep", "tabViewOptions.previewRows.open", "tabViewOptions.viewer.keep",
+                    "tabViewOptions.viewer.open",
                     "tabViewOptions.reset", "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
                 ])
-            // Every view's options show, whatever view the pane starts in.
+            // Every view's options show, whatever view the pane starts in; a row kept has its lines' controls after it.
             try SheetInput.choose("List", in: "tabViewOptions.view", of: sheet)
-            #expect(SheetInput.tabOrder(sheet).contains("tabViewOptions.keep.Icon Size"))
+            #expect(SheetInput.tabOrder(sheet).contains("tabViewOptions.icons.keep"))
+            try SheetInput.click("tabViewOptions.icons.keep", in: sheet)
+            // Starting in the List, the List's row is the one open: Icons' opened too, its size follows its row.
+            #expect(!SheetInput.tabOrder(sheet).contains("tabViewOptions.size.icons"))
+            try SheetInput.click("tabViewOptions.icons.open", in: sheet)
+            let icons = SheetInput.tabOrder(sheet)
+            #expect(
+                icons.firstIndex(of: "tabViewOptions.size.icons")
+                    == icons.firstIndex(of: "tabViewOptions.icons.open").map { $0 + 1 }, "\(icons)")
             sheet.showGroupForTesting(.left, part: .tab)
             #expect(
                 SheetInput.tabOrder(sheet) == [
@@ -164,18 +175,24 @@ extension ExplorerWindowlessTests {
                     "tabViewOptions.keep.Divider", "tabViewOptions.keep.Hidden Files", "tabViewOptions.reset",
                     "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
                 ])
-            sheet.showGroupForTesting(.right, part: .viewer)
+            // Starting in the Viewer, Closes To follows its pop-up; the Viewer's row opened, its lines follow its row.
+            sheet.showGroupForTesting(.right)
+            try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
+            try SheetInput.click("tabViewOptions.viewer.keep", in: sheet)
+            let order = SheetInput.tabOrder(sheet)
             #expect(
-                SheetInput.tabOrder(sheet) == [
-                    "tabViewOptions.name", "tabViewOptions.parts", "tabViewOptions.keep.Opens the Viewer",
-                    "tabViewOptions.keep.Read or Edit", "tabViewOptions.keep.Follow", "tabViewOptions.keep.Look",
-                    "tabViewOptions.keep.Picture Tools", "tabViewOptions.reset",
-                    "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
-                ])
-            // With one pane too, the pane can open the viewer.
+                order.firstIndex(of: "tabViewOptions.viewerClosesTo")
+                    == order.firstIndex(of: "tabViewOptions.view").map { $0 + 1 })
+            #expect(order.contains("tabViewOptions.readEdit") && order.contains("tabViewOptions.follow"))
+            #expect(
+                order.firstIndex(of: "tabViewOptions.viewerBackground")
+                    == order.firstIndex(of: "tabViewOptions.viewer.open").map { $0 + 1 })
+            // With one pane too, the pane can start in the Viewer.
             try SheetInput.choose("One", in: "tabViewOptions.panes", of: sheet)
-            sheet.showGroupForTesting(.onePane, part: .viewer)
-            #expect(SheetInput.tabOrder(sheet).contains("tabViewOptions.keep.Opens the Viewer"))
+            sheet.showGroupForTesting(.onePane)
+            #expect(!SheetInput.tabOrder(sheet).contains("tabViewOptions.viewerClosesTo"))
+            try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
+            #expect(SheetInput.tabOrder(sheet).contains("tabViewOptions.viewerClosesTo"))
             sheet.onCancel()
 
             tab.perform(.saveWindowView)
@@ -347,8 +364,11 @@ extension ExplorerWindowlessTests {
             sheet.showGroupForTesting(.right)
             try SheetInput.choose("List", in: "tabViewOptions.view", of: sheet)
             try SheetInput.choose("Icons", in: "tabViewOptions.view", of: sheet)
-            sheet.showGroupForTesting(.right, part: .viewer)
-            try SheetInput.click("tabViewOptions.keep.Opens the Viewer", in: sheet)
+            try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
+            try SheetInput.choose("Compact List", in: "tabViewOptions.viewerClosesTo", of: sheet)
+            try SheetInput.click("tabViewOptions.previewGrid.open", in: sheet)
+            try SheetInput.click("tabViewOptions.keep.eachView", in: sheet)
+            try SheetInput.click("tabViewOptions.viewer.keep", in: sheet)
             sheet.showGroupForTesting(.right, part: .tab)
             try SheetInput.choose("One", in: "tabViewOptions.panes", of: sheet)
             try SheetInput.click("tabViewOptions.keep.Panes", in: sheet)
@@ -438,7 +458,7 @@ extension ExplorerWindowlessTests {
                 #expect(sheet.bounds.contains(button.convert(button.bounds, to: sheet)))
             }
             // The View part's last row, at the sheet's foot.
-            let last = try #require(SheetInput.control("tabViewOptions.keep.Preview Rows", in: sheet))
+            let last = try #require(SheetInput.control("tabViewOptions.viewer.keep", in: sheet))
             let scroll = try #require(last.enclosingScrollView)
             let document = try #require(scroll.documentView)
             #expect(document.frame.height > scroll.contentView.bounds.height)
@@ -460,7 +480,8 @@ extension ExplorerWindowlessTests {
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewBackground.rows", in: sheet, as: NSPopUpButton.self))
             #expect(rows.itemTitles == ["Window", "Neutral Grey", "Black"] && !rows.isEnabled)
-            try SheetInput.click("tabViewOptions.keep.Preview Rows", in: sheet)
+            try SheetInput.click("tabViewOptions.previewRows.open", in: sheet)
+            try SheetInput.click("tabViewOptions.previewRows.keep", in: sheet)
             try SheetInput.choose("Black", in: "tabViewOptions.previewBackground.rows", of: sheet)
             SheetInput.focus(sheet.nameBox, in: tab.window)
             try SheetInput.type("Dark rows", in: tab.window)
@@ -485,7 +506,8 @@ extension ExplorerWindowlessTests {
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewSize.rows", in: sheet, as: SizeComboBox.self))
             #expect(grid.stringValue == "160 pt" && rows.stringValue == "192 pt" && !grid.isEnabled)
-            try SheetInput.click("tabViewOptions.keep.Preview Grid", in: sheet)
+            try SheetInput.click("tabViewOptions.previewGrid.open", in: sheet)
+            try SheetInput.click("tabViewOptions.previewGrid.keep", in: sheet)
             SheetInput.focus(grid, in: tab.window)
             try SheetInput.type("9999", in: tab.window)
             #expect(grid.stringValue == "9999")
@@ -563,6 +585,11 @@ enum SheetInput {
             if let found = control(identifier, in: child, as: T.self) { return found }
         }
         return nil
+    }
+
+    /// Every view of type `T` under `root`, top down.
+    static func all<T: NSView>(_ type: T.Type, in root: NSView) -> [T] {
+        ((root as? T).map { [$0] } ?? []) + root.subviews.flatMap { all(T.self, in: $0) }
     }
 
     /// Every control under `root`, as objects: the same set once nothing was made again. The sidebar's rows are left

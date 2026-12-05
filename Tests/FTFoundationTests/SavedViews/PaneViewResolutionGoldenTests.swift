@@ -20,9 +20,7 @@ struct PaneViewResolutionGoldenTests {
         foldersFirst: true,
         columns: FolderViewColumns(
             visibility: .defaults, order: OptionalDetailColumnKey.menuOrder, widths: .defaults),
-        size: FolderViewSizes(
-            iconSize: AppPreferenceLimits.iconSizeDefault,
-            compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults),
+        sizes: ViewSizesKeeps(FolderViewSizes.defaults),
         viewer: ViewerKeeps())
 
     /// Each setting as "value · source": the folder's view's value where it decides the setting, else the pane's.
@@ -37,12 +35,18 @@ struct PaneViewResolutionGoldenTests {
         }
         func value(_ setting: FolderViewSetting) -> String {
             switch setting {
-            case .view: keeps.view?.rawValue ?? "?"
+            case .view:
+                keeps.view.map { view in
+                    view.rawValue + (keeps.viewerClosesTo.map { ", closes to \($0.rawValue)" } ?? "")
+                } ?? "?"
             case .groupBy: keeps.groupBy?.rawValue ?? "?"
             case .sort: keeps.sort.map { "\($0.by.rawValue) \($0.direction.rawValue)" } ?? "?"
             case .foldersFirst: keeps.foldersFirst.map { "\($0)" } ?? "?"
             case .columns: keeps.columns.map { $0.visibility.kind ? "kind shown" : "kind hidden" } ?? "?"
-            case .size: keeps.size.map { "\($0.iconSize)" } ?? "?"
+            case .icons: keeps.sizes.iconSize.map { "\($0)" } ?? "?"
+            case .compactList: keeps.sizes.compactListWidth.map { "\($0)" } ?? "?"
+            case .previewGrid: keeps.sizes.previewGrid.map { "\($0.size)" } ?? "?"
+            case .previewRows: keeps.sizes.previewRows.map { "\($0.size)" } ?? "?"
             case .viewer: keeps.viewer.map(\.background.rawValue) ?? "?"
             }
         }
@@ -66,7 +70,7 @@ struct PaneViewResolutionGoldenTests {
 
     @Test func eachSettingShowsTheValueAndSourceTheGoldenGives() throws {
         let cases: [GoldenCase<Input, [String: String]>] = try GoldenChanges.load(suite: "view-resolution")
-        #expect(cases.count == 9)
+        #expect(cases.count == 10)
         Golden.expectMatches(cases) { Self.shown($0) }
     }
 

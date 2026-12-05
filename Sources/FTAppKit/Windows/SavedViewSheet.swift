@@ -14,7 +14,8 @@ import FTFoundation
 /// each row, then down.
 @MainActor
 class SavedViewSheet: DialogPanelView {
-    class var width: Double { FolderViewPopover.width + 40 }
+    /// Room for rows such as Folder View Options' settings, with the sheet's margins.
+    class var width: Double { 480 }
     static let margin = 20.0
     /// A sheet with a sidebar: its width, and the gap between it and the rows beside it.
     static let sidebarWidth = 176.0

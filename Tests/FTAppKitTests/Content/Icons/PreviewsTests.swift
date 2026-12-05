@@ -296,49 +296,52 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A folder's view that keeps the size keeps each layout's: a change in the folder is the shown layout's, of
-        // its view, unsaved until Save; the other layout's stays as saved, and the pane's own as they were.
+        // A folder's view that keeps both preview views' keeps each one's: a change in the folder is the shown view's, of
+        // the folder's view, unsaved until Save; the other's stays as saved, and the pane's own as they were.
         @Test func aFoldersViewKeepsEachLayoutsSize() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let pane = tab.activePane
             tab.perform(.viewAsPreviewGrid)
-            pane.setFolderViewKeeps(.size, true)
+            pane.setFolderViewKeeps([.previewGrid, .previewRows], true)
             pane.updateFolderView()
             tab.content.previewSizeChanged(240, save: true)
+            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
             tab.perform(.viewAsPreviewRows)
             tab.content.previewSizeChanged(400, save: true)
-            let shown = try #require(pane.shownFolderView?.shown.size)
-            #expect(shown.previewSizes.grid == 240 && shown.previewSizes.rows == 400)
-            #expect(pane.shownFolderView?.saved.size?.previewSizes == .defaults)
+            let shown = try #require(pane.shownFolderView?.shown.sizes)
+            #expect(shown.previewGrid?.size == 240 && shown.previewRows?.size == 400)
+            #expect(pane.shownFolderView?.unsaved == [.previewGrid, .previewRows])
+            #expect(pane.shownFolderView?.saved.sizes.previewGrid?.size == 160)
+            #expect(pane.shownFolderView?.saved.sizes.previewRows?.size == 192)
             // The pane's own and the app's are as they were.
             #expect((pane.viewSizes?.previewSizes ?? tab.preferences.previewPointSizes) == .defaults)
             #expect(tab.preferences.previewPointSizes == .defaults)
             pane.updateFolderView()
-            #expect(pane.shownFolderView?.saved.size?.previewSizes.rows == 400)
-            #expect(pane.shownFolderView?.saved.size?.previewSizes.grid == 240)
+            #expect(pane.shownFolderView?.saved.sizes.previewRows?.size == 400)
+            #expect(pane.shownFolderView?.saved.sizes.previewGrid?.size == 240)
             tab.perform(.viewAsPreviewGrid)
             #expect(tab.content.previewSize == 240)
             await harness.close()
         }
 
-        // A folder's view that keeps the size keeps the layout and the captions with it: a change in that folder is
-        // a change of its view, unsaved until Save, and the pane's own stay as they were.
+        // A folder's view that keeps a preview view's options keeps its captions with its size: a change in that folder
+        // is a change of its view, unsaved until Save, and the pane's own stay as they were.
         @Test func aFoldersViewKeepsTheLayoutAndCaptionsWithTheSize() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let pane = tab.activePane
-            pane.setFolderViewKeeps(.size, true)
+            pane.setFolderViewKeeps(.previewGrid, true)
             pane.updateFolderView()
             tab.perform(.previewCaptionDetails)
-            #expect(pane.shownFolderView?.hasUnsavedChanges == true)
-            #expect(pane.shownFolderView?.shown.size?.previewLooks.grid.caption == .details)
+            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.look.caption == .details)
             #expect(tab.content.previewLook.caption == .details)
             // The pane's own captions are as they were.
             #expect((pane.viewSizes?.previewLooks ?? tab.preferences.previewLooks).grid.caption == .name)
             pane.updateFolderView()
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
-            #expect(pane.shownFolderView?.saved.size?.previewLooks.grid.caption == .details)
+            #expect(pane.shownFolderView?.saved.sizes.previewGrid?.look.caption == .details)
             await harness.close()
         }
 

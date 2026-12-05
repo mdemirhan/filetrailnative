@@ -3,10 +3,11 @@ import AppKit
 import FTFoundation
 
 /// The sheet over a tab that saves what it keeps as a tab view, or changes one saved. The Name is in its header; a
-/// sidebar lists its parts (the tab, then each pane's Folder, View, Viewer and Search Results, under the pane), and one part's
+/// sidebar lists its parts (the tab, then each pane's Folder, View and Search Results, under the pane), and one part's
 /// rows show beside it. The sheet is as tall as its tallest part, so it keeps one height whichever is shown. Its rows
 /// are Folder View Options' (a checkbox titled with each setting and its control in a column that starts at the same
-/// place in every row). A value chosen is kept from then on.
+/// place in every row; Starts In with the view the Viewer closes to beside it; each view's own options a row a view,
+/// opened to its lines). A value chosen is kept from then on.
 ///
 /// Its controls are made once; `refresh` shows the draft in them. The pane parts' controls are one set, showing the
 /// pane chosen in the sidebar.
@@ -25,7 +26,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private let editing: Bool
 
     /// The pane whose parts show, and which of its parts; or the tab's own part.
-    enum Part: String, CaseIterable { case tab, folder, view, viewer, search }
+    enum Part: String, CaseIterable { case tab, folder, view, search }
     private(set) var shownGroup = TabViewDraft.PaneGroup.left
     private(set) var shownPart = Part.view
 
@@ -48,7 +49,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         sidebar.chosen = { [weak self] id in self?.partChosen(id) }
         return sidebar
     }()
-    private lazy var body = sidebarBody(sidebar, pages: [tabPage, folderPage, viewPage, viewerPage, searchPage])
+    private lazy var body = sidebarBody(sidebar, pages: [tabPage, folderPage, viewPage, searchPage])
 
     // MARK: The tab's part
 
@@ -155,13 +156,36 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     // MARK: A pane's View
 
-    private lazy var viewPopUp = popUp(Self.modes.map(\.menuName), label: "Starts In", id: "view") {
-        [weak self] index in
-        self?.changePane { $0.set(.view) { $0.view = Self.modes[index] } }
-    }
-    private lazy var viewRow = keepRow("Starts In", viewPopUp) { [weak self] on in
-        self?.changePane { $0.keep(.view, on) }
-    }
+    /// Starts In: its checkbox over the view's pop-up and, where the view is the Viewer, "Closes To" over the view it
+    /// closes to, beside it. Starting in the Viewer opens it over that view.
+    private lazy var viewBox: ClosureButton = {
+        let box = ClosureButton(checkboxWithTitle: "Starts In") { [weak self] box in
+            self?.changePane { $0.keep(.view, box.state == .on) }
+        }
+        box.setAccessibilityIdentifier("\(identifierPrefix).keep.Starts In")
+        return box
+    }()
+    private lazy var viewPopUp: ClosurePopUp = {
+        let popup = popUp(Self.modes.map(\.menuName), label: "Starts In", id: "view") { [weak self] index in
+            // Into the Viewer, it closes to the view it started in until now.
+            self?.changePane { pane in pane.set(.view) { $0.setView(Self.modes[index], closingTo: $0.view) } }
+        }
+        ViewOptionsControls.dress(popup, Self.modes)
+        return popup
+    }()
+    private lazy var closesToTitle = label("Closes To")
+    private lazy var closesToPopUp: ClosurePopUp = {
+        let after = ViewOptionsControls.viewsAfterViewer
+        let popup = popUp(after.map(\.menuName), label: "Closes To", id: "viewerClosesTo") { [weak self] index in
+            guard after.indices.contains(index) else { return }
+            self?.changePane { pane in pane.set(.view) { $0.setViewerClosesTo(after[index]) } }
+        }
+        ViewOptionsControls.dress(popup, after)
+        return popup
+    }()
+    private lazy var viewRow = ViewChoiceRow(
+        title: viewBox, view: viewPopUp, closesTitle: closesToTitle, closesTo: closesToPopUp,
+        indent: FolderViewPopover.lineIndent, gap: FolderViewPopover.closesToGap)
 
     private lazy var groupPopUp = popUp(Self.groupFields.map(\.title), label: "Group By", id: "groupBy") {
         [weak self] index in
@@ -210,8 +234,75 @@ final class TabViewOptionsSheet: SavedViewSheet {
         self?.changePane { $0.keep(.foldersFirst, on) }
     }
 
-    /// The Icons view's and the Compact List's size: the pop-up and the row, by the view. The Previews view's sizes
-    /// are in its own group.
+    // MARK: Each view's options
+
+    /// "Each View's Options": every view's kept, or none.
+    private lazy var allViewsBox = ViewOptionsControls.allViewsBox(id: "\(identifierPrefix).keep.eachView") {
+        [weak self] in
+        guard let self else { return }
+        let views = FolderViewSetting.eachView
+        let every = views.allSatisfy(draft[shownGroup].kept.contains)
+        changePane { pane in
+            for setting in views { pane.keep(setting, !every) }
+        }
+    }
+
+    /// Each view's lines, made once: a control for each of its options.
+    private lazy var viewLines: [FolderViewSetting: [NSView]] = Dictionary(
+        uniqueKeysWithValues: FolderViewSetting.eachView.map { ($0, optionLines($0)) })
+
+    /// Each view's row, with its lines: a view in the toolbar's order, the Viewer last.
+    private lazy var viewRows: [FolderViewSetting: ViewOptionsRow] = Dictionary(
+        uniqueKeysWithValues: FolderViewSetting.eachView.map { ($0, viewOptionsRow($0)) })
+
+    private func viewOptionsRow(_ setting: FolderViewSetting) -> ViewOptionsRow {
+        let row = ViewOptionsRow(
+            setting, title: setting.ownView?.menuName ?? setting.label, lines: viewLines[setting] ?? [],
+            id: "\(identifierPrefix).\(setting.rawValue)", height: FolderViewPopover.viewRowHeight
+        ) { [weak self] on in
+            self?.changePane { $0.keep(setting, on) }
+        }
+        row.onOpen = { [weak self] open in self?.setOpen(setting, open) }
+        return row
+    }
+
+    /// A view's lines: a control for each of its options. Made once, by `viewLines`.
+    private func optionLines(_ setting: FolderViewSetting) -> [NSView] {
+        switch setting {
+        case .icons, .compactList:
+            guard let size = setting.size, let popup = sizePopUps[size] else { return [] }
+            return [plainRow(size == .icons ? "Icon Size" : "Column Width", popup, indented: true)]
+        case .columns:
+            let lines = NSStackView(views: [columnsNames, columnsSource])
+            lines.orientation = .vertical
+            lines.alignment = .leading
+            lines.spacing = 1
+            return [row(indented(lines), nil, height: 44)]
+        case .previewGrid, .previewRows:
+            guard let layout = setting.ownView?.previewsLayout else { return [] }
+            return previewGroups[layout]?.lines ?? []
+        case .viewer:
+            return viewerLines
+        case .view, .groupBy, .sort, .foldersFirst:
+            return []
+        }
+    }
+
+    /// The views whose options are open, the pane's: the one it starts in at first, then as opened and closed.
+    private var openRows: [TabViewDraft.PaneGroup: Set<FolderViewSetting>] = [:]
+
+    private func openRows(of group: TabViewDraft.PaneGroup) -> Set<FolderViewSetting> {
+        openRows[group] ?? [FolderViewSetting.options(of: draft[group].values.view ?? .details)]
+    }
+
+    private func setOpen(_ setting: FolderViewSetting, _ open: Bool) {
+        var rows = openRows(of: shownGroup)
+        if open { rows.insert(setting) } else { rows.remove(setting) }
+        openRows[shownGroup] = rows
+        refresh()
+    }
+
+    /// The Icons view's and the Compact List's size pop-ups.
     private static let plainSizes: [ViewSizeKind] = [.icons, .compactList]
     private lazy var sizePopUps: [ViewSizeKind: ClosurePopUp] = Dictionary(
         uniqueKeysWithValues: Self.plainSizes.map { size in
@@ -221,24 +312,16 @@ final class TabViewOptionsSheet: SavedViewSheet {
             }
             return (size, popup)
         })
-    private lazy var sizeRows: [ViewSizeKind: KeepRow] = Dictionary(
-        uniqueKeysWithValues: Self.plainSizes.map { size in
-            let row = keepRow(Self.sizeTitle(size), sizePopUps[size]!) { [weak self] on in
-                self?.changePane { $0.keep(size, on) }
-            }
-            return (size, row)
-        })
 
-    /// A preview view's options, kept together under its checkbox as a folder's view keeps them: its size on the
-    /// checkbox's row, then lines for the captions (what, then where), the background behind the pictures and how it
-    /// shows sidecars, in the order the toolbar's view menu and the status bar list them. Each preview view has its own.
+    /// A preview view's lines: its size, then its captions (what, then where), the background behind the pictures and
+    /// how it shows sidecars, in the order the toolbar's view menu and the status bar list them. Each preview view
+    /// has its own.
     private struct PreviewGroup {
         let size: SizeComboBox
         let caption: ClosurePopUp
         let place: ClosurePopUp
         let background: ClosurePopUp
         let sidecars: ClosurePopUp
-        let row: KeepRow
         let lines: [NSView]
     }
 
@@ -289,116 +372,61 @@ final class TabViewOptionsSheet: SavedViewSheet {
         ) { [weak self] index in
             self?.changePane { $0.set(sidecars: SidecarMode.allCases[index], of: layout) }
         }
-        let kind = ViewSizeKind.previews(layout)
-        let row = keepRow(layout.title, size) { [weak self] on in self?.changePane { $0.keep(kind, on) } }
         return PreviewGroup(
-            size: size, caption: caption, place: place, background: background, sidecars: sidecars, row: row,
+            size: size, caption: caption, place: place, background: background, sidecars: sidecars,
             lines: [
+                plainRow("Size", size, indented: true),
                 plainRow("Captions", pair(caption, place), indented: true),
                 plainRow("Background", background, indented: true),
                 plainRow("Sidecar Files", sidecars, indented: true),
             ])
     }
 
-    /// The Viewer's own look, kept together under its checkbox as a folder's view keeps it: the background behind its
-    /// pictures and how its strip shows sidecar files, a passing look's too.
+    /// The Viewer's lines, all kept with its row: its look (the background behind its pictures, how its strip shows
+    /// sidecars), whether a text opens to be read or edited, Follow, and the picture tools shown.
     private lazy var viewerBackgroundPopUp = popUp(
         PictureBackground.allCases.map(\.title), label: "Viewer Background", id: "viewerBackground"
     ) { [weak self] index in
-        self?.changePane { pane in
-            pane.set(.viewer) { keeps in
-                var look = keeps.viewer ?? ViewerKeeps()
-                look.background = PictureBackground.allCases[index]
-                keeps.viewer = look
-            }
-        }
+        self?.changePane { $0.set(.viewer) { $0.viewer?.background = PictureBackground.allCases[index] } }
     }
     private lazy var viewerSidecarsPopUp = popUp(
         SidecarMode.allCases.map(\.title), label: "Viewer Sidecar Files", id: "viewerSidecars"
     ) { [weak self] index in
+        self?.changePane { $0.set(.viewer) { $0.viewer?.sidecars = SidecarMode.allCases[index] } }
+    }
+    private lazy var editPopUp = popUp(["Read", "Edit"], label: "Read or Edit", id: "readEdit") { [weak self] index in
+        self?.changePane { $0.set(.viewer) { $0.viewer?.editing = index == 1 } }
+    }
+    private lazy var followPopUp = popUp(["On", "Off"], label: "Follow", id: "follow") { [weak self] index in
+        self?.changePane { $0.set(follows: index == 0) }
+    }
+    private lazy var pictureToolsPullDown = ViewOptionsControls.pictureToolsPullDown(
+        width: FolderViewPopover.popUpWidth, id: "\(identifierPrefix).pictureTools"
+    ) { [weak self] tool in
         self?.changePane { pane in
             pane.set(.viewer) { keeps in
-                var look = keeps.viewer ?? ViewerKeeps()
-                look.sidecars = SidecarMode.allCases[index]
-                keeps.viewer = look
+                var shown = keeps.viewer?.pictureTools ?? PictureToolsShown()
+                shown[keyPath: tool].toggle()
+                keeps.viewer?.pictureTools = shown
             }
         }
     }
-    private lazy var viewerLookRow = keepRow("Look", NSView()) { [weak self] on in
-        self?.changePane { $0.keep(.viewer, on) }
-    }
-    private lazy var viewerLookLines = [
+    private lazy var viewerLines: [NSView] = [
         plainRow("Background", viewerBackgroundPopUp, indented: true),
         plainRow("Sidecar Files", viewerSidecarsPopUp, indented: true),
+        plainRow("Read or Edit", editPopUp, indented: true),
+        plainRow("Follow", followPopUp, indented: true),
+        plainRow("Picture Tools", pictureToolsPullDown, indented: true),
     ]
-
-    /// Two pop-ups side by side in the room of one and a half.
-    private static let halfWidth = 116.0
-    /// Each preview view's captions as the pane's page shows them.
-    private var shownPreviewLooks = PreviewLooks.defaults
-
-    /// The List's columns: which show, in order, as the pane has them now or as saved, under the checkbox's title.
-    private lazy var columnsNames: NSTextField = {
-        let field = NSTextField(wrappingLabelWithString: "")
-        field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        field.preferredMaxLayoutWidth = rowsWidth - controlColumn
-        field.setAccessibilityIdentifier("tabViewOptions.columns")
-        return field
-    }()
-    private lazy var columnsSource: NSTextField = {
-        let field = NSTextField(labelWithString: "")
-        field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        field.textColor = .tertiaryLabelColor
-        return field
-    }()
-    private lazy var columnsRow: KeepRow = {
-        let lines = NSStackView(views: [columnsNames, columnsSource])
-        lines.orientation = .vertical
-        lines.alignment = .leading
-        lines.spacing = 1
-        return keepRow("Columns", lines) { [weak self] on in self?.changePane { $0.keep(.columns, on) } }
-    }()
-
-    /// Opens the Viewer, with what it opens beside.
-    private lazy var opensViewerDetail = note("")
-    private lazy var opensViewerRow = keepRow("Opens the Viewer", opensViewerDetail) { [weak self] on in
-        guard let self else { return }
-        let group = shownGroup
-        change { $0.setOpensViewer(group, on) }
-    }
-    private lazy var editPopUp = popUp(["Read", "Edit"], label: "Read or Edit", id: "readEdit") { [weak self] index in
-        self?.changePane {
-            $0.viewer.editing = index == 1
-            $0.keepsEditing = true
-        }
-    }
-    private lazy var editRow = keepRow("Read or Edit", editPopUp) { [weak self] on in
-        self?.changePane { $0.keepsEditing = on }
-    }
-    private lazy var followPopUp = popUp(["On", "Off"], label: "Follow", id: "follow") { [weak self] index in
-        self?.changePane {
-            $0.viewer.follows = index == 0
-            $0.keepsFollows = true
-        }
-    }
-    private lazy var followRow = keepRow("Follow", followPopUp) { [weak self] on in
-        self?.changePane { $0.keepsFollows = on }
-    }
 
     private lazy var viewPage = page(
         "",
         [
-            (card([viewRow.view]), 12),
+            (card([viewRow]), 12),
             (sectionTitle("In Every View"), 2),
             (card([groupRow.view, sortRow.view, firstRow.view]), 12),
-            (sectionTitle("Each View\u{2019}s Options"), 2),
-            (
-                card([
-                    sizeRows[.icons]!.view, columnsRow.view, sizeRows[.compactList]!.view,
-                    lines([previewGroups[.grid]!.row.view] + previewGroups[.grid]!.lines),
-                    lines([previewGroups[.rows]!.row.view] + previewGroups[.rows]!.lines),
-                ]), 12
-            ),
+            (allViewsBox, 2),
+            (card(FolderViewSetting.eachView.compactMap { viewRows[$0] }), 0),
         ])
 
     /// A line under a checkbox, its control and its name dimmed while the checkbox's setting isn't kept.
@@ -414,45 +442,25 @@ final class TabViewOptionsSheet: SavedViewSheet {
         names(line)
     }
 
-    /// A checkbox's row and the lines under it as one row of a card: no hairline between them.
-    private func lines(_ rows: [NSView]) -> NSView {
-        let stack = NSStackView(views: rows)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 0
-        for row in rows { row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
-        return stack
-    }
+    /// Two pop-ups side by side in the room of one and a half.
+    private static let halfWidth = 116.0
+    /// Each preview view's captions as the pane's page shows them.
+    private var shownPreviewLooks = PreviewLooks.defaults
 
-    // MARK: A pane's Viewer
-
-    /// The picture tools, kept all together: each one on or off, in the order of the bar, Navigator last.
-    static var pictureTools: [(title: String, tool: WritableKeyPath<PictureToolsShown, Bool>)] {
-        PictureToolsShown.rows
-    }
-    private lazy var pictureToolsDetail = note("")
-    private lazy var pictureToolsRow = keepRow("Picture Tools", pictureToolsDetail) { [weak self] on in
-        self?.changePane { $0.keepsPictureTools = on }
-    }
-    private lazy var pictureToolPopUps: [ClosurePopUp] = Self.pictureTools.map { tool in
-        popUp(["On", "Off"], label: tool.title, id: "pictureTool.\(tool.title)") { [weak self] index in
-            self?.changePane {
-                $0.pictureTools[keyPath: tool.tool] = index == 0
-                $0.keepsPictureTools = true
-            }
-        }
-    }
-    private lazy var pictureToolLines: [NSView] = zip(Self.pictureTools, pictureToolPopUps).map {
-        plainRow($0.0.title, $0.1, indented: true)
-    }
-
-    private lazy var viewerPage = page(
-        "",
-        [
-            (card([opensViewerRow.view, editRow.view, followRow.view]), 12),
-            (card([lines([viewerLookRow.view] + viewerLookLines)]), 12),
-            (card([lines([pictureToolsRow.view] + pictureToolLines)]), 0),
-        ])
+    /// The List's columns: which show, in order, as the pane has them now or as saved.
+    private lazy var columnsNames: NSTextField = {
+        let field = NSTextField(wrappingLabelWithString: "")
+        field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        field.preferredMaxLayoutWidth = rowsWidth - 20
+        field.setAccessibilityIdentifier("tabViewOptions.columns")
+        return field
+    }()
+    private lazy var columnsSource: NSTextField = {
+        let field = NSTextField(labelWithString: "")
+        field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        field.textColor = .tertiaryLabelColor
+        return field
+    }()
 
     // MARK: A pane's Search Results
 
@@ -604,8 +612,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         refreshFolder(pane)
         refreshView(pane)
         refreshSettings(pane)
-        refreshSizes(pane)
-        refreshViewer(pane)
+        refreshEachView(pane)
         refreshSearchResults(pane)
         body.show(page: Part.allCases.firstIndex(of: shownPart) ?? 0)
         Self.set(summary, SavedViewText.parts(draft.keeps).joined(separator: " \u{00B7} "))
@@ -620,7 +627,6 @@ final class TabViewOptionsSheet: SavedViewSheet {
                 .heading(group.title),
                 .item(id: "\(key).folder", title: "Folder", symbol: "folder"),
                 .item(id: "\(key).view", title: "View", symbol: "square.grid.2x2"),
-                .item(id: "\(key).viewer", title: "Viewer", symbol: "doc.text"),
                 .item(id: "\(key).search", title: "Search Results", symbol: "magnifyingglass"),
             ]
         }
@@ -698,16 +704,25 @@ final class TabViewOptionsSheet: SavedViewSheet {
             let pane = Self.paneWords(shownGroup)
             Self.set(line, "What \(pane) starts with. Rows left unchecked stay as the pane has them.")
         }
-        Self.show(
-            viewPopUp, titles: Self.modes.map(\.menuName),
-            selected: Self.modes.firstIndex(of: pane.values.view ?? .details) ?? 0
-        ) { popup in
-            for (index, mode) in Self.modes.enumerated() {
-                popup.item(at: index)?.image = NSImage(
-                    systemSymbolName: Self.symbol(of: mode), accessibilityDescription: nil)
-            }
+        let kept = pane.kept.contains(.view)
+        let state: NSControl.StateValue = kept ? .on : .off
+        if viewBox.state != state { viewBox.state = state }
+        let mode = pane.values.view ?? .details
+        Self.show(viewPopUp, titles: Self.modes.map(\.menuName), selected: Self.modes.firstIndex(of: mode) ?? 0) {
+            ViewOptionsControls.dress($0, Self.modes)
         }
-        viewRow.show(kept: pane.kept.contains(.view))
+        let after = ViewOptionsControls.viewsAfterViewer
+        Self.show(
+            closesToPopUp, titles: after.map(\.menuName),
+            selected: after.firstIndex(of: pane.values.viewerClosesTo ?? FolderViewKeeps.viewerClosesToFirst) ?? 0
+        ) { ViewOptionsControls.dress($0, after) }
+        // The view the Viewer closes to is the Viewer's own: hidden with any other view, its place kept.
+        Self.set(closesToPopUp, hidden: mode != .viewer)
+        Self.set(closesToTitle, hidden: mode != .viewer)
+        Self.enable(viewPopUp, kept)
+        Self.enable(closesToPopUp, kept)
+        let color: NSColor = kept ? .labelColor : .disabledControlTextColor
+        if closesToTitle.textColor != color { closesToTitle.textColor = color }
     }
 
     /// Group By, Sort By and Folders First: the pane's, in every view.
@@ -727,96 +742,80 @@ final class TabViewOptionsSheet: SavedViewSheet {
         firstRow.show(kept: pane.kept.contains(.foldersFirst))
     }
 
-    /// Each view's options: its size, and the List's columns.
-    private func refreshSizes(_ pane: TabViewDraft.Pane) {
+    /// Each view's row: kept or not, open or closed with what it keeps, and its lines' controls, dimmed while it isn't
+    /// kept.
+    private func refreshEachView(_ pane: TabViewDraft.Pane) {
+        let values = pane.values
         for size in Self.plainSizes {
-            guard let popup = sizePopUps[size], let row = sizeRows[size] else { continue }
-            let now = pane.values.size?[size] ?? size.defaultValue
+            guard let popup = sizePopUps[size] else { continue }
+            let now = (size == .icons ? values.sizes.iconSize : values.sizes.compactListWidth) ?? size.defaultValue
             let choices = FolderViewPopover.sizeChoices(size.view, current: now)
             sizeValues[size] = choices.map(\.value)
             Self.show(popup, titles: choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0)
-            row.show(kept: pane.sizesKept.contains(size))
         }
         refreshPreviews(pane)
-        refreshViewerLook(pane)
-        let columns = pane.values.columns
-        let names =
-            ["Name"]
-            + (columns.map { columns in
-                columns.order.filter { columns.visibility[$0] }.compactMap {
-                    DetailColumnKey(rawValue: $0.rawValue)?.label
-                }
-            } ?? [])
-        Self.set(columnsNames, names.joined(separator: ", "))
-        let kept = pane.kept.contains(.columns)
-        Self.set(columnsSource, editing && kept ? "As saved" : "As this pane has them now")
-        columnsRow.show(kept: kept, dims: false)
-        columnsNames.textColor = kept ? .labelColor : .secondaryLabelColor
+        refreshViewer(pane)
+        let columns = values.columns
+        Self.set(columnsNames, columns.map(FolderViewText.columnNames) ?? "Name")
+        let keepsColumns = pane.kept.contains(.columns)
+        Self.set(columnsSource, editing && keepsColumns ? "As saved" : "As this pane has them now")
+        columnsNames.textColor = keepsColumns ? .labelColor : .secondaryLabelColor
+        let open = openRows(of: shownGroup)
+        for setting in FolderViewSetting.eachView {
+            guard let row = viewRows[setting] else { continue }
+            let kept = pane.kept.contains(setting)
+            let summary =
+                setting == .viewer
+                ? FolderViewText.viewer(values.viewer ?? ViewerKeeps(), follows: pane.follows)
+                : FolderViewText.value(setting, of: values)
+            row.show(kept: kept, open: open.contains(setting), summary: summary, notKept: "Stays as the pane has it")
+            if setting != .columns {
+                for line in viewLines[setting] ?? [] { Self.enable(line: line, kept) }
+            }
+        }
+        // Where nothing shows, there is no place to choose.
+        for layout in PreviewsLayout.allCases {
+            guard let group = previewGroups[layout], shownPreviewLooks[layout].caption == .none else { continue }
+            group.place.isEnabled = false
+        }
+        allViewsBox.state = ViewOptionsControls.allViewsState(
+            kept: FolderViewSetting.eachView.filter(pane.kept.contains).count)
     }
 
-    /// Each preview view's group: its size, captions, background and sidecars, dimmed with its lines while it isn't
-    /// kept.
+    /// Each preview view's lines: its size, captions, background and sidecars.
     private func refreshPreviews(_ pane: TabViewDraft.Pane) {
-        let looks = pane.values.size?.previewLooks ?? .defaults
-        shownPreviewLooks = looks
+        var looks = PreviewLooks.defaults
         for layout in PreviewsLayout.allCases {
             guard let group = previewGroups[layout] else { continue }
             let kind = ViewSizeKind.previews(layout)
-            let now = pane.values.size?.previewSizes[layout] ?? kind.defaultValue
-            group.size.show(FolderViewPopover.sizeChoices(layout.view, current: now).map(\.value), value: now)
-            let look = looks[layout]
-            group.caption.selectItem(at: PreviewCaption.allCases.firstIndex(of: look.caption) ?? 0)
-            group.place.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: look.captionPlace) ?? 0)
-            group.background.selectItem(at: PictureBackground.allCases.firstIndex(of: look.background) ?? 0)
-            let sidecars = pane.values.size?.previewSidecars[layout] ?? .files
-            group.sidecars.selectItem(at: SidecarMode.allCases.firstIndex(of: sidecars) ?? 0)
-            let kept = pane.sizesKept.contains(kind)
-            group.row.show(kept: kept)
-            for line in group.lines { Self.enable(line: line, kept) }
-            // Where nothing shows, there is no place to choose.
-            if kept, look.caption == .none { group.place.isEnabled = false }
+            let preview =
+                pane.values.sizes[layout] ?? PreviewViewKeeps(size: kind.defaultValue, look: looks[layout])
+            looks[layout] = preview.look
+            group.size.show(
+                FolderViewPopover.sizeChoices(layout.view, current: preview.size).map(\.value), value: preview.size)
+            group.caption.selectItem(at: PreviewCaption.allCases.firstIndex(of: preview.look.caption) ?? 0)
+            group.place.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: preview.look.captionPlace) ?? 0)
+            group.background.selectItem(at: PictureBackground.allCases.firstIndex(of: preview.look.background) ?? 0)
+            group.sidecars.selectItem(at: SidecarMode.allCases.firstIndex(of: preview.sidecars) ?? 0)
         }
+        shownPreviewLooks = looks
     }
 
-    /// The Viewer's look: its background and sidecars, dimmed with its lines while it isn't kept.
-    private func refreshViewerLook(_ pane: TabViewDraft.Pane) {
-        let look = pane.values.viewer ?? ViewerKeeps()
-        viewerBackgroundPopUp.selectItem(at: PictureBackground.allCases.firstIndex(of: look.background) ?? 0)
-        viewerSidecarsPopUp.selectItem(at: SidecarMode.allCases.firstIndex(of: look.sidecars) ?? 0)
-        let kept = pane.kept.contains(.viewer)
-        viewerLookRow.show(kept: kept)
-        for line in viewerLookLines { Self.enable(line: line, kept) }
-    }
-
-    /// Opens the Viewer (in one of two panes only), Read or Edit and Follow.
+    /// The Viewer's lines: its look, Read or Edit, Follow and the picture tools.
     private func refreshViewer(_ pane: TabViewDraft.Pane) {
-        if let line = viewerPage.arrangedSubviews.first as? NSTextField {
-            let pane = Self.paneWords(shownGroup)
-            Self.set(line, "How a viewer in \(pane) starts. Rows left unchecked stay as the pane has them.")
-        }
-        // What it shows: with two panes, the other pane's selection while Follow is on and that pane shows a list.
+        let viewer = pane.values.viewer ?? ViewerKeeps()
+        viewerBackgroundPopUp.selectItem(at: PictureBackground.allCases.firstIndex(of: viewer.background) ?? 0)
+        viewerSidecarsPopUp.selectItem(at: SidecarMode.allCases.firstIndex(of: viewer.sidecars) ?? 0)
+        editPopUp.selectItem(at: viewer.editing == true ? 1 : 0)
+        followPopUp.selectItem(at: pane.follows ? 0 : 1)
+        // What Follow shows: with two panes, the other pane's selection; otherwise, the file selected here.
         let two = shownGroup == .left || shownGroup == .right
         let other = shownGroup == .left ? "right" : "left"
-        Self.set(
-            opensViewerDetail,
+        followPopUp.toolTip =
             two
-                ? "Opens over this pane\u{2019}s list. With Follow on, it shows the file selected in the \(other) "
-                    + "pane; otherwise, the file selected here."
-                : "Opens over this pane\u{2019}s list, on the file selected in it.")
-        opensViewerRow.show(kept: pane.opensViewer, dims: false)
-        editPopUp.selectItem(at: pane.viewer.editing ? 1 : 0)
-        editRow.show(kept: pane.keepsEditing)
-        followPopUp.selectItem(at: pane.viewer.follows ? 0 : 1)
-        followRow.show(kept: pane.keepsFollows)
-        Self.set(
-            pictureToolsDetail,
-            pane.keepsPictureTools
-                ? "Shown in every viewer in this pane." : "As this pane has them now; unchecked, they stay so.")
-        for (tool, popup) in zip(Self.pictureTools, pictureToolPopUps) {
-            popup.selectItem(at: pane.pictureTools[keyPath: tool.tool] ? 0 : 1)
-        }
-        pictureToolsRow.show(kept: pane.keepsPictureTools, dims: false)
-        for line in pictureToolLines { Self.enable(line: line, pane.keepsPictureTools) }
+            ? "On: the Viewer shows the file selected in the \(other) pane. Off: the file selected here."
+            : "On: with two panes, the Viewer shows the file selected in the other pane. Off: the file selected here."
+        ViewOptionsControls.show(viewer.pictureTools ?? PictureToolsShown(), in: pictureToolsPullDown)
     }
 
     private func refreshSearchResults(_ pane: TabViewDraft.Pane) {
@@ -860,17 +859,6 @@ final class TabViewOptionsSheet: SavedViewSheet {
         case .compactList: "Column Width"
         case .previewGrid: "Preview Grid"
         case .previewRows: "Preview Rows"
-        }
-    }
-
-    private static func symbol(of mode: ExplorerViewMode) -> String {
-        switch mode {
-        case .icons: CommandIcon.icons.symbolName
-        case .details: CommandIcon.details.symbolName
-        case .list: CommandIcon.list.symbolName
-        case .previewGrid: CommandIcon.previewGrid.symbolName
-        case .previewRows: CommandIcon.previewRows.symbolName
-        case .viewer: CommandIcon.viewer.symbolName
         }
     }
 

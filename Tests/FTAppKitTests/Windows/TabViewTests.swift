@@ -419,14 +419,20 @@ extension ExplorerWindowlessTests {
             let note = harness.folder.appending("note.txt").path
             tab.perform(.saveTabView)
             var sheet = try SheetInput.tabSheet(tab)
-            let opens = try #require(
-                SheetInput.control("tabViewOptions.keep.Opens the Viewer", in: sheet, as: NSButton.self))
             let view = try #require(SheetInput.control("tabViewOptions.view", in: sheet, as: NSPopUpButton.self))
-            // The Viewer is a view a tab view can name, as any other.
-            #expect(view.itemTitles.contains("Viewer"))
-            #expect(opens.isEnabled)
+            let closesTo = try #require(
+                SheetInput.control("tabViewOptions.viewerClosesTo", in: sheet, as: NSPopUpButton.self))
+            // The Viewer is a view a tab view can name, as any other: chosen, the view it closes to shows beside it.
+            #expect(view.itemTitles.contains("Viewer") && closesTo.isHidden)
+            try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
+            #expect(!closesTo.isHidden && closesTo.isEnabled && !closesTo.itemTitles.contains("Viewer"))
+            #expect(sheet.draft.keeps.pane?.opensViewer == true)
+            // Two panes: the left one shown, which starts in Icons; in the Viewer, it closes to a view of its own.
             try SheetInput.choose("Two", in: "tabViewOptions.panes", of: sheet)
-            #expect(opens.isEnabled)
+            #expect(closesTo.isHidden)
+            try SheetInput.choose("Viewer", in: "tabViewOptions.view", of: sheet)
+            try SheetInput.choose("Preview Rows", in: "tabViewOptions.viewerClosesTo", of: sheet)
+            #expect(sheet.draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .previewRows), opensViewer: true))
             sheet.onCancel()
 
             tab.updatePreferences {
@@ -449,7 +455,7 @@ extension ExplorerWindowlessTests {
             sheet = try SheetInput.tabSheet(tab)
             #expect(sheet.draft.keeps.right?.opensViewer == true)
             // Its Read or Edit is the pane's own now.
-            #expect(sheet.draft.right.viewer == PaneViewer(follows: true, editing: true))
+            #expect(sheet.draft.right.values.viewer?.editing == true && sheet.draft.right.follows)
             #expect(tab.panes[1].viewerDefaults == PaneViewer(follows: true, editing: true))
             sheet.onCancel()
 

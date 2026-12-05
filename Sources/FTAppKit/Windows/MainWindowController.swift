@@ -1604,12 +1604,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         // A size set here is this pane's own, and the app's from now on: what a pane with none of its own starts
         // from. The other panes keep theirs. Over search results it is the results' own size.
-        // In a folder whose view keeps the size, a size set is a change of that view, unsaved until Update.
+        // In a folder whose view keeps that view's size, a size set is a change of that view, unsaved until Update.
         // A size set over results is none of the folder's: a tab view's hold on the folder's size stays.
         content.onCompactListWidthChanged = { [weak self, weak pane] width in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.compactListWidth = width }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.compactList) {
+                pane.changeShownFolderView { $0.sizes.compactListWidth = width }
                 return
             }
             let results = pane.showsSearchResults
@@ -1620,8 +1620,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         content.onIconSizeChanged = { [weak self, weak pane] size in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.iconSize = size }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.icons) {
+                pane.changeShownFolderView { $0.sizes.iconSize = size }
                 return
             }
             let results = pane.showsSearchResults
@@ -1633,8 +1633,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // Each preview view has its own size.
         content.onPreviewSizeChanged = { [weak self, weak pane] layout, size in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewSizes[layout] = size }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.init(.previews(layout))) {
+                pane.changeShownFolderView { $0.sizes[layout]?.size = size }
                 return
             }
             let results = pane.showsSearchResults
@@ -1644,11 +1644,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             if let self { self.group?.tabChanged(self) }
         }
         // How sidecars show is each preview view's own option, kept with its size and captions: the pane's, and the
-        // app's as set last, or a folder's view's that keeps the size.
+        // app's as set last, or a folder's view's that keeps that preview view's.
         content.onSidecarModeChanged = { [weak self, weak pane] layout, mode in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewSidecars[layout] = mode }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.init(.previews(layout))) {
+                pane.changeShownFolderView { $0.sizes[layout]?.sidecars = mode }
             } else {
                 // Search results have a choice of their own, apart from the folders'.
                 let results = pane.showsSearchResults
@@ -1684,11 +1684,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self.commandsChanged()
             }
         }
-        // A preview view's captions go with its size: a folder's view that keeps the size keeps them.
+        // A preview view's captions and background go with its size: a folder's view that keeps that preview view's
+        // keeps them.
         content.onPreviewLookChanged = { [weak self, weak pane] layout, look in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.size) {
-                pane.changeShownFolderView { $0.size?.previewLooks[layout] = look }
+            if !pane.showsSearchResults, pane.folderViewKeeps(.init(.previews(layout))) {
+                pane.changeShownFolderView { $0.sizes[layout]?.look = look }
                 return
             }
             let results = pane.showsSearchResults

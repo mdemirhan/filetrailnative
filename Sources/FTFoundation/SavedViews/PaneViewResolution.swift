@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a pane shows of the seven settings a folder's view can keep, and where each comes from. The one place that
+/// What a pane shows of the settings a folder's view can keep, and where each comes from. The one place that
 /// decides it: the pane's own settings, the folder's view (its own or one from above), and what is changed of that
 /// view on screen and not saved.
 public enum PaneViewResolution {

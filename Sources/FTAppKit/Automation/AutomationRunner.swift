@@ -498,8 +498,10 @@
             guard let index = popup.itemTitles.firstIndex(of: item) else {
                 return Outcome(.failed, "no \u{201C}\(item)\u{201D} in \(popup.itemTitles)")
             }
-            // An item with an action of its own (a pull-down's) runs it, as a click on it does.
-            if let chosen = popup.item(at: index), let action = chosen.action {
+            // An item with an action of its own (a pull-down's) runs it, as a click on it does. The pop-up's cell gives
+            // every item of a pop-up menu its own action, which only works while the menu is open: those are chosen
+            // as the pop-up's.
+            if let chosen = popup.item(at: index), let action = chosen.action, chosen.target !== popup.cell {
                 NSApp.sendAction(action, to: chosen.target, from: chosen)
                 return Outcome(.ok)
             }

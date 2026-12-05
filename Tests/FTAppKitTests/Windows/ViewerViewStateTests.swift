@@ -548,16 +548,26 @@ extension ExplorerWindowlessTests {
                 }
                 return find(popover.contentView) as? T
             }
-            #expect(control("folderViewPopover.size", as: NSView.self) != nil)
-            #expect(control("folderViewPopover.previewBackground", as: NSPopUpButton.self) != nil)
-            #expect(control("folderViewPopover.previewSidecars", as: NSPopUpButton.self) != nil)
+            // The View is the one under the look; the Viewer's options, what the look shows, are open.
+            #expect(control("folderViewPopover.view", as: NSPopUpButton.self)?.titleOfSelectedItem == "Preview Grid")
+            #expect(control("folderViewPopover.size.previewGrid", as: NSView.self) == nil)
             for id in ["viewerBackground", "viewerSidecars", "viewerEditing"] {
                 #expect(control("folderViewPopover.\(id)", as: NSPopUpButton.self)?.isEnabled == false, "\(id)")
             }
             let tools = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
             #expect(tools.pullsDown && tools.numberOfItems == PictureToolsShown.rows.count + 1)
+            // Preview Grid's opened: its size, captions, background and sidecars.
+            func row(_ setting: FolderViewSetting) throws -> ViewOptionsRow {
+                try #require(
+                    SheetInput.all(ViewOptionsRow.self, in: popover.contentView).first { $0.setting == setting })
+            }
+            try row(.previewGrid).onOpen(true)
+            #expect(control("folderViewPopover.size.previewGrid", as: NSView.self) != nil)
+            #expect(control("folderViewPopover.previewBackground", as: NSPopUpButton.self) != nil)
+            #expect(control("folderViewPopover.previewSidecars", as: NSPopUpButton.self) != nil)
+            try row(.viewer).onOpen(true)
             // Kept, a tool chosen there turns on and shows in the viewer; Read or Edit is the folder's too.
-            try #require(control("folderViewPopover.keep.viewer", as: NSButton.self)).performClick(nil)
+            try #require(control("folderViewPopover.viewer.keep", as: NSButton.self)).performClick(nil)
             let pullDown = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
             #expect(pullDown.isEnabled)
             let histogram = try #require(PictureToolsShown.rows.firstIndex { $0.title == "Histogram" })
@@ -666,14 +676,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText })
             viewer.setEditing(true)
             viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
-            pane.setFolderViewValue(.view) { $0.view = .details }
+            pane.setFolderViewValue(.view) { $0.setView(.details) }
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(pane.content.mode == .viewer, "the Viewer stays while it asks")
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { pane.viewerIsPassing })
             #expect(pane.content.mode == .viewer && viewer.isDirty && pane.carriedMode == .details)
             // The same view chosen again, the one under the look now: it asks again, and Don't Save shows it.
-            pane.setFolderViewValue(.view) { $0.view = .details }
+            pane.setFolderViewValue(.view) { $0.setView(.details) }
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
             #expect(await waitUntil { pane.content.mode == .details })
@@ -690,7 +700,7 @@ extension ExplorerWindowlessTests {
             try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
             tab.go(to: real(harness, "Alpha"))
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "Alpha/a.txt")) != nil })
-            pane.setFolderViewValue(.view) { $0.view = .details }
+            pane.setFolderViewValue(.view) { $0.setView(.details) }
             pane.rememberFolderView()
             tab.go(to: real(harness))
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.jpg")) != nil })

@@ -134,7 +134,7 @@ struct FolderViewsTests {
 
     @Test func differencesNameTheSettingsWithAnotherValueOrKeptInOneOnly() {
         var changed = Self.previews
-        changed.view = .icons
+        changed.setView(.icons)
         #expect(changed.differences(from: Self.previews) == [.view])
         #expect(Self.previews.differences(from: Self.previews).isEmpty)
         // Kept on one side only: a Keep box checked or unchecked and not saved.
@@ -144,10 +144,104 @@ struct FolderViewsTests {
         #expect(Self.previews.differences(from: changed) == [.foldersFirst])
     }
 
+    // A hidden column's place shows nowhere: columns that differ only in it are no change of each other; shown, its
+    // place is one, and so is which show and their widths.
+    @Test func columnsDifferOnlyInWhatShows() {
+        var visibility = DetailColumnVisibility.defaults
+        visibility.permissions = false
+        let order = OptionalDetailColumnKey.menuOrder
+        var moved = order.filter { $0 != .permissions }
+        moved.insert(.permissions, at: 0)
+        let saved = FolderViewKeeps(columns: FolderViewColumns(visibility: visibility, order: order, widths: .defaults))
+        var shown = saved
+        shown.columns?.order = moved
+        #expect(shown.differences(from: saved).isEmpty)
+        // Shown, its place is seen.
+        shown.columns?.visibility.permissions = true
+        var placed = saved
+        placed.columns?.visibility.permissions = true
+        #expect(shown.differences(from: placed) == [.columns])
+        // Another width, or another column shown, is a change.
+        var wider = saved
+        wider.columns?.widths.name += 10
+        #expect(wider.differences(from: saved) == [.columns])
+        var more = saved
+        more.columns?.visibility.permissions = true
+        #expect(more.differences(from: saved) == [.columns])
+    }
+
+    // Each view's own options are a setting apiece: a change of one is that one's alone; the View with the Viewer is a
+    // change with the view it closes to.
+    @Test func eachViewsOptionsDifferOneByOne() {
+        let saved = FolderViewKeeps(
+            view: .viewer, viewerClosesTo: .icons, sizes: ViewSizesKeeps(FolderViewSizes.defaults))
+        var shown = saved
+        shown.sizes.previewGrid?.look.background = .neutralGrey
+        #expect(shown.differences(from: saved) == [.previewGrid])
+        shown.sizes.iconSize = 96
+        #expect(shown.differences(from: saved) == [.icons, .previewGrid])
+        shown = saved
+        shown.setViewerClosesTo(.list)
+        #expect(shown.differences(from: saved) == [.view])
+        shown.setViewerClosesTo(.icons)
+        #expect(shown.differences(from: saved).isEmpty)
+        // Out of the Viewer, the view it closed to goes; back in it, it closes to the one given.
+        shown.setView(.details)
+        #expect(shown.viewerClosesTo == nil && shown.differences(from: saved) == [.view])
+        shown.setView(.viewer, closingTo: .icons)
+        #expect(shown.differences(from: saved).isEmpty)
+        shown.forget(.previewRows)
+        #expect(shown.differences(from: saved) == [.previewRows] && shown.keeps(.previewGrid))
+    }
+
+    // The Viewer always closes to one of the other views, kept with the view: never the Viewer, never with another
+    // view; where none is given, List. Written only with the Viewer, and read back as written.
+    @Test func theViewTheViewerClosesToIsKeptWithTheView() throws {
+        var keeps = FolderViewKeeps(view: .viewer)
+        #expect(keeps.viewerClosesTo == FolderViewKeeps.viewerClosesToFirst)
+        #expect(FolderViewKeeps(view: .viewer, viewerClosesTo: .viewer).viewerClosesTo == .details)
+        #expect(FolderViewKeeps(view: .icons, viewerClosesTo: .list).viewerClosesTo == nil)
+        keeps.setViewerClosesTo(.viewer)
+        #expect(keeps.viewerClosesTo == .details)
+        keeps.setViewerClosesTo(.previewRows)
+        #expect(keeps.viewerClosesTo == .previewRows)
+        // Kept as it was where the Viewer is chosen again with none given.
+        keeps.setView(.viewer)
+        #expect(keeps.viewerClosesTo == .previewRows)
+        let data = try JSONEncoder().encode(keeps)
+        #expect(String(decoding: data, as: UTF8.self).contains("\"viewerClosesTo\":\"previewRows\""))
+        #expect(try JSONDecoder().decode(FolderViewKeeps.self, from: data) == keeps)
+        var icons = keeps
+        icons.setView(.icons)
+        #expect(!String(decoding: try JSONEncoder().encode(icons), as: UTF8.self).contains("viewerClosesTo"))
+        // A file written before it was kept: the Viewer closes to List.
+        let earlier = try JSONDecoder().decode(FolderViewKeeps.self, from: Data(#"{"view":"viewer"}"#.utf8))
+        #expect(earlier.viewerClosesTo == .details)
+        let unreadable = try JSONDecoder().decode(
+            FolderViewKeeps.self, from: Data(#"{"view":"viewer","viewerClosesTo":"gallery"}"#.utf8))
+        #expect(unreadable.viewerClosesTo == .details && unreadable.view == .viewer)
+    }
+
+    // A folder's view written before December 2026 kept every size whole: it is read as keeping each view's, and
+    // written again as each view's apart. One written since keeps only those it names.
+    @Test func sizesKeptWholeAreReadAsEachViewsKept() throws {
+        let whole = try JSONDecoder().decode(
+            FolderViewKeeps.self, from: Data(#"{"size":{"iconSize":96,"compactListWidth":400}}"#.utf8))
+        #expect(whole.kept == [.icons, .compactList, .previewGrid, .previewRows])
+        #expect(whole.sizes.iconSize == 96 && whole.sizes.compactListWidth == 400)
+        let written = String(decoding: try JSONEncoder().encode(whole), as: UTF8.self)
+        #expect(written.contains("\"sizes\"") && !written.contains("\"size\":{"))
+        let some = try JSONDecoder().decode(FolderViewKeeps.self, from: Data(#"{"sizes":{"iconSize":80}}"#.utf8))
+        #expect(some.kept == [.icons] && some.sizes.iconSize == 80)
+        // Nothing of the sizes kept: none written.
+        #expect(
+            !String(decoding: try JSONEncoder().encode(FolderViewKeeps(view: .icons)), as: UTF8.self).contains("sizes"))
+    }
+
     @Test func aDraftIsAViewNotSavedThatKeepsItsChangesOnlyOnScreen() {
         var draft = FolderViewOnScreen.draft(FolderView(path: "/Users/me/New", keeps: FolderViewKeeps()))
         #expect(draft.isDraft && !draft.isOwnSaved && !draft.hasUnsavedChanges)
-        draft.shown.view = .previewGrid
+        draft.shown.setView(.previewGrid)
         draft.shownSubfolders = true
         #expect(draft.unsaved == [.view] && draft.subfoldersUnsaved && draft.hasUnsavedChanges)
         // Saved in another window: what is changed here stays on screen, the rest is what is saved.
@@ -263,8 +357,8 @@ struct FolderViewsTests {
         // A view the app doesn't know is not kept; the size beside it is, the sizes it lacks as they first are.
         let other = try #require(views.own("/b"))
         #expect(other.subfolders && other.keeps.view == nil)
-        #expect(other.keeps.size?.iconSize == 96)
-        #expect(other.keeps.size?.previewSizes == .defaults)
+        #expect(other.keeps.wholeSizes?.iconSize == 96)
+        #expect(other.keeps.wholeSizes?.previewSizes == .defaults)
     }
 
     // No groups have no order: Reverse left on from an earlier grouping is no setting beside Group By ▸ None, so
@@ -283,7 +377,7 @@ struct FolderViewsTests {
         let saved = """
             {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewSizes":{"standard":1e30,"finder":-1e30}}}}]}
             """
-        let sizes = try #require(try FolderViews.read(Data(saved.utf8)).own("/a")?.keeps.size)
+        let sizes = try #require(try FolderViews.read(Data(saved.utf8)).own("/a")?.keeps.wholeSizes)
         let range = AppPreferenceLimits.previewSizeRange
         #expect(
             sizes.previewSizes == PreviewSizes(both: range.upperBound)
@@ -292,7 +386,7 @@ struct FolderViewsTests {
         let perLayout = """
             {"version":1,"views":[{"path":"/a","keeps":{"size":{"previewSizes":{"grid":{"standard":1e30},"rows":{"finder":-1e30}}}}}]}
             """
-        let each = try #require(try FolderViews.read(Data(perLayout.utf8)).own("/a")?.keeps.size)
+        let each = try #require(try FolderViews.read(Data(perLayout.utf8)).own("/a")?.keeps.wholeSizes)
         #expect(
             each.previewSizes == PreviewSizes(both: range.upperBound))
     }
@@ -316,8 +410,8 @@ struct FolderViewsTests {
             """
         let views = try FolderViews.read(Data(saved.utf8))
         #expect(
-            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: 240))
-        let both = try #require(views.own("/b")?.keeps.size)
+            views.own("/a")?.keeps.wholeSizes?.previewSizes == PreviewSizes(both: 240))
+        let both = try #require(views.own("/b")?.keeps.wholeSizes)
         #expect(both.previewSizes.grid == 120)
         #expect(both.previewSizes.rows == 320)
         // Each preview view's size by its kind.
@@ -325,7 +419,7 @@ struct FolderViewsTests {
         #expect(both[.previewGrid] == 120)
         // Written as each layout's, and read back the same.
         let written = views.serialize()
-        #expect(written.contains("\"grid\"") && written.contains("\"rows\""))
+        #expect(written.contains("\"previewGrid\"") && written.contains("\"previewRows\""))
         #expect(try FolderViews.read(Data(written.utf8)) == views)
     }
 
@@ -339,15 +433,15 @@ struct FolderViewsTests {
             """
         let views = try FolderViews.read(Data(saved.utf8))
         #expect(
-            views.own("/a")?.keeps.size?.previewSizes == PreviewSizes(both: 256))
+            views.own("/a")?.keeps.wholeSizes?.previewSizes == PreviewSizes(both: 256))
         #expect(
-            views.own("/b")?.keeps.size?.previewSizes
+            views.own("/b")?.keeps.wholeSizes?.previewSizes
                 == PreviewSizes(
                     grid: 160, rows: 192))
-        #expect(views.own("/a")?.keeps.size?.previewLooks == .defaults)
+        #expect(views.own("/a")?.keeps.wholeSizes?.previewLooks == .defaults)
         // Written again, the count is gone and the size stays.
         let written = views.serialize()
-        #expect(!written.contains("previewCounts") && written.contains("previewSizes"))
+        #expect(!written.contains("previewCounts") && written.contains("\"previewGrid\""))
         #expect(try FolderViews.read(Data(written.utf8)) == views)
     }
 
@@ -369,14 +463,16 @@ struct FolderViewsTests {
                         .permissions,
                     ],
                     widths: widths),
-                size: FolderViewSizes(
-                    iconSize: 96,
-                    compactListWidth: 400,
-                    previewSizes: PreviewSizes(
-                        grid: 320, rows: 200),
-                    previewLooks: PreviewLooks(
-                        grid: PreviewLook(caption: .details, captionPlace: .over), rows: PreviewLook(caption: .name)),
-                    previewSidecars: PreviewSidecars(grid: .files, rows: .fold))))
+                sizes: ViewSizesKeeps(
+                    FolderViewSizes(
+                        iconSize: 96,
+                        compactListWidth: 400,
+                        previewSizes: PreviewSizes(
+                            grid: 320, rows: 200),
+                        previewLooks: PreviewLooks(
+                            grid: PreviewLook(caption: .details, captionPlace: .over), rows: PreviewLook(caption: .name)
+                        ),
+                        previewSidecars: PreviewSidecars(grid: .files, rows: .fold)))))
         let views = FolderViews([view])
         let read = try FolderViews.read(Data(views.serialize().utf8))
         #expect(read.own("/Users/me/Downloads") == view)
@@ -446,19 +542,17 @@ struct FolderViewsTests {
         for (number, width) in range.enumerated() {
             add(
                 FolderViewKeeps(
-                    size: FolderViewSizes(
-                        iconSize: icons[number % icons.count], compactListWidth: width,
-                        previewSizes: PreviewSizes(
-                            grid: previews[number % previews.count], rows: previews[(number + 1) % previews.count]),
-                        previewLooks: looks[number % looks.count])))
+                    sizes: ViewSizesKeeps(
+                        FolderViewSizes(
+                            iconSize: icons[number % icons.count], compactListWidth: width,
+                            previewSizes: PreviewSizes(
+                                grid: previews[number % previews.count],
+                                rows: previews[(number + 1) % previews.count]),
+                            previewLooks: looks[number % looks.count]))))
         }
         // The sizes before any is set: the Compact List's are between two steps.
         add(
-            FolderViewKeeps(
-                size: FolderViewSizes(
-                    iconSize: AppPreferenceLimits.iconSizeDefault,
-                    compactListWidth: AppPreferenceLimits.compactListWidthDefault,
-                    previewSizes: .defaults)))
+            FolderViewKeeps(sizes: ViewSizesKeeps(FolderViewSizes.defaults)))
         // Every view, in every order, folders first or not, covering the folders inside or not.
         for view in ExplorerViewMode.allCases {
             for field in SortByPreference.allCases {
@@ -641,11 +735,17 @@ struct FolderViewsTests {
     @Test func whatIsChangedOnScreenStaysOnlyForTheSameSpelling() {
         var onScreen = FolderViewOnScreen(
             FolderViewUse(view: FolderView(path: Self.composed, keeps: Self.previews), own: true))
-        onScreen.shown.view = .icons
+        onScreen.shown.setView(.icons)
         var saved = FolderView(path: Self.composed, keeps: Self.previews)
         saved.keeps.foldersFirst = false
         #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .icons)
         saved.path = Self.decomposed
         #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .previewGrid)
     }
+}
+
+extension FolderViewKeeps {
+    /// Every view's size kept, whole, over the sizes as they first are: as a file written before each view's was kept
+    /// apart has them. Nil where none is kept.
+    fileprivate var wholeSizes: FolderViewSizes? { sizes.isEmpty ? nil : sizes.applied(to: FolderViewSizes.defaults) }
 }

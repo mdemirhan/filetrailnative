@@ -23,50 +23,91 @@ struct TabViewDraftTests {
         #expect(draft.foldersNow.map(\.pane) == ["the Left Pane Now", "the Right Pane Now"])
     }
 
-    // A pane showing the Viewer view now, following the other pane or on its own, opens it to begin with, its view kept
-    // too, and whether it follows; any pane opens the viewer, each on its own. Read or Edit starts as the pane's own;
-    // the two are kept apart.
-    @Test func anyPaneOpensTheViewer() {
+    /// What a pane keeps of the Viewer's row: its look, Read or Edit, Follow and the picture tools, all together.
+    static func viewerKept(follows: Bool, editing: Bool, view: ExplorerViewMode? = nil, opens: Bool = false)
+        -> PaneKeeps
+    {
+        PaneKeeps(
+            view: FolderViewKeeps(view: view, viewer: ViewerKeeps()), opensViewer: opens, viewerFollows: follows,
+            viewerEditing: editing, pictureTools: PictureToolsShown())
+    }
+
+    // A pane showing the Viewer view now, following the other pane or on its own, starts in it to begin with, closing to
+    // the view under it, and keeps the Viewer's row as it is; any pane can start in it, each on its own. Starting in the
+    // Viewer is opening it over the view it closes to.
+    @Test func startingInTheViewerOpensItOverTheViewItClosesTo() {
         var state = Self.tab(["/a", "/b"])
         state.panes[1].viewer = PaneViewer(follows: true, editing: true)
         state.panes[1].viewerDefaults = PaneViewer(follows: false, editing: true)
         var draft = TabViewDraft(tab: state, columnWidth: 1009)
-        #expect(
-            draft.keeps.right
-                == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: true))
+        #expect(draft.right.values.view == .viewer && draft.right.values.viewerClosesTo == .icons)
+        #expect(draft.keeps.right == Self.viewerKept(follows: true, editing: true, view: .icons, opens: true))
         #expect(draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .icons)))
-        #expect(draft.right.viewer == PaneViewer(follows: true, editing: true))
-        // Both panes can.
-        draft.setOpensViewer(.left, true)
-        #expect(draft.left.opensViewer && draft.right.opensViewer)
+        // Both panes can: into the Viewer, it closes to the view it started in until then.
+        draft[.left].set(.view) { $0.setView(.viewer, closingTo: $0.view) }
+        #expect(draft.left.values.viewerClosesTo == .icons)
         #expect(draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true))
-        // The view kept or not, the viewer is opened: it is not a view.
+        // Closes To chosen: the view it opens over.
+        draft[.left].set(.view) { $0.setViewerClosesTo(.details) }
+        #expect(draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .details), opensViewer: true))
+        // Starts In unchecked: it neither starts in the Viewer nor keeps a view.
         draft[.left].keep(.view, false)
-        #expect(draft.keeps.left == PaneKeeps(opensViewer: true))
-        draft.setOpensViewer(.left, false)
         #expect(draft.keeps.left == nil)
-        // Read or Edit and Follow, each kept on its own.
-        draft[.left].viewer.editing = true
-        draft[.left].keepsEditing = true
-        #expect(draft.keeps.left == PaneKeeps(viewerEditing: true))
-        // One pane: its Viewer view opens the viewer to begin with, on its own selection, and it is kept.
+        // Another view chosen: no Viewer, nothing it closes to.
+        draft[.left].set(.view) { $0.setView(.list) }
+        #expect(draft.left.values.viewerClosesTo == nil)
+        #expect(draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .list)))
+        // One pane: its Viewer view as a passing look starts in the Viewer, on its own selection.
         var one = Self.tab(["/a"])
         one.panes[0].viewerInPlace = true
-        var single = TabViewDraft(tab: one, columnWidth: 1009)
-        #expect(
-            single.keeps.pane
-                == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: false))
-        single[.onePane].keepsFollows = true
-        single[.onePane].viewer.follows = false
-        #expect(
-            single.keeps.pane
-                == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: false))
-        // Edited, a saved viewer shows Opens the Viewer checked, with its Read or Edit; Follow as the pane has it.
+        let single = TabViewDraft(tab: one, columnWidth: 1009)
+        #expect(single.keeps.pane == Self.viewerKept(follows: false, editing: false, view: .icons, opens: true))
+        // Edited, a saved tab view that opens the Viewer starts in it, closing to the view the pane has.
         let saved = TabView(
             id: "v", name: "V", keeps: TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerEditing: true)))
         let edited = TabViewDraft(tab: Self.tab(["/a", "/b"]), columnWidth: 1009, editing: saved)
-        #expect(edited.right.opensViewer && edited.right.keepsEditing && !edited.right.keepsFollows)
-        #expect(edited.right.viewer == PaneViewer(follows: true, editing: true))
+        #expect(edited.right.values.view == .viewer && edited.right.values.viewerClosesTo == .icons)
+        #expect(edited.right.kept == [.view, .viewer])
+        #expect(edited.right.values.viewer?.editing == true && edited.right.follows)
+    }
+
+    // A pane in the Viewer view chosen as its view, from an earlier tab view or now, starts in the Viewer closing to the
+    // view the pane would leave it for; saved, it opens the Viewer over that view.
+    @Test func aPaneInTheViewerChosenStartsInItClosingToTheViewBefore() {
+        var state = Self.tab(["/a"])
+        state.panes[0].settings.setView(.viewer, closingTo: .previewGrid)
+        let draft = TabViewDraft(tab: state, columnWidth: 1009)
+        #expect(draft.active.values.view == .viewer && draft.active.values.viewerClosesTo == .previewGrid)
+        #expect(draft.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .previewGrid), opensViewer: true))
+        let earlier = TabView(
+            id: "e", name: "E", keeps: TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(view: .viewer))))
+        let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: earlier)
+        #expect(edited.active.values.view == .viewer)
+        #expect(edited.active.values.viewerClosesTo == FolderViewKeeps.viewerClosesToFirst)
+        #expect(edited.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .details), opensViewer: true))
+    }
+
+    // The Viewer's row keeps its look, Read or Edit, Follow and the picture tools all together: a value chosen in any
+    // keeps them all, unchecked none; an earlier tab view keeping any of them shows the row checked.
+    @Test func theViewersRowKeepsItsOptionsTogether() {
+        var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
+        draft[.onePane].keep(.view, false)
+        draft[.onePane].set(.viewer) { $0.viewer?.background = .black }
+        var look = ViewerKeeps()
+        look.background = .black
+        #expect(
+            draft.keeps.pane
+                == PaneKeeps(
+                    view: FolderViewKeeps(viewer: look), viewerFollows: true, viewerEditing: false,
+                    pictureTools: PictureToolsShown()))
+        draft[.onePane].set(follows: false)
+        #expect(draft.keeps.pane?.viewerFollows == false)
+        draft[.onePane].keep(.viewer, false)
+        #expect(draft.keeps.pane == nil)
+        let earlier = TabView(
+            id: "f", name: "F", keeps: TabViewKeeps(pane: PaneKeeps(viewerFollows: false)))
+        let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: earlier)
+        #expect(edited.active.kept == [.viewer] && !edited.active.follows)
     }
 
     // Each view's size is kept apart: a value chosen keeps that view's alone.
@@ -76,7 +117,7 @@ struct TabViewDraftTests {
         let sizes = draft.keeps.pane?.sizes
         #expect(sizes?.kept == [.icons])
         #expect(sizes?.iconSize == 96)
-        #expect(draft.keeps.pane?.view.size == nil)
+        #expect(draft.keeps.pane?.view.sizes.isEmpty == true)
         draft[.onePane].keep(.previewRows, true)
         #expect(draft.keeps.pane?.sizes?.kept == [.icons, .previewRows])
         draft[.onePane].keep(.icons, false)
@@ -87,9 +128,10 @@ struct TabViewDraftTests {
             keeps: TabViewKeeps(
                 pane: PaneKeeps(sizes: ViewSizesKeeps(compactListWidth: 400))))
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
-        #expect(edited.active.sizesKept == [.compactList])
-        #expect(edited.active.values.size?.compactListWidth == 400)
-        #expect(edited.active.values.size?.iconSize == TabViewsTests.pane("/a").settings.size?.iconSize)
+        #expect(edited.active.kept == [.compactList])
+        #expect(edited.active.values.sizes.compactListWidth == 400)
+        #expect(edited.active.values.sizes.iconSize == TabViewsTests.pane("/a").settings.sizes.iconSize)
+        #expect(FolderViewSetting.eachView.allSatisfy { $0.size == nil || edited.active.values.keeps($0) })
     }
 
     @Test func aValueChosenIsKeptAndAKeepUncheckedIsNot() {
@@ -147,9 +189,10 @@ struct TabViewDraftTests {
     @Test func resetKeepsNothing() {
         var draft = TabViewDraft(tab: Self.tab(["/a", "/b"]), columnWidth: 1009)
         draft.keepsHidden = true
-        draft.left.opensViewer = true
-        draft.left.keepsEditing = true
-        draft.left.sizesKept = [.icons]
+        draft.left.set(.view) { $0.setView(.viewer) }
+        draft.left.set(follows: false)
+        draft.left.keep(.icons, true)
+        draft.left.keepsSearchResults = true
         draft.reset()
         #expect(draft.keeps.isEmpty)
     }
@@ -169,7 +212,7 @@ struct TabViewDraftTests {
                 == ["Active pane: Preview Grid", "Folders from the tab"])
         #expect(
             SavedViewText.parts(TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerEditing: true)))
-                == ["Two panes", "Right: viewer", "Right: edit", "Folders from the tab"])
+                == ["Two panes", "Right: Viewer", "Right: edit", "Folders from the tab"])
         #expect(
             SavedViewText.parts(
                 TabViewKeeps(
@@ -178,7 +221,7 @@ struct TabViewDraftTests {
                         view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: false,
                         viewerEditing: false)))
                 == [
-                    "Two panes", "Left: Icons", "Left: viewer", "Left: viewer shows its own selection", "Left: read",
+                    "Two panes", "Left: Viewer, closing to Icons", "Left: viewer shows its own selection", "Left: read",
                     "Folders from the tab",
                 ])
         let sizes = ViewSizesKeeps(
@@ -239,16 +282,15 @@ extension TabViewDraftTests {
 
     // The viewer's picture tools are kept all together where checked: as the pane has them to begin with, the
     // values chosen kept, and shown again when the tab view is edited.
-    @Test func thePictureToolsAreKeptAllTogether() {
+    @Test func thePictureToolsAreKeptWithTheViewersRow() {
         var state = Self.tab(["/a"])
         var tools = PictureToolsShown()
         tools.histogram = true
         state.panes[0].pictureTools = tools
         var draft = TabViewDraft(tab: state, columnWidth: 1009)
-        #expect(!draft[.onePane].keepsPictureTools && draft[.onePane].pictureTools == tools)
+        #expect(!draft[.onePane].kept.contains(.viewer) && draft[.onePane].values.viewer?.pictureTools == tools)
         #expect(draft.keeps.pane?.pictureTools == nil)
-        draft[.onePane].keepsPictureTools = true
-        draft[.onePane].pictureTools.filmstrip = false
+        draft[.onePane].set(.viewer) { $0.viewer?.pictureTools?.filmstrip = false }
         var kept = tools
         kept.filmstrip = false
         #expect(draft.keeps.pane?.pictureTools == kept)
@@ -256,7 +298,8 @@ extension TabViewDraftTests {
 
         let saved = TabView(id: "t", name: "Saved", keeps: draft.keeps)
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
-        #expect(edited[.activePane].keepsPictureTools && edited[.activePane].pictureTools == kept)
+        #expect(edited[.activePane].kept.contains(.viewer))
+        #expect(edited[.activePane].values.viewer?.pictureTools == kept)
         draft.reset()
         #expect(draft.keeps.pane?.pictureTools == nil)
     }

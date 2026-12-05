@@ -334,11 +334,19 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         var missing: String?
     }
 
+    /// What a folder's view keeps, a tag each, in the order Folder View Options lists them; every view's own
+    /// options kept are one tag, so a view that keeps everything doesn't push its path out of the row.
+    static func tags(_ keeps: FolderViewKeeps) -> [String] {
+        let kept = keeps.kept
+        guard FolderViewSetting.eachView.allSatisfy(kept.contains) else { return kept.map(\.label) }
+        return kept.filter { !FolderViewSetting.eachView.contains($0) }.map(\.label) + ["Each View\u{2019}s Options"]
+    }
+
     static func summary(_ view: FolderView) -> Summary {
+        let kept = tags(view.keeps)
         let missing =
             FolderIdentity.isFolder(view.path)
             ? nil : (view.path.hasPrefix("/Volumes/") ? "Disk Not Connected" : "Not Found")
-        let kept = view.keeps.kept.map(\.label)
         return Summary(
             name: FolderViewText.name(view.path),
             path: shortPath(view.path),

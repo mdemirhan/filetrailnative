@@ -695,11 +695,10 @@ extension MainWindowController {
     /// `closeViewer` does after asking.
     func closeViewerLeft(_ viewer: TextViewerController, in pane: BrowserPane) {
         guard pane.viewer === viewer, viewerOfView(in: pane) === viewer else { return }
-        // A passing look gives way to the view the pane carries, nothing written; a Viewer view chosen to the view
-        // before it, or with none (a folder that opens in it by its own view) to List.
+        // A passing look gives way to the view the pane carries, nothing written; a Viewer view chosen to the view the
+        // folder's view closes it to, where it keeps the Viewer as its view, else to the view before it, else List.
         if pane.viewerIsPassing, pane.viewUnderLook != .viewer { return pane.leaveViewerPassing() }
-        let before = pane.viewBeforeViewer.flatMap { $0 == .viewer ? nil : $0 } ?? .details
-        pane.setMode(before)
+        pane.setMode(pane.viewAfterViewer)
     }
 
     /// Whether every pane's file may be left: each with edits asks in turn.

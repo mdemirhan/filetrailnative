@@ -105,7 +105,8 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     /// The folder the pane goes to; nil: it stays on its folder.
     @SavedPathIfAny public var folder: String?
     /// The view it starts in, its grouping, order, Folders First and the List's columns, kept as a folder's view
-    /// keeps them; never the sizes, which are `sizes`.
+    /// keeps them; never the sizes, which are `sizes`. The view the Viewer opens over, where it opens it
+    /// (`opensViewer`).
     public var view: FolderViewKeeps
     /// Each view's size, each kept apart.
     public var sizes: ViewSizesKeeps?
@@ -122,7 +123,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     /// or nothing.
     public var pictureTools: PictureToolsShown?
 
-    /// The sizes `view` keeps, three together as a folder's view keeps them, are kept as `sizes` where it has none.
+    /// The sizes `view` keeps, as a folder's view keeps them, are kept as `sizes` where it has none.
     public init(
         folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
@@ -131,8 +132,8 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     ) {
         self.folder = folder?.isEmpty == true ? nil : folder
         var view = view
-        let sizes = sizes ?? view.size.map { ViewSizesKeeps($0) }
-        view.size = nil
+        let sizes = sizes ?? (view.sizes.isEmpty ? nil : view.sizes)
+        view.sizes = ViewSizesKeeps()
         self.view = view
         self.sizes = sizes?.isEmpty == false ? sizes : nil
         self.opensViewer = opensViewer ? true : nil
@@ -154,7 +155,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         let viewer = try? earlier.decode(PaneViewer.self, forKey: .viewer)
         var view = viewer != nil ? nil : try? container.decode(FolderViewKeeps.self, forKey: .view)
         if view != nil, let layout = Self.earlierPreviewsLayout((try? JSONNode(from: decoder))?.object) {
-            view?.view = ExplorerViewMode(saved: "previews", layout: layout)
+            view?.setView(ExplorerViewMode(saved: "previews", layout: layout))
         }
         self.init(
             folder: (try? container.decode(SavedPathIfAny.self, forKey: .folder))?.wrappedValue,
@@ -322,8 +323,9 @@ public struct TabView: Codable, Equatable, Sendable, NamedSavedView {
 
 // MARK: Applying
 
-/// One pane as a tab view sees it: the folder it shows and the seven settings it carries from folder to folder, every
-/// one of them set, its Viewer view following the other pane, if it does, and how a Viewer view in it starts.
+/// One pane as a tab view sees it: the folder it shows and the settings it carries from folder to folder, every one of
+/// them set (the view the Viewer closes to too, where its view is the Viewer), its Viewer view following the other
+/// pane, if it does, and how a Viewer view in it starts.
 public struct PaneState: Equatable, Sendable {
     public var folder: String?
     public var settings: FolderViewKeeps
@@ -478,8 +480,8 @@ public enum TabViews {
             for setting in paneKeeps.view.kept {
                 tab.panes[index].settings.take(setting, from: paneKeeps.view)
             }
-            if let sizes = paneKeeps.sizes, let now = tab.panes[index].settings.size {
-                tab.panes[index].settings.size = sizes.applied(to: now)
+            if let sizes = paneKeeps.sizes {
+                tab.panes[index].settings.sizes = sizes.applied(to: tab.panes[index].settings.sizes)
             }
         }
         // A Viewer view that follows shows what the other pane selects; any other its own pane's selection. One pane

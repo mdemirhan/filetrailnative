@@ -3,11 +3,12 @@ import AppKit
 import FTFoundation
 
 /// The popover over the status bar's folder view symbol, laid out as macOS lays out its settings: a header with the
-/// folder's icon and name; a row for each setting, a checkbox titled with its name and its control in a column that
-/// starts at the same place in every row; Apply to Subfolders; and the buttons. What is changed in it, as anything
-/// changed on screen, shows at once and is kept with Save; Revert drops it, and so does leaving the folder. A changed
-/// setting has a dot by its name, and its tooltip says what is saved. Its height doesn't follow the view chosen: the
-/// fourth row is the List's columns in the List, the size in the other views.
+/// folder's icon and name; the View, with the view the Viewer closes to beside it where it is the Viewer; the settings
+/// of every view, each a checkbox titled with its name and its control in a column that starts at the same place in
+/// every row; each view's own options, a row a view, one open at a time with its lines and the others saying what
+/// they keep; Apply to Subfolders; and the buttons. What is changed in it, as anything changed on screen, shows at
+/// once and is kept with Save; Revert drops it, and so does leaving the folder. A changed setting has a dot by its
+/// name, and its tooltip says what is saved.
 @MainActor
 final class FolderViewPopover {
     private(set) weak var pane: BrowserPane?
@@ -19,17 +20,40 @@ final class FolderViewPopover {
     private var defaultAction: (() -> Void)?
     /// A preview view's size, which can be typed.
     private var sizeBox: SizeComboBox?
+    /// Which view's options are open: the view on screen's until one is opened or closed by hand, then that one or
+    /// none, for as long as the popover is up.
+    private enum Opened: Equatable {
+        case viewOnScreen
+        case row(FolderViewSetting)
+        case none
+    }
+    private var opened = Opened.viewOnScreen
+    /// The room over the status bar's symbol, up to the top of the screen it is on: past it, the settings scroll, the
+    /// buttons staying at the foot. Nil until shown, and for a symbol in no window.
+    private var room: Double?
+    /// The settings, which scroll where the popover has no room for them all.
+    private var scroll: NSScrollView?
 
-    /// The popover's width, the margin round its content, and a setting's row.
-    static let width = 440.0
+    /// The popover's width, the margin round its content, and a setting's row (Tab View Options' rows are this tall,
+    /// the popover's a little less, as it hangs over the window).
+    static let width = 460.0
     static let margin = 16.0
     static let rowHeight = 36.0
+    static let settingRowHeight = 32.0
+    /// A line under a view's row, and the least room the settings scroll in.
+    static let lineHeight = 28.0
+    static let leastRoom = 180.0
     /// Where every row's control starts, from the content's left edge.
     static let controlColumn = 128.0
     /// A pop-up's width, the same for every choice so it doesn't change as one is chosen; Sort By's direction is
     /// narrower, beside its field.
     static let popUpWidth = 160.0
     static let directionWidth = 110.0
+    /// A view's row in each view's options, and where its lines' names start: under the checkbox's title.
+    static let viewRowHeight = 30.0
+    static let lineIndent = 20.0
+    /// Between the View's pop-up and the view the Viewer closes to.
+    static let closesToGap = 16.0
 
     private var contentWidth: Double { Self.width - 2 * Self.margin }
 
@@ -42,6 +66,8 @@ final class FolderViewPopover {
     }
 
     func show(from anchor: NSView, in window: NSWindow) {
+        room = Self.room(above: anchor, in: window)
+        build()
         let list = ToolbarListPopover(
             content: root, size: root.frame.size,
             key: { [weak self] event in self?.key(event) ?? false },
@@ -103,30 +129,79 @@ final class FolderViewPopover {
     #if DEBUG
         /// The popover's content, for tests and pictures of it.
         var contentView: NSView { root }
+        /// The popover made again as it is with `room` over its symbol, as a test sets it.
+        func setRoomForTesting(_ room: Double?) {
+            self.room = room
+            build()
+        }
+        /// Where its settings scroll, as a test reads it.
+        var scrollForTesting: NSScrollView? { scroll }
     #endif
+
+    /// The room over `anchor` up to the top of its screen, less the popover's arrow and a margin; nil for an anchor
+    /// in no window on screen.
+    static func room(above anchor: NSView, in window: NSWindow) -> Double? {
+        guard anchor.window === window, let screen = window.screen else { return nil }
+        let anchorFrame = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        return screen.visibleFrame.maxY - anchorFrame.maxY - 24
+    }
 
     // MARK: Building
 
+    /// The settings, made again as they are now, over the buttons; scrolled as they were where they scroll.
     private func build() {
+        let scrolled = scroll?.contentView.bounds.origin.y ?? 0
         for view in root.subviews { view.removeFromSuperview() }
+        scroll = nil
         defaultAction = nil
         sizeBox = nil
         guard let pane, let tab else { return }
+        let body = stack(NSEdgeInsets(top: Self.margin, left: Self.margin, bottom: 4, right: Self.margin))
+        let foot = stack(NSEdgeInsets(top: 0, left: Self.margin, bottom: Self.margin, right: Self.margin))
+        buildOptions(pane, tab, into: body, foot: foot)
+        let bodyHeight = ceil(body.fittingSize.height)
+        let footHeight = ceil(foot.fittingSize.height)
+        let whole = bodyHeight + footHeight
+        let height = room.map { min(whole, max($0, footHeight + Self.leastRoom)) } ?? whole
+        let bodyRoom = height - footHeight
+
+        let document = PopoverDocument(frame: NSRect(x: 0, y: 0, width: Self.width, height: bodyHeight))
+        body.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(body)
+        NSLayoutConstraint.activate([
+            body.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            body.topAnchor.constraint(equalTo: document.topAnchor),
+            body.widthAnchor.constraint(equalToConstant: Self.width),
+        ])
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: Self.width, height: bodyRoom))
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = bodyHeight > bodyRoom
+        scroll.autohidesScrollers = true
+        scroll.documentView = document
+        root.addSubview(scroll)
+        foot.frame = NSRect(x: 0, y: bodyRoom, width: Self.width, height: footHeight)
+        root.addSubview(foot)
+        root.frame.size = NSSize(width: Self.width, height: height)
+        // A row opened or a value chosen leaves the settings where they were scrolled.
+        let top = min(scrolled, max(0, bodyHeight - bodyRoom))
+        if top > 0 {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: top))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        self.scroll = scroll
+    }
+
+    /// A column of the popover's parts, its width the popover's, `insets` round them.
+    private func stack(_ insets: NSEdgeInsets) -> NSStackView {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 14
-        stack.edgeInsets = NSEdgeInsets(top: Self.margin, left: Self.margin, bottom: Self.margin, right: Self.margin)
-        buildOptions(pane, tab, into: stack)
+        stack.spacing = 12
+        stack.edgeInsets = insets
         stack.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            stack.topAnchor.constraint(equalTo: root.topAnchor),
-            stack.widthAnchor.constraint(equalToConstant: Self.width),
-        ])
-        stack.layoutSubtreeIfNeeded()
-        root.frame.size = NSSize(width: Self.width, height: ceil(stack.fittingSize.height))
+        stack.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
+        return stack
     }
 
     /// Takes the stack's width, less its margins.
@@ -193,7 +268,7 @@ final class FolderViewPopover {
     /// One row: what it is on the left and its control, centred in the row's height. The control starts at the
     /// controls' column, or with `atEnd` sits at the right end (a switch, a button).
     private func row(
-        _ leading: NSView, _ control: NSView?, atEnd: Bool = false, height: Double = FolderViewPopover.rowHeight
+        _ leading: NSView, _ control: NSView?, atEnd: Bool = false, height: Double = FolderViewPopover.settingRowHeight
     ) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -265,20 +340,10 @@ final class FolderViewPopover {
         return popup
     }
 
-    /// A small dot by a setting's name while it is changed and not saved; its tooltip says what is saved.
-    private func changedMark(_ tooltip: String) -> NSView {
-        let dot = NSImageView(
-            image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Not saved") ?? NSImage())
-        dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
-        dot.contentTintColor = .systemOrange
-        dot.toolTip = tooltip
-        return dot
-    }
-
     /// A row's name with a dot after it while `changed`.
     private func named(_ name: NSView, changed: String?) -> NSView {
         guard let changed else { return name }
-        let stack = NSStackView(views: [name, changedMark(changed)])
+        let stack = NSStackView(views: [name, ViewOptionsControls.changedMark(changed)])
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = 5
@@ -287,13 +352,15 @@ final class FolderViewPopover {
 
     // MARK: Folder View Options
 
-    private func buildOptions(_ pane: BrowserPane, _ tab: MainWindowController, into stack: NSStackView) {
+    private func buildOptions(
+        _ pane: BrowserPane, _ tab: MainWindowController, into stack: NSStackView, foot: NSStackView
+    ) {
         let view = pane.shownFolderView
         let fromAbove = view.map { !$0.use.own } ?? false
         let owner = view.map { FolderViewText.name($0.use.view.path) } ?? ""
         let here = FolderViewText.name(pane.shownFolderPath)
         let changed = view?.hasUnsavedChanges == true
-        add(header("Folder View Options", pane), to: stack, spacingAfter: 12)
+        add(header("Folder View Options", pane), to: stack, spacingAfter: 10)
         // A folder whose settings come from a folder above says so, and that a change here is its own; the folder
         // above is changed there.
         if fromAbove, let view {
@@ -314,41 +381,40 @@ final class FolderViewPopover {
             add(row(note, go, atEnd: true, height: 30), to: stack, spacingAfter: 8)
         }
 
+        // The folder's view: under a passing look, the view Esc goes back to and Save keeps. The look itself shows the
+        // Viewer's lines.
         let current = pane.shownKeeps
         let keeps = view?.shown ?? FolderViewKeeps()
-        // The folder's view: under a passing look, the view Esc goes back to and Save keeps. The look itself shows the
-        // Viewer row's lines.
-        let mode = pane.carriedMode
-        var rows: [NSView] = []
-        for setting in Self.settings(for: mode) {
-            let control = valueControl(setting, pane: pane, current: current)
-            let note =
-                view.flatMap { view in
-                    view.unsaved.contains(setting)
-                        ? FolderViewText.saved(setting, of: view, mode: mode) : nil
-                }
-            let row = keepRow(setting, control, pane: pane, kept: keeps, changed: note)
-            // The Viewer view has no size of its own (the file's zoom isn't the folder's): its row's place is left
-            // empty, so the popover keeps its height from view to view.
-            if setting == .size, mode == .viewer {
-                let blank = NSView()
-                blank.heightAnchor.constraint(equalToConstant: row.fittingSize.height).isActive = true
-                rows.append(blank)
-                continue
-            }
-            // The Viewer's background, sidecars, Read or Edit and picture tools, on lines of their own under its row.
-            if setting == .viewer, let look = current.viewer {
-                rows.append(lineGroup([row] + viewerLines(look, pane: pane, kept: keeps.keeps(.viewer))))
-                continue
-            }
-            // A preview view's captions, background and sidecars, kept with its size, on lines of their own under it.
-            if setting == .size, let layout = mode.previewsLayout, let sizes = current.size {
-                rows.append(lineGroup([row] + previewLines(sizes, layout, pane: pane, kept: keeps.keeps(.size))))
-            } else {
-                rows.append(row)
-            }
+        func unsavedNote(_ setting: FolderViewSetting) -> String? {
+            view.flatMap { $0.unsaved.contains(setting) ? FolderViewText.saved(setting, of: $0) : nil }
         }
-        add(sectionTitle("Keep for This Folder"), to: stack, spacingAfter: 2)
+
+        add(
+            card([viewRow(pane, current: current, kept: keeps.keeps(.view), changed: unsavedNote(.view))]),
+            to: stack, spacingAfter: 10)
+
+        add(sectionTitle("In Every View"), to: stack, spacingAfter: 2)
+        let everyView = [FolderViewSetting.groupBy, .sort, .foldersFirst].map { setting in
+            keepRow(
+                setting, valueControl(setting, pane: pane, current: current), pane: pane, kept: keeps,
+                changed: unsavedNote(setting))
+        }
+        add(card(everyView), to: stack, spacingAfter: 10)
+
+        // Each view's own options, one row a view; the one open shows its lines.
+        let eachView = FolderViewSetting.eachView
+        let keptViews = eachView.filter(keeps.keeps)
+        let all = ViewOptionsControls.allViewsBox(id: "folderViewPopover.keep.eachView") { [weak pane] in
+            pane?.setFolderViewKeeps(eachView, keptViews.count < eachView.count)
+        }
+        all.state = ViewOptionsControls.allViewsState(kept: keptViews.count)
+        add(all, to: stack, spacingAfter: 2)
+        let open = openRow(pane)
+        let rows = eachView.map { setting in
+            viewOptionsRow(
+                setting, pane: pane, current: current, kept: keeps.keeps(setting), open: setting == open,
+                changed: unsavedNote(setting))
+        }
         add(card(rows), to: stack, spacingAfter: 8)
         add(divider(), to: stack)
 
@@ -380,8 +446,8 @@ final class FolderViewPopover {
         add(
             row(
                 titled(title, does, room: contentWidth - 64),
-                apply, atEnd: true, height: 50), to: stack, spacingAfter: 8)
-        add(divider(), to: stack)
+                apply, atEnd: true, height: 50), to: stack)
+        add(divider(), to: foot, spacingAfter: 10)
 
         // The same buttons in every folder. Reset is on screen until Save, as every change here: nothing kept, and
         // Save removes the customization.
@@ -404,23 +470,138 @@ final class FolderViewPopover {
             ? "Gives \u{201C}\(here)\u{201D} a view of its own, as on screen."
             : "Saves this folder\u{2019}s view."
         save.setAccessibilityIdentifier("folderViewPopover.update")
-        add(footer([reset, manage], [revert, save]), to: stack)
+        add(footer([reset, manage], [revert, save]), to: foot)
     }
 
-    /// The settings a view has rows for: always six, so the popover keeps its height as the view changes but for
-    /// the preview views' three lines under the size (captions, background and sidecars). Group By comes before Sort
-    /// By, as in Finder's View Options. The fifth is the List's columns in the List, and the size in the others; the
-    /// sixth the Viewer's, in every view, as the Viewer opens over each.
-    static func settings(for mode: ExplorerViewMode) -> [FolderViewSetting] {
-        [.view, .groupBy, .sort, .foldersFirst, mode == .details ? .columns : .size, .viewer]
+    // MARK: The view
+
+    /// The View row: its checkbox over the view's pop-up and, where the view is the Viewer, "Closes To" over the view
+    /// it closes to, beside it. Both are kept with the checkbox, and dimmed while it is off.
+    private func viewRow(_ pane: BrowserPane, current: FolderViewKeeps, kept: Bool, changed: String?) -> NSView {
+        let keep = ClosureButton(checkboxWithTitle: "View") { [weak pane] box in
+            pane?.setFolderViewKeeps(.view, box.state == .on)
+        }
+        keep.state = kept ? .on : .off
+        keep.setAccessibilityIdentifier("folderViewPopover.keep.view")
+        let shownView = current.view ?? .details
+        let modes = ExplorerViewMode.menuOrder
+        let view = popUp(
+            modes.map(\.menuName), selected: modes.firstIndex(of: shownView) ?? 0, width: Self.popUpWidth
+        ) { [weak pane] index in
+            // Into the Viewer, it closes to the view on screen now, or to the one saved with it.
+            guard let pane else { return }
+            pane.setFolderViewValue(.view) {
+                $0.setView(modes[index], closingTo: pane.viewerClosesTo(leaving: $0.view))
+            }
+        }
+        ViewOptionsControls.dress(view, modes)
+        view.setAccessibilityIdentifier("folderViewPopover.view")
+        view.isEnabled = kept
+        let after = ViewOptionsControls.viewsAfterViewer
+        let closesTo = popUp(
+            after.map(\.menuName),
+            selected: after.firstIndex(of: current.viewerClosesTo ?? FolderViewKeeps.viewerClosesToFirst) ?? 0,
+            width: Self.popUpWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.view) { $0.setViewerClosesTo(after[index]) }
+        }
+        ViewOptionsControls.dress(closesTo, after)
+        closesTo.setAccessibilityIdentifier("folderViewPopover.viewerClosesTo")
+        closesTo.setAccessibilityLabel("Closes To")
+        closesTo.isEnabled = kept
+        let closesTitle = label("Closes To")
+        if !kept { closesTitle.textColor = .disabledControlTextColor }
+        // The Viewer's own: hidden with any other view, its place kept so the row doesn't change.
+        let viewer = shownView == .viewer
+        closesTo.isHidden = !viewer
+        closesTitle.isHidden = !viewer
+        return ViewChoiceRow(
+            title: named(keep, changed: changed), view: view, closesTitle: closesTitle, closesTo: closesTo,
+            indent: Self.lineIndent, gap: Self.closesToGap)
     }
+
+    /// The row that is open in each view's options: the one opened by hand, else the view on screen's (the Viewer's
+    /// over a passing look, whose View row is the view under it).
+    private func openRow(_ pane: BrowserPane) -> FolderViewSetting? {
+        switch opened {
+        case .viewOnScreen: FolderViewSetting.options(of: pane.shownMode)
+        case .row(let setting): setting
+        case .none: nil
+        }
+    }
+
+    /// A view's own options: its row, with its lines while it is open.
+    private func viewOptionsRow(
+        _ setting: FolderViewSetting, pane: BrowserPane, current: FolderViewKeeps, kept: Bool, open: Bool,
+        changed: String?
+    ) -> NSView {
+        // Only the open row's lines are made: the popover is made again with every change.
+        let lines = open ? optionLines(setting, pane: pane, current: current, kept: kept) : []
+        let row = ViewOptionsRow(
+            setting, title: setting.ownView?.menuName ?? setting.label, lines: lines,
+            id: "folderViewPopover.\(setting.rawValue)", height: Self.viewRowHeight
+        ) { [weak pane] on in
+            pane?.setFolderViewKeeps(setting, on)
+        }
+        row.show(
+            kept: kept, open: open, summary: FolderViewText.value(setting, of: current), notKept: "Follows the pane",
+            changed: changed)
+        row.onOpen = { [weak self] open in
+            self?.opened = open ? .row(setting) : .none
+            self?.refresh()
+        }
+        return row
+    }
+
+    /// The lines under a view's row: a control for each of its options, dimmed while it isn't kept.
+    private func optionLines(
+        _ setting: FolderViewSetting, pane: BrowserPane, current: FolderViewKeeps, kept: Bool
+    ) -> [NSView] {
+        switch setting {
+        case .icons, .compactList:
+            guard let size = setting.size else { return [] }
+            let now = (size == .icons ? current.sizes.iconSize : current.sizes.compactListWidth) ?? size.defaultValue
+            let choices = Self.sizeChoices(size.view, current: now)
+            let popup = popUp(
+                choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0, width: Self.popUpWidth
+            ) { [weak pane] index in
+                let value = choices[index].value
+                pane?.setFolderViewValue(setting) {
+                    if size == .icons { $0.sizes.iconSize = value } else { $0.sizes.compactListWidth = value }
+                }
+            }
+            popup.setAccessibilityIdentifier("folderViewPopover.size.\(size.rawValue)")
+            popup.isEnabled = kept
+            return [lineRow(size == .icons ? "Icon Size" : "Column Width", popup, kept: kept)]
+        case .columns:
+            let note = NSTextField(
+                wrappingLabelWithString: "Which show, their order and their widths, as set on the List\u{2019}s header."
+            )
+            note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            note.textColor = kept ? .secondaryLabelColor : .tertiaryLabelColor
+            note.preferredMaxLayoutWidth = contentWidth - Self.lineIndent
+            let indented = NSStackView(views: [note])
+            indented.edgeInsets = NSEdgeInsets(top: 0, left: Self.lineIndent, bottom: 0, right: 0)
+            return [row(indented, nil, height: Self.lineHeight)]
+        case .previewGrid, .previewRows:
+            guard let layout = setting.ownView?.previewsLayout, let preview = current.sizes[layout] else { return [] }
+            return previewLines(preview, layout, setting, pane: pane, kept: kept)
+        case .viewer:
+            return viewerLines(current.viewer ?? ViewerKeeps(), pane: pane, kept: kept)
+        case .view, .groupBy, .sort, .foldersFirst:
+            return []
+        }
+    }
+
+    /// The settings of every view's group, in the order Finder's View Options has them: Group By before Sort By.
+    static let everyView: [FolderViewSetting] = [.groupBy, .sort, .foldersFirst]
 
     /// A setting's row: a checkbox titled with its name (a click on the name checks it, as anywhere on the Mac), a
     /// dot while it is changed, and its control in the controls' column, dimmed while the setting isn't kept.
     private func keepRow(
         _ setting: FolderViewSetting, _ control: NSView?, pane: BrowserPane, kept: FolderViewKeeps, changed: String?
     ) -> NSView {
-        let keep = ClosureButton(checkboxWithTitle: title(of: setting, pane.carriedMode)) { [weak pane] box in
+        let keep = ClosureButton(checkboxWithTitle: title(of: setting)) { [weak pane] box in
             pane?.setFolderViewKeeps(setting, box.state == .on)
         }
         keep.state = kept.keeps(setting) ? .on : .off
@@ -439,23 +620,13 @@ final class FolderViewPopover {
         return field
     }
 
-    /// What a setting's row is called, in the view on screen.
-    private func title(of setting: FolderViewSetting, _ mode: ExplorerViewMode) -> String {
+    /// What a setting of every view's group is called.
+    private func title(of setting: FolderViewSetting) -> String {
         switch setting {
-        case .view: "View"
         case .groupBy: "Group By"
         case .sort: "Sort By"
         case .foldersFirst: "Folders First"
-        case .columns: "Column Visibility, Order and Sizes"
-        case .viewer: "Viewer"
-        case .size:
-            switch mode {
-            case .icons: "Icon Size"
-            case .list: "Column Width"
-            case .previewGrid: "Preview Grid"
-            case .previewRows: "Preview Rows"
-            case .details, .viewer: "Size"
-            }
+        default: setting.label
         }
     }
 
@@ -466,20 +637,8 @@ final class FolderViewPopover {
         return line
     }
 
-    /// The toolbar's symbol for a view.
-    private static func icon(of mode: ExplorerViewMode) -> CommandIcon {
-        switch mode {
-        case .icons: .icons
-        case .details: .details
-        case .list: .list
-        case .previewGrid: .previewGrid
-        case .previewRows: .previewRows
-        case .viewer: .viewer
-        }
-    }
-
-    /// The sizes the pop-up offers for the view on screen, each as it reads: every step of the slider, and the size
-    /// on screen where it is between two (a default of the Compact List is).
+    /// The sizes the pop-up offers for a view, each as it reads: every step of the slider, and the size on screen
+    /// where it is between two (a default of the Compact List is).
     static func sizeChoices(_ mode: ExplorerViewMode, current: Int) -> [(value: Int, title: String)] {
         switch mode {
         case .icons:
@@ -508,29 +667,11 @@ final class FolderViewPopover {
         }
     }
 
-    /// The control that shows and sets a setting's value; nil for the List's columns, which the List's header sets.
+    /// The control that shows and sets a setting of every view's group.
     private func valueControl(
         _ setting: FolderViewSetting, pane: BrowserPane, current: FolderViewKeeps
     ) -> NSView? {
         switch setting {
-        case .viewer:
-            // Its background, sidecars, Read or Edit and picture tools are on lines of their own under it.
-            return nil
-        case .view:
-            // The six views with the toolbar's symbols; a preview view's count is the size row's.
-            let modes = ExplorerViewMode.menuOrder
-            let popup = popUp(
-                modes.map(\.menuName), selected: modes.firstIndex(of: current.view ?? .details) ?? 0,
-                width: Self.popUpWidth
-            ) { [weak pane] index in
-                pane?.setFolderViewValue(.view) { $0.view = modes[index] }
-            }
-            for (index, mode) in modes.enumerated() {
-                popup.item(at: index)?.image = NSImage(
-                    systemSymbolName: Self.icon(of: mode).symbolName, accessibilityDescription: nil)
-            }
-            popup.setAccessibilityIdentifier("folderViewPopover.view")
-            return popup
         case .groupBy:
             // None, then every field a folder groups by, as View ▸ Group By has them; beside it the groups' direction,
             // as Sort By has its own.
@@ -591,49 +732,8 @@ final class FolderViewPopover {
             }
             control.setAccessibilityIdentifier("folderViewPopover.foldersFirst")
             return control
-        case .columns:
+        default:
             return nil
-        case .size:
-            let mode = pane.carriedMode
-            guard let size = current.size, mode != .details, mode != .viewer else { return nil }
-            // A preview view's own: each has its own.
-            let layout = mode.previewsLayout ?? .grid
-            let now =
-                switch mode {
-                case .icons: size.iconSize
-                case .list: size.compactListWidth
-                default: size.previewSizes[layout]
-                }
-            let choices = Self.sizeChoices(mode, current: now)
-            if mode.isPreviews {
-                // A preview view's size can be typed too: its list has every fourth step only.
-                let box = SizeComboBox(valid: AppPreferenceLimits.clampPreviewSize)
-                box.show(choices.map(\.value), value: now)
-                box.chosen = { [weak pane] value in
-                    pane?.setFolderViewValue(.size) { $0.size?.previewSizes[layout] = value }
-                }
-                box.setAccessibilityIdentifier("folderViewPopover.size")
-                box.setAccessibilityLabel(title(of: .size, mode) + " Size")
-                box.translatesAutoresizingMaskIntoConstraints = false
-                box.widthAnchor.constraint(equalToConstant: Self.popUpWidth).isActive = true
-                sizeBox = box
-                return box
-            }
-            let popup = popUp(
-                choices.map(\.title), selected: choices.firstIndex { $0.value == now } ?? 0,
-                width: Self.popUpWidth
-            ) { [weak pane] index in
-                let value = choices[index].value
-                pane?.setFolderViewValue(.size) { keeps in
-                    switch mode {
-                    case .icons: keeps.size?.iconSize = value
-                    case .list: keeps.size?.compactListWidth = value
-                    default: keeps.size?.previewSizes[layout] = value
-                    }
-                }
-            }
-            popup.setAccessibilityIdentifier("folderViewPopover.size")
-            return popup
         }
     }
 
@@ -641,26 +741,39 @@ final class FolderViewPopover {
     static let previewCaptionWidth = 110.0
     static let previewPlaceWidth = 100.0
 
-    /// The lines under a preview view's size, kept with it: its captions (what, then where), the background behind its
-    /// pictures and how it shows sidecars, their names lined up with the row's title, dimmed while it isn't kept. In the order the toolbar's view menu and
-    /// the status bar list them.
-    private func previewLines(_ sizes: FolderViewSizes, _ layout: PreviewsLayout, pane: BrowserPane, kept: Bool)
-        -> [NSView]
-    {
-        let look = sizes.previewLooks[layout]
+    /// The lines under a preview view's row: its size, which can be typed, its captions (what, then where), the
+    /// background behind its pictures and how it shows sidecars, in the order the toolbar's view menu and the status
+    /// bar list them.
+    private func previewLines(
+        _ preview: PreviewViewKeeps, _ layout: PreviewsLayout, _ setting: FolderViewSetting, pane: BrowserPane,
+        kept: Bool
+    ) -> [NSView] {
+        // A preview view's size can be typed too: its list has every fourth step only.
+        let box = SizeComboBox(valid: AppPreferenceLimits.clampPreviewSize)
+        box.show(Self.sizeChoices(layout.view, current: preview.size).map(\.value), value: preview.size)
+        box.chosen = { [weak pane] value in
+            pane?.setFolderViewValue(setting) { $0.sizes[layout]?.size = value }
+        }
+        box.setAccessibilityIdentifier("folderViewPopover.size.\(setting.rawValue)")
+        box.setAccessibilityLabel("\(layout.title) Size")
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.widthAnchor.constraint(equalToConstant: Self.popUpWidth).isActive = true
+        box.isEnabled = kept
+        sizeBox = box
+        let look = preview.look
         let captions = PreviewCaption.allCases
         let caption = popUp(
             captions.map(\.title), selected: captions.firstIndex(of: look.caption) ?? 0,
             width: Self.previewCaptionWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].caption = captions[index] }
+            pane?.setFolderViewValue(setting) { $0.sizes[layout]?.look.caption = captions[index] }
         }
         caption.setAccessibilityIdentifier("folderViewPopover.previewCaptions")
         let places = PreviewCaptionPlace.allCases
         let place = popUp(
             places.map(\.title), selected: places.firstIndex(of: look.captionPlace) ?? 0, width: Self.previewPlaceWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].captionPlace = places[index] }
+            pane?.setFolderViewValue(setting) { $0.sizes[layout]?.look.captionPlace = places[index] }
         }
         place.setAccessibilityIdentifier("folderViewPopover.previewCaptionPlace")
         let backgrounds = PictureBackground.allCases
@@ -668,15 +781,14 @@ final class FolderViewPopover {
             backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background) ?? 0,
             width: Self.popUpWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewLooks[layout].background = backgrounds[index] }
+            pane?.setFolderViewValue(setting) { $0.sizes[layout]?.look.background = backgrounds[index] }
         }
         background.setAccessibilityIdentifier("folderViewPopover.previewBackground")
         let modes = SidecarMode.allCases
         let sidecars = popUp(
-            modes.map(\.title), selected: modes.firstIndex(of: sizes.previewSidecars[layout]) ?? 0,
-            width: Self.popUpWidth
+            modes.map(\.title), selected: modes.firstIndex(of: preview.sidecars) ?? 0, width: Self.popUpWidth
         ) { [weak pane] index in
-            pane?.setFolderViewValue(.size) { $0.size?.previewSidecars[layout] = modes[index] }
+            pane?.setFolderViewValue(setting) { $0.sizes[layout]?.sidecars = modes[index] }
         }
         sidecars.setAccessibilityIdentifier("folderViewPopover.previewSidecars")
         let pair = NSStackView(views: [caption, place])
@@ -688,14 +800,14 @@ final class FolderViewPopover {
         background.isEnabled = kept
         sidecars.isEnabled = kept
         return [
-            lineRow("Captions", pair, kept: kept), lineRow("Background", background, kept: kept),
-            lineRow("Sidecar Files", sidecars, kept: kept),
+            lineRow("Size", box, kept: kept), lineRow("Captions", pair, kept: kept),
+            lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept),
         ]
     }
 
-    /// The lines under the Viewer's row, kept with it: the background behind its pictures, how its strip shows
-    /// sidecar files, whether a text opens to be read or edited, and the picture tools shown, dimmed while it isn't
-    /// kept. Follow is how two panes go together, not the folder's: a tab view keeps it.
+    /// The lines under the Viewer's row: the background behind its pictures, how its strip shows sidecar files,
+    /// whether a text opens to be read or edited, and the picture tools shown. Follow is how two panes go together,
+    /// not the folder's: a tab view keeps it.
     private func viewerLines(_ look: ViewerKeeps, pane: BrowserPane, kept: Bool) -> [NSView] {
         let backgrounds = PictureBackground.allCases
         let background = popUp(
@@ -717,51 +829,22 @@ final class FolderViewPopover {
             pane?.setFolderViewValue(.viewer) { $0.viewer?.editing = index == 1 }
         }
         editing.setAccessibilityIdentifier("folderViewPopover.viewerEditing")
-        let tools = pictureToolsPullDown(look.pictureTools ?? PictureToolsShown()) { [weak pane] shown in
-            pane?.setFolderViewValue(.viewer) { $0.viewer?.pictureTools = shown }
+        let shown = look.pictureTools ?? PictureToolsShown()
+        let tools = ViewOptionsControls.pictureToolsPullDown(
+            width: Self.popUpWidth, id: "folderViewPopover.pictureTools"
+        ) { [weak pane] tool in
+            pane?.setFolderViewValue(.viewer) { keeps in
+                var next = keeps.viewer?.pictureTools ?? shown
+                next[keyPath: tool].toggle()
+                keeps.viewer?.pictureTools = next
+            }
         }
+        ViewOptionsControls.show(shown, in: tools)
         for control in [background, sidecars, editing, tools] { control.isEnabled = kept }
         return [
             lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept),
             lineRow("Read or Edit", editing, kept: kept), lineRow("Picture Tools", tools, kept: kept),
         ]
-    }
-
-    /// The picture tools in one pull-down, as the Picture menu ticks them: its title names those shown, and a tool
-    /// chosen turns on or off.
-    private func pictureToolsPullDown(
-        _ shown: PictureToolsShown, _ change: @escaping (PictureToolsShown) -> Void
-    ) -> ClosurePopUp {
-        let tools = PictureToolsShown.rows
-        let on = tools.filter { shown[keyPath: $0.tool] }.map(\.title)
-        let title =
-            on.isEmpty ? "None" : on.count == tools.count ? "All" : on.joined(separator: ", ")
-        let pullDown = ClosurePopUp(pullDownTitle: title, items: tools.map(\.title)) { index in
-            var next = shown
-            next[keyPath: tools[index].tool].toggle()
-            change(next)
-        }
-        for (index, tool) in tools.enumerated() {
-            pullDown.item(at: index + 1)?.state = shown[keyPath: tool.tool] ? .on : .off
-        }
-        pullDown.toolTip = on.isEmpty ? "No picture tools shown" : on.joined(separator: ", ")
-        pullDown.setAccessibilityIdentifier("folderViewPopover.pictureTools")
-        pullDown.translatesAutoresizingMaskIntoConstraints = false
-        pullDown.widthAnchor.constraint(equalToConstant: Self.popUpWidth).isActive = true
-        return pullDown
-    }
-
-    /// A setting's row with the lines under it, as one group of the card.
-    private func lineGroup(_ views: [NSView]) -> NSView {
-        let group = NSStackView(views: views)
-        group.orientation = .vertical
-        group.alignment = .leading
-        group.spacing = 0
-        group.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 4, right: 0)
-        for view in group.arrangedSubviews {
-            view.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
-        }
-        return group
     }
 
     /// A line under a setting's row: its name lined up with the checkbox's title, dimmed with it while the setting
@@ -770,8 +853,8 @@ final class FolderViewPopover {
         let name = label(title)
         if !kept { name.textColor = .disabledControlTextColor }
         let indented = NSStackView(views: [name])
-        indented.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
-        return row(indented, control, height: 30)
+        indented.edgeInsets = NSEdgeInsets(top: 0, left: Self.lineIndent, bottom: 0, right: 0)
+        return row(indented, control, height: Self.lineHeight)
     }
 
     /// A row's name with an explanation under it, wrapped to `room`, what the row leaves beside its control.
@@ -870,4 +953,9 @@ final class PopoverBackground: NSView {
         NSColor.controlBackgroundColor.setFill()
         dirtyRect.fill()
     }
+}
+
+/// The popover's settings, top down, in the scroll view they scroll in where there is no room for them all.
+private final class PopoverDocument: NSView {
+    override var isFlipped: Bool { true }
 }

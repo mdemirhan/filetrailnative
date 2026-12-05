@@ -73,7 +73,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 ### Saved views and session restore
 
 - **Tab views**: save any chosen parts of a tab under a name — for example, two panes with List on the left and Preview Grid on the right, with or without their folders — and apply it to any tab from Layout or `⌥⌘1` to `⌥⌘5`.
-  A tab view can also preserve the settings of every view (not only the active one) and how search results display.
+  A tab view can also preserve the settings of every view (not only the active one), each view's on its own, and how search results display; a pane can start in the Viewer, closing to the view you choose.
   Unchecked attributes stay as the target tab already has them.
   Any tab view can be set as the default for new tabs.
 - **Window views**: save a multi-tab window where each tab opens with a tab view, optionally keeping window size and panels.
@@ -213,7 +213,8 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Compact List** packs large folders into multi-column lists of names.
 - **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
 - **Continuous sizing**: adjust icon size, Compact List column width, or preview scale per pane with the status bar slider or `⌘+`, `⌘−`, and `⌘0`.
-- **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, columns, size, and the Viewer's background, sidecars, Read or Edit and picture tools — for itself or for all subfolders inside it — without writing hidden files into your folders.
+- **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, and each view's own options, each kept on its own (the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's background, sidecars, Read or Edit and picture tools) — for itself or for all subfolders inside it — without writing hidden files into your folders.
+  Each view's row says what the folder keeps of it; a folder that opens in the Viewer says which view it closes to.
   Edits preview immediately and save only when you choose Save (or Layout ▸ Update Folder View).
   A small status-bar icon indicates when a folder has a custom view and opens its options;
   Layout ▸ Manage Folder Views… lists, opens, and clears saved folder views.
@@ -282,7 +283,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Drag and drop**: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.
 - **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
   Letters in the Viewer are its tools, so typing doesn't filter there.
-- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer row of Folder View Options, in any view, which keeps Read or Edit and the picture tools too) and by a tab view (Look, on the Viewer page). A look with Space shows them too, whatever view it's over. The status bar's options button has them too, as in Preview Grid and Rows. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
+- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer row of Folder View Options, in any view, which keeps Read or Edit and the picture tools too) and by a tab view (the Viewer's row of Tab View Options). A look with Space shows them too, whatever view it's over. The status bar's options button has them too, as in Preview Grid and Rows. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
 
 ### Two panes: Follow and Open in Other Pane
 
