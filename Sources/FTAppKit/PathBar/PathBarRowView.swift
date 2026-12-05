@@ -15,8 +15,10 @@ final class PathBarRowView: NSView {
     private let backdrop = ContentBackdrop()
     let status = TextBoxField(labelWithString: "")
     /// While the Viewer view shows a file: the file's line, language and format in place of the folder's path,
-    /// its count and its size, the bar's room going to what is said of the file, but for the folder view's symbol at
-    /// the right end, as in every view (the owner, 2026-12-05: a change made in the Viewer is the folder's view's).
+    /// its count and its size, the bar's room going to what is said of the file, but for the Viewer's options and the
+    /// folder view's symbol at the right end, as in every view (the owner, 2026-12-05: a change made in the Viewer is
+    /// the folder view's; the options as a preview view has them). Empty while the Viewer's next file is read past a
+    /// moment: the folder's line doesn't show between two files.
     var fileStatus: String? {
         didSet {
             guard fileStatus != oldValue else { return }
@@ -26,7 +28,7 @@ final class PathBarRowView: NSView {
             status.isHidden = showsFile || isEditing
             if showsFile { for view in afterStatus { view.isHidden = true } }
             sizeSlider.isHidden = showsFile || !showsSizeSlider || isEditing
-            previewOptions.isHidden = showsFile || previewLook == nil || isEditing
+            previewOptions.isHidden = previewLook == nil || isEditing
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
             folderViewButton.isHidden = folderViewMark == nil || isEditing
             fileStatusLabel.isHidden = !showsFile
@@ -56,7 +58,7 @@ final class PathBarRowView: NSView {
         didSet {
             guard previewLook != oldValue else { return }
             if let previewLook { previewOptions.look = previewLook }
-            previewOptions.isHidden = previewLook == nil || isEditing || fileStatus != nil
+            previewOptions.isHidden = previewLook == nil || isEditing
             needsLayout = true
         }
     }
@@ -564,9 +566,9 @@ final class PathBarRowView: NSView {
         let left = Self.paddingInline
         if fileStatus != nil {
             // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file; the
-            // folder view's symbol keeps the right end.
+            // folder view's symbol keeps the right end, the Viewer's options before it.
             for view in [
-                pathBar, status, sizeSlider, sizeLabel, previewOptions, editor,
+                pathBar, status, sizeSlider, sizeLabel, editor,
             ] + afterStatus
                 as [NSView]
             {
@@ -579,6 +581,13 @@ final class PathBarRowView: NSView {
                 folderViewButton.frame = NSRect(
                     x: right, y: 1 + ((bounds.height - 1 - Self.folderViewWidth) / 2), width: Self.folderViewWidth,
                     height: Self.folderViewWidth)
+                right -= InfoMetrics.pathRowGap
+            }
+            previewOptions.isHidden = previewLook == nil
+            if previewLook != nil {
+                let width = Double(previewOptions.fittingWidth)
+                right -= width
+                previewOptions.frame = NSRect(x: right, y: 1, width: width, height: max(0, bounds.height - 1))
                 right -= InfoMetrics.pathRowGap
             }
             fileStatusLabel.isHidden = false

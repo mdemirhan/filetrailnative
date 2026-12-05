@@ -440,8 +440,13 @@ extension MainWindowController {
                 StatusSummary.content(itemCount: content.entries.count, selectedCount: content.selection.paths.count))
         }
         // With nothing to say of what shows (no file, a folder's card): the folder's own status and path bar, as in
-        // any view.
-        content.contentShell.pathBarRow.fileStatus = parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
+        // any view. Not while a file is read: the bar stays the file's, empty, rather than showing the folder's line
+        // for that moment (the owner, 2026-12-05).
+        guard !parts.isEmpty || viewer.isReadingFile else {
+            content.contentShell.pathBarRow.fileStatus = nil
+            return
+        }
+        content.contentShell.pathBarRow.fileStatus = parts.joined(separator: " \u{00B7} ")
     }
 
     // MARK: Stepping

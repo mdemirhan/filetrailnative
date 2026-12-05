@@ -7,7 +7,8 @@ import FTFoundation
 /// lists them (`PreviewOptionGroup`), and dimmed where it dims them: Sidecar Files over search results alone. Each preview
 /// view has its own (the owner, 2026-11-30), and the button shows those of the view on screen. One button where three
 /// took room the path needs (the owner, 2026-11-30), as what each chose shows already (the captions on the pictures,
-/// and the status text's "with sidecars" while they fold).
+/// and the status text's "with sidecars" while they fold). The Viewer view has it too, with its own Background and
+/// Sidecar Files and no captions (the owner, 2026-12-05).
 final class PreviewOptionsButton: NSView {
     let button = NSPopUpButton(frame: .zero, pullsDown: true)
     /// Captions chosen.
@@ -22,6 +23,12 @@ final class PreviewOptionsButton: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { if sidecarMode != oldValue { show() } }
     }
+    /// Whether it is the Viewer view's: Background and Sidecar Files, `look` holding its background.
+    var isViewer = false {
+        didSet { if isViewer != oldValue { show() } }
+    }
+
+    private var groups: [PreviewOptionGroup] { isViewer ? PreviewOptionGroup.viewer : PreviewOptionGroup.all }
 
     static let symbol = "text.below.photo"
 
@@ -65,7 +72,7 @@ final class PreviewOptionsButton: NSView {
         title.image = NSImage(
             systemSymbolName: Self.symbol, accessibilityDescription: "View Options")
         menu.addItem(title)
-        for (index, group) in PreviewOptionGroup.all.enumerated() {
+        for (index, group) in groups.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
             if let heading = group.heading { menu.addItem(.sectionHeader(title: heading)) }
             for choice in group.choices {
@@ -78,7 +85,7 @@ final class PreviewOptionsButton: NSView {
             }
         }
         button.menu = menu
-        button.setAccessibilityValue(look.captionsSummary)
+        button.setAccessibilityValue(isViewer ? look.background.title : look.captionsSummary)
         needsLayout = true
     }
 

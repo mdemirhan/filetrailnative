@@ -335,6 +335,64 @@ extension ExplorerWindowlessTests {
             #expect(abs(bar.folderViewButton.frame.maxX - (bar.bounds.width - PathBarRowView.paddingInline)) < 0.5)
         }
 
+        // The status bar has the Viewer's options, as a preview view's: its Background and Sidecar Files, no
+        // captions, left of the folder view's symbol under a file; what is chosen there is the Viewer's own.
+        @Test func theStatusBarHasTheViewersOptions() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let bar = pane.content.contentShell.pathBarRow
+            #expect(bar.previewOptions.isHidden, "Icons has none")
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(await waitUntil { bar.fileStatus?.isEmpty == false })
+            let options = bar.previewOptions
+            #expect(!options.isHidden && options.headings == ["Background", "Sidecar Files"])
+            #expect(
+                options.checkedTitles == [pane.content.pictureBackground.title, pane.content.sidecarModeShown.title])
+            bar.needsLayout = true
+            bar.layoutSubtreeIfNeeded()
+            let text = try #require(bar.subviews.first { $0.accessibilityIdentifier() == "pathBarRow.fileStatus" })
+            #expect(text.frame.maxX <= options.frame.minX)
+            #expect(options.frame.maxX <= bar.bounds.width - PathBarRowView.paddingInline)
+            #expect(bar.folderViewButton.isHidden || options.frame.maxX <= bar.folderViewButton.frame.minX)
+
+            let gridBefore = tab.preferences.previewLooks.grid
+            try options.choose("Black")
+            #expect(pane.content.pictureBackground == .black && options.checkedTitles.first == "Black")
+            #expect(tab.preferences.viewerBackground == .black)
+            #expect(tab.preferences.previewLooks.grid == gridBefore, "the preview views' own are left as they were")
+            try options.choose("Show as Files")
+            #expect(pane.content.sidecarModeShown == .files && options.checkedTitles.last == "Show as Files")
+            #expect(tab.preferences.viewerSidecars == .files)
+
+            tab.perform(.viewAsList)
+            #expect(bar.previewOptions.isHidden)
+        }
+
+        // Stepping to the next file, the bar stays the file's while that file is read, never the folder's line for a
+        // moment, and a look begun has no folder's line before its file is read either.
+        @Test func theStatusBarStaysTheFilesThroughAStep() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let bar = pane.content.contentShell.pathBarRow
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(bar.fileStatus != nil && bar.pathBar.isHidden && bar.status.isHidden)
+            #expect(await waitUntil { bar.fileStatus?.hasPrefix("60 × 40") == true }, "\(bar.fileStatus ?? "none")")
+            for name in ["p2.jpg", "p3.jpg", "t.txt"] {
+                #expect(tab.stepFile(by: 1))
+                #expect(pane.content.selection.paths == [real(harness, name)])
+                #expect(bar.fileStatus?.isEmpty == false && bar.pathBar.isHidden && bar.status.isHidden, "\(name)")
+                #expect(await waitUntil { pane.viewer?.isReadingFile == false }, "\(name)")
+                #expect(bar.fileStatus?.isEmpty == false && bar.pathBar.isHidden, "\(name)")
+            }
+            #expect(await waitUntil { bar.fileStatus?.hasPrefix("1 line") == true }, "\(bar.fileStatus ?? "none")")
+        }
+
         // A folder's view keeps the Viewer's background and sidecars whatever view it shows in: the Viewer shows them
         // there, and a change made in the Viewer is the view's, waiting for Save, the pane's own left as it was.
         @Test func aFolderViewKeepsTheViewersLook() async throws {

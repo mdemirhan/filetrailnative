@@ -405,7 +405,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
-        shell.pathBarRow.onPreviewLook = { [weak self] look in self?.previewLookChanged(look) }
+        // In the Viewer view the options' look is its background alone.
+        shell.pathBarRow.onPreviewLook = { [weak self] look in
+            guard let self else { return }
+            if mode == .viewer { viewerBackgroundChanged(look.background) } else { previewLookChanged(look) }
+        }
         shell.pathBarRow.onSidecarMode = { [weak self] mode in self?.sidecarModeChanged(mode) }
         shell.pathBarRow.onCalculateSize = { [weak self] in self?.askStatusSize(.calculate) }
         shell.pathBarRow.onRecalculateSize = { [weak self] in self?.askStatusSize(.recalculate) }
@@ -2439,8 +2443,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func syncSizeSlider() {
         let bar = shell.pathBarRow
         let slider = bar.sizeSlider
-        bar.previewLook = mode.isPreviews ? previewLook : nil
-        bar.sidecarMode = columnState.previewSidecars[shownLayout]
+        // The Viewer view's options are its background and sidecars, held as a look of no captions.
+        bar.previewOptions.isViewer = mode == .viewer
+        bar.previewLook =
+            mode.isPreviews
+            ? previewLook
+            : mode == .viewer ? PreviewLook(caption: .none, background: columnState.viewerBackground) : nil
+        bar.sidecarMode = sidecarModeShown
         switch mode {
         case .icons:
             let range = AppPreferenceLimits.iconSizeRange
@@ -2504,6 +2513,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let backgroundBefore = pictureBackground
         columnState.viewerBackground = background
         lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+        syncSizeSlider()
         onViewerBackgroundChanged?(background)
     }
 
@@ -2897,7 +2907,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         shell.pathBarRow.statusLine = line
         // The status bar's options offer the choice of how sidecars show, sidecars or not, for a folder and for search
         // results, each its own, as the toolbar's view menu does.
-        shell.pathBarRow.sidecarMode = columnState.previewSidecars[shownLayout]
+        shell.pathBarRow.sidecarMode = sidecarModeShown
         shell.pathBarRow.needsLayout = true
         onDetailsChanged?()
     }
@@ -3032,6 +3042,7 @@ extension ContentPaneController {
             columnState.viewerSidecars = mode
             if foldsSidecars != foldedBefore { refold() }
             if foldsSidecars { narrowSharedSidecars() }
+            syncSizeSlider()
             onViewerSidecarsChanged?(mode)
             return
         }

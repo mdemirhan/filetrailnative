@@ -2261,8 +2261,35 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         view.needsLayout = true
     }
 
+    /// A file is to show and isn't read yet.
+    var isReadingFile: Bool { file == nil && path != nil }
+
+    /// How long what was said of the file before stays while the next is read: past it, a slow read leaves the line
+    /// empty rather than saying what the file before was.
+    static let statusHoldTime: Duration = .milliseconds(400)
+    /// The read whose wait holds the line, and whether that wait has run past `statusHoldTime`.
+    private var statusHold: (load: Int, over: Bool)?
+
     private func refreshFooter() {
         guard isViewLoaded else { return }
+        // A step to the next file says nothing of it until it is read, a few milliseconds: what was said of the one
+        // before stays meanwhile, so the status bar doesn't blink to the folder's line and back at every step (the
+        // owner, 2026-12-05).
+        if isReadingFile, lastStatus?.isEmpty == false {
+            if statusHold?.load != loadNumber {
+                let number = loadNumber
+                statusHold = (number, false)
+                Task { [weak self] in
+                    try? await Task.sleep(for: Self.statusHoldTime)
+                    guard let self, self.statusHold?.load == number else { return }
+                    self.statusHold?.over = true
+                    self.refreshFooter()
+                }
+            }
+            if statusHold?.over == false { return }
+        } else {
+            statusHold = nil
+        }
         var parts: [String] = []
         if isText {
             let text = textView.string as NSString
