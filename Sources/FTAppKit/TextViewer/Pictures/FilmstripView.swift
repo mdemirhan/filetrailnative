@@ -197,7 +197,9 @@ final class FilmstripView: NSView {
         } else if moved {
             followCurrent()
         }
-        strip.askForShown()
+        // Before the strip has its width, the places it would ask for are the first ones, not those around the file
+        // shown: it asks once laid out (`layout`).
+        if !centersOnLayout { strip.askForShown() }
     }
 
     /// The files at `paths` (nil: any) may have changed on disk though nothing listed of them did: their previews are
@@ -223,7 +225,11 @@ final class FilmstripView: NSView {
 
     /// The file shown in the middle, as far as the strip goes, at once; once the strip has a width, if it has none yet.
     private func centerCurrent() {
-        guard let current = strip.current else { return }
+        guard let current = strip.current else {
+            // Nothing to put in the middle: nothing waits for the strip's width either.
+            centersOnLayout = false
+            return
+        }
         let visible = scroll.contentView.bounds
         guard visible.width > 0 else {
             centersOnLayout = true
@@ -342,6 +348,7 @@ private final class FilmstripStrip: NSView {
             iconLoads = [:]
             guard keepsListing else {
                 previews = [:]
+                standIns = []
                 listing = NSObject()
                 return
             }
@@ -351,6 +358,7 @@ private final class FilmstripStrip: NSView {
             let before = Dictionary(oldValue.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
             let listed = Set(items.lazy.filter { before[$0.path] == $0.icon }.map(\.path))
             previews = previews.filter { listed.contains($0.key) }
+            standIns = standIns.filter { listed.contains($0) }
         }
     }
 
@@ -416,6 +424,8 @@ private final class FilmstripStrip: NSView {
     var onBeginDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
     var onShown: (Range<Int>) -> Void = { _ in }
     private(set) var previews: [String: NSImage] = [:]
+    /// The places whose preview drawn is the Preview views', until the strip's own comes.
+    private var standIns: Set<String> = []
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
     private var loads: [String: LoadHandle] = [:]
@@ -454,14 +464,46 @@ private final class FilmstripStrip: NSView {
             previews = previews.filter { wanted.contains($0.key) }
         }
         let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
-        for index in range where previews[items[index].path] == nil && loads[items[index].path] == nil {
+        // The places on screen first, outward from the file shown (or from the nearest place on screen to it), then
+        // those either side of the screen: the store makes them in the order asked.
+        let clip = (superview as? NSClipView)?.bounds ?? visibleRect
+        let step = FilmstripView.place + FilmstripView.gap
+        let first = max(range.lowerBound, Int(((clip.minX - FilmstripView.inset) / step).rounded(.down)))
+        let last = min(range.upperBound - 1, Int(((clip.maxX - FilmstripView.inset) / step).rounded(.down)))
+        let onScreen = first <= last ? first...last : nil
+        let middle =
+            onScreen.map { screen in
+                current.map { min(max($0, screen.lowerBound), screen.upperBound) } ?? screen.lowerBound
+            } ?? range.lowerBound
+        let order = range.sorted {
+            let (a, b) = (onScreen?.contains($0) == true, onScreen?.contains($1) == true)
+            return a != b ? a : abs($0 - middle) < abs($1 - middle)
+        }
+        for index in order where previews[items[index].path] == nil && loads[items[index].path] == nil {
             let item = items[index]
             loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
                 [weak self] picture in
-                guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
-                else { return }
+                guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
+                let standIn = self.standIns.remove(item.path) != nil
+                guard let picture else {
+                    // None of the strip's own: a stand-in drawn meanwhile goes, for the kind's icon.
+                    if standIn {
+                        self.previews[item.path] = nil
+                        self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
+                    }
+                    return
+                }
                 self.previews[item.path] = picture.image
                 self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
+            }
+            // The Preview views' own preview of it, kept already, is drawn until the strip's comes, rather than its
+            // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
+            // strip's own is being made: a file the store makes none of keeps its icon.
+            if previews[item.path] == nil, store.wasAsked(path: item.path),
+                let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path)
+            {
+                previews[item.path] = kept.image
+                standIns.insert(item.path)
             }
         }
         if range != drawnRange {
@@ -669,3 +711,12 @@ private final class FilmstripStrip: NSView {
         return index
     }
 }
+
+#if DEBUG
+    extension FilmstripView {
+        /// The previews drawn of the items, and the strip's background, for `ViewerOpeningProbe`.
+        var probeState: String {
+            "\(isHidden ? "hidden" : "shown") previews \(strip.previews.count)/\(strip.items.count) bg \(ViewerOpeningProbe.hex(background))"
+        }
+    }
+#endif

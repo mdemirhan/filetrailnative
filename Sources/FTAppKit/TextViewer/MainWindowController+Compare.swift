@@ -45,9 +45,15 @@ extension MainWindowController {
             if !viewer.runPictureCommand(.viewerCompare) { NSSound.beep() }
             return
         }
-        guard canCompareNow, let first = selectedPictures.first, viewFile(leading: first) else {
+        guard canCompareNow, let first = selectedPictures.first,
+            viewFile(
+                leading: first,
+                then: { [weak self, weak pane] in
+                    guard let self, let pane else { return }
+                    self.compare(true, in: pane)
+                })
+        else {
             return NSSound.beep()
         }
-        compare(true, in: pane)
     }
 }

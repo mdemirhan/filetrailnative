@@ -550,7 +550,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             refreshState()
             updateStatus()
         }
-        pane?.syncSelection()
+        // The Viewer view shows the selection as it reloads: told of it again, it would make its strip and the files
+        // around the one shown ready a second time. Told again where the selection changed as sidecars folded.
+        if !(pane is ViewerFolderPane) || refolds { pane?.syncSelection() }
         // Nothing had the keyboard, or the window itself, which takes it when the view holding it goes: the new view
         // takes it, so it isn't left with no view.
         if let focus = pane?.focusView,
@@ -596,6 +598,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         next.showPaneState(stateShown)
         container.topInset = nothingMatches ? 0 : next.contentTopInset
         next.view.frame = container.bounds
+        // The Viewer view has its size, under the filter bar, and is laid out before it shows the selection, so its
+        // picture fits the room it has from the first frame rather than none.
+        if next is ViewerFolderPane {
+            container.layoutFilterBar()
+            next.view.layoutSubtreeIfNeeded()
+        }
         syncSizeSlider()
     }
 

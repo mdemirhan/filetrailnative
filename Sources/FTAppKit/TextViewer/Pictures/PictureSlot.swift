@@ -459,10 +459,31 @@ final class PictureSlot {
     /// The version to draw: the RAW rendered or its embedded JPEG as J says, the other while it is being made
     /// unless RAW Only is chosen; any other picture decoded.
     private var toDraw: DecodedPicture? {
+        Self.toDraw(versions, rawFiles: rawFiles, prefersEmbedded: prefersEmbedded)
+    }
+
+    /// The version of `versions` a slot showing `rawFiles` draws, preferring a RAW's embedded JPEG where
+    /// `prefersEmbedded` (J chose it, or Embedded JPEG Only).
+    private static func toDraw(_ versions: PictureVersions, rawFiles: RawFilesShow, prefersEmbedded: Bool)
+        -> DecodedPicture?
+    {
         guard let header = versions.header else { return nil }
         guard header.isRaw else { return versions.rendered }
+        let isUnsupported = !header.readsInImageIO || (versions.renderTried && versions.rendered == nil)
         if prefersEmbedded || isUnsupported { return versions.embedded ?? versions.rendered }
         return versions.rendered ?? (rawFiles == .rawOnly && !versions.renderTried ? nil : versions.embedded)
+    }
+
+    /// Whether a slot newly showing the file `versions` are of, as `rawFiles` says, draws a picture of it at once, or
+    /// has nothing more to wait for: a file that can't be read, or whose picture couldn't be made.
+    static func canDraw(_ versions: PictureVersions, rawFiles: RawFilesShow) -> Bool {
+        if toDraw(versions, rawFiles: rawFiles, prefersEmbedded: rawFiles == .embeddedOnly) != nil { return true }
+        guard versions.headerTried else { return false }
+        guard let header = versions.header else { return true }
+        // A RAW waits for the version `rawFiles` asks for, and no longer once it was tried: its slot then asks for
+        // the other itself.
+        guard header.isRaw else { return versions.renderTried }
+        return rawFiles == .embeddedOnly ? versions.embeddedTried : versions.renderTried
     }
 
     /// A RAW macOS can't render: its embedded JPEG shows.

@@ -142,6 +142,8 @@ final class ExplorerTabWindow: NSWindow {
         // never reaches `performKeyEquivalent`. Held down in a viewer, its repeats do nothing more.
         if event.type == .keyDown, explorerTab?.viewerEscape(event) == true { return }
         if event.type == .keyDown, explorerTab?.viewerPagesKey(event) == true { return }
+        // Esc while Space's Viewer view is being made ready takes it back.
+        if event.type == .keyDown, explorerTab?.escapeViewerOpening(event) == true { return }
         if event.type == .keyUp { explorerTab?.viewerKeyUp(event) }
         // A press anywhere in a file a pane shows (Quick Look's preview, its bar, its buttons) makes that pane the
         // active one, as a click in its list does: most of the viewer takes no keyboard of its own.
@@ -310,6 +312,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var keptViewers: [ViewerPreference?] = []
     /// A Viewer view is asking whether to save its edits before its selection changes.
     var viewerAsking = false
+    /// Whether Space's Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the
+    /// window is on screen, true for a test's window, which never is.
+    var holdsViewerOpening: Bool?
     /// The commands are to be told of a change once the turn is over (`commandsChangedSoon`).
     var commandsChangePending = false
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only

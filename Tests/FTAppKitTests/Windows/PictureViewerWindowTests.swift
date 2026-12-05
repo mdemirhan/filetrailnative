@@ -767,11 +767,13 @@ extension ExplorerWindowlessTests {
             #expect(viewer.chromeIsDark && dark())
             viewer.pictureBackground = .neutralGrey
             #expect(dark())
-            // Text keeps the theme's look, whatever the background; a picture again has them dark.
-            viewer.show(real(harness, "t.txt"), focus: true)
+            // Text keeps the theme's look, whatever the background; a picture again has them dark. Each selected, as the
+            // Viewer view shows a file: shown behind the selection's back, the folder read again (the files just
+            // written, heard of late) would show the selection again.
+            pane.content.select(paths: [real(harness, "t.txt")])
             #expect(await waitUntil { viewer.isText })
             #expect(!viewer.chromeIsDark && theThemes())
-            viewer.show(real(harness, "p.jpg"), focus: true)
+            pane.content.select(paths: [real(harness, "p.jpg")])
             #expect(await waitUntil { viewer.chromeIsDark && dark() })
             viewer.pictureBackground = .window
             #expect(theThemes())
@@ -1343,7 +1345,9 @@ extension ExplorerWindowlessTests {
             #expect(!pictureItems.contains { $0.hasPrefix("Set Keys") })
             #expect(!viewer.filmstrip.isHidden)
 
-            viewer.show(real(harness, "t.txt"), focus: true)
+            // Selected, as the Viewer view shows a file: shown behind the selection's back, the folder read again (the
+            // files just written, heard of late) would show the selection again.
+            tab.activePane.content.select(paths: [real(harness, "t.txt")])
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(tab.activePane)
             let textItems = titles()

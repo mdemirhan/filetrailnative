@@ -97,9 +97,10 @@ extension MainWindowController {
 
     /// Space, Open in Viewer, and Return or a double-click set to Show in Viewer: the active pane shows its selection
     /// in the Viewer view, `lead` leading where it is selected; nothing selected, the Viewer view says so (the owner,
-    /// 2026-12-05). False where it shows already.
+    /// 2026-12-05). It comes up once what it shows first is ready, in one go (`openViewerWhenReady`), and `then` runs
+    /// once it has. False where it shows already.
     @discardableResult
-    func viewFile(leading lead: String? = nil) -> Bool {
+    func viewFile(leading lead: String? = nil, then: (() -> Void)? = nil) -> Bool {
         let pane = activePane
         guard pane.shownViewMode != .viewer, pane.viewer == nil else { return false }
         let content = pane.content
@@ -111,7 +112,10 @@ extension MainWindowController {
         } else if lead == nil {
             startAtTheFirstPage(of: pane)
         }
-        enterViewerPassing(pane)
+        openViewerWhenReady(pane, then: then) { [weak self, weak pane] in
+            guard let self, let pane else { return }
+            self.enterViewerPassing(pane)
+        }
         return true
     }
 
@@ -142,6 +146,8 @@ extension MainWindowController {
     /// `pane` shows the folder in `mode`. Into the Viewer view, the view it leaves is the one Esc and ✕ go back to;
     /// out of it, a file with edits not saved is asked about first, and Cancel keeps it.
     func switchView(of pane: BrowserPane, to mode: ExplorerViewMode) {
+        // A view chosen while Space's Viewer view is being made ready wins over it.
+        cancelViewerOpening(in: pane)
         // ⌘6 over a passing look makes it the pane's view, saved as any view chosen is.
         if mode == .viewer, pane.viewerIsPassing { return pane.setMode(.viewer) }
         guard mode != pane.shownViewMode else { return }
@@ -256,7 +262,10 @@ extension MainWindowController {
         } else if let several {
             showSeveral(several, in: viewer, of: pane)
         } else if viewer.showsSeveral || viewer.showsNothing || !Self.isShown(lead, in: viewer) {
-            viewer.show(lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content)
+            viewer.show(
+                lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content,
+                beginsPicture: content.listedEntry(at: lead).map(Self.isPictureFile) == true,
+                read: pane.viewerReadAhead.flatMap { samePath($0.path, lead) ? $0.file : nil })
         }
         showStrip(of: viewer, in: pane)
     }
@@ -723,6 +732,14 @@ extension MainWindowController {
 
     static func isPictureEntry(_ entry: DirectoryEntry) -> Bool {
         !entry.isDirectoryLike && PictureReader.isPicture(extension: entry.fileExtension)
+    }
+
+    /// A picture file itself, not a link or an alias of one, nor a package or a folder named like a picture: its picture
+    /// can be begun before the file is read, by the path the list gives it.
+    static func isPictureFile(_ entry: DirectoryEntry) -> Bool {
+        // A name the viewer reads as text (an SVG) is shown as text, whatever kind macOS gives it.
+        entry.kind == .file && PictureReader.isPicture(extension: entry.fileExtension)
+            && TextLanguage.detect(fileName: entry.name) == .plainText
     }
 
     /// Whether `path` is one of the pictures `content` lists: a file with a picture's extension, not a folder named

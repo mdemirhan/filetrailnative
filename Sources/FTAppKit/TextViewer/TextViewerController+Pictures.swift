@@ -14,8 +14,12 @@ extension TextViewerController {
     }
 
     /// The screen the viewer is on, in pixels, which pictures are made for, and whether it shows light above white.
-    var pictureRoom: (size: CGSize, hdr: Bool) {
-        guard let screen = view.window?.screen ?? NSScreen.main else {
+    var pictureRoom: (size: CGSize, hdr: Bool) { Self.pictureRoom(on: view.window?.screen) }
+
+    /// The room a picture is made for on `screen` (the main one where it is nil): its pixels, and whether it shows the
+    /// light above white.
+    static func pictureRoom(on screen: NSScreen?) -> (size: CGSize, hdr: Bool) {
+        guard let screen = screen ?? NSScreen.main else {
             return (CGSize(width: 3840, height: 2160), false)
         }
         let scale = screen.backingScaleFactor
@@ -173,9 +177,17 @@ extension TextViewerController {
 
     // MARK: The bar
 
+    /// The Picture menu and the tools it holds show in the bar from when a picture is begun, as `pictureBar` does, or
+    /// while several shown hold a picture; dimmed until it is drawn.
+    var showsPictureMenu: Bool {
+        !pictures.stage.isHidden && (pictures.showsSeveral ? pictures.picturesAmongSeveral : true)
+    }
+
     /// The tools' symbols in the bar while a picture shows, and the RAW's badge.
     var pictureBar: ViewerHeaderView.PictureBar? {
-        guard showsPicture else { return nil }
+        // A picture begun and not drawn yet has the bar it will have, its tools dimmed until it is drawn, so the bar
+        // doesn't change as it lands; several shown have it while a picture is among them.
+        guard showsPictureMenu else { return nil }
         var on = Set<PictureTool>()
         var enabled = Set<PictureTool>()
         for tool in PictureTool.allCases {

@@ -51,6 +51,16 @@ file, and leave the front to whatever app has it. Two steps are for it: `{"step"
 green button does, and `{"step": "type", "text": "image", "queued": true}` puts the keys at the end of the app's queue at
 once, as keys typed faster than the app draws wait there.
 
+## How the Viewer view comes up
+
+The `viewerOpening` step (`{"step": "viewerOpening", "name": "jpeg-first", "ms": 2000}`) opens the selection in the
+Viewer view as Space does, notes at every frame the display draws what the pane holds (the view before, or the viewer's
+body, backgrounds, picture and where it is drawn, bar, status bar and filmstrip), then leaves it. `<name>.txt` in the
+out folder lists the looks one after another, frames in a row that held the same being one look, and when each came;
+its first lines say how long the press took, when the first frame after it came and the longest gap between frames. A
+one-shot opening is the view before, then one look. Nothing runs it by default; run it in an optimized build, as below,
+with the Mac quiet.
+
 ## Timing a scroll, once
 
 The `scroll` step (`{"step": "scroll", "distance": 4000, "ms": 1500}`) moves the folder's view a step each frame at

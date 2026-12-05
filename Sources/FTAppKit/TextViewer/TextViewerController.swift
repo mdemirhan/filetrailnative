@@ -465,14 +465,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows, or while the
     /// message gives way to the pane's.
-    var messageTitle: String? { shownBody == .message && !messageGivenWay ? message.shownTitle : nil }
+    var messageTitle: String? {
+        shownBody == .message && !messageGivenWay && !awaitsRead ? message.shownTitle : nil
+    }
 
     /// The pane says something in place of the items (a filter nothing matches, an empty folder): the viewer's
     /// message gives way to it, rather than being drawn under it.
     var messageGivenWay = false {
         didSet {
             guard messageGivenWay != oldValue else { return }
-            message.isHidden = shownBody != .message || messageGivenWay
+            message.isHidden = shownBody != .message || messageGivenWay || awaitsRead
         }
     }
 
@@ -887,9 +889,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// `editing`: Read or Edit; nil for the pane's. `heading`: the heading of a Markdown file its Preview opens at, by
     /// its name (`MarkdownLink.headingLine`).
     /// `keepsCompare`: Compare goes on with `path` as its select (Make Select, Swap), the candidate given after.
+    /// `beginsPicture`: the list says `path` is a picture file (not a link, an alias or a folder named like one), so its
+    /// picture is begun at once whatever showed before, as a picture after a picture is. `read`: the file read
+    /// already, as the Viewer view coming up reads it first (`MainWindowController.openViewerWhenReady`), shown now,
+    /// in the same pass, rather than once it is read again.
     /// Several items shown together go first.
     func show(
-        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false
+        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
+        beginsPicture: Bool = false, read: ViewerFile? = nil
     ) {
         // A saved file's own Read or Edit, once, where this is that file.
         let once = editingWhenShown
@@ -910,32 +917,65 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         // A picture after a picture is begun at once, before the file is read: stepping through a folder of pictures
         // waits for the picture only. The read then finds it begun (a link's original is shown once it is found).
-        if shownBody == .image, PictureReader.isPicture(path: path) {
+        // So is a picture file the list names, after anything else or in a viewer just made: what is kept of it is
+        // drawn in the pass that shows the viewer, with the picture's background and bar, not after the read.
+        // A file read already is shown as what it was read as: one that isn't a picture after all isn't begun as one.
+        if shownBody == .image || (beginsPicture && (read.map(\.isPicture) ?? true)),
+            PictureReader.isPicture(path: path)
+        {
+            if shownBody != .image {
+                showBody(.image)
+                layoutViews()
+                // Fitted to the room it has, not to none: a picture fitted at no size opens at 100%, then fits.
+                pictures.stage.layoutSubtreeIfNeeded()
+            }
             let (fit, scale) = pictureZoom
             pictures.show(
                 path, modified: nil, fit: fit, scale: scale, middle: keptMiddle, keepsCompare: keepsCompare,
                 handsWholeOver: keepsCompare)
             labelPicture()
+        } else if shownBody == .message, read == nil {
+            // A message said before ("No Files Here", as a viewer just made says) isn't left on screen while the
+            // file is read: the body stays empty until it is.
+            awaitsRead = true
         }
         refreshChrome()
+        if let read {
+            received(read, focus: focus, editing: chosen)
+            return
+        }
         let readFile = readFile
         Task { [weak self] in
             let file = await readFile(path)
             guard let self, number == self.loadNumber else { return }
-            self.apply(file, keepingPlace: false)
-            self.watch(file.path)
-            if let heading = self.pendingHeading {
-                self.pendingHeading = nil
-                self.showHeading(heading)
-            }
-            // The text, or the viewer itself for a file that isn't text, so Esc and Tab reach it.
-            if focus {
-                self.view.window?.makeFirstResponder(self.keyboardView)
-                if self.shownBody == .quickLook { self.keyboardAwaitsQuickLook = true }
-            }
-            guard case .text = file.content else { return }
-            // Read or Edit, as chosen last.
-            if chosen ?? self.opensForEditing { self.setEditing(true, focus: focus) }
+            self.received(file, focus: focus, editing: chosen)
+        }
+    }
+
+    /// The file `show` asked for, read: shown, watched, at its heading, with the keyboard where `focus` asks, in Read
+    /// or Edit as `editing` says (nil for the pane's).
+    private func received(_ file: ViewerFile, focus: Bool, editing chosen: Bool?) {
+        apply(file, keepingPlace: false)
+        watch(file.path)
+        if let heading = pendingHeading {
+            pendingHeading = nil
+            showHeading(heading)
+        }
+        // The text, or the viewer itself for a file that isn't text, so Esc and Tab reach it.
+        if focus {
+            view.window?.makeFirstResponder(keyboardView)
+            if shownBody == .quickLook { keyboardAwaitsQuickLook = true }
+        }
+        guard case .text = file.content else { return }
+        // Read or Edit, as chosen last.
+        if chosen ?? opensForEditing { setEditing(true, focus: focus) }
+    }
+
+    /// A file is being read in place of a message: the message is hidden meanwhile (`show`).
+    private var awaitsRead = false {
+        didSet {
+            guard awaitsRead != oldValue else { return }
+            message.isHidden = shownBody != .message || messageGivenWay || awaitsRead
         }
     }
 
@@ -1073,6 +1113,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 showBody(.image)
                 layoutViews()
                 if !begun {
+                    // Fitted to the room it has, not to none (a link's original, read before it was begun).
+                    pictures.stage.layoutSubtreeIfNeeded()
                     let (fit, scale) = pictureZoom
                     // Compare still on was kept by Make Select or Swap (`show` ends it otherwise): a link's original,
                     // found now in place of the link begun, goes on as the select.
@@ -1134,6 +1176,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private enum Body { case text, preview, quickLook, image, pdf, media, message, card }
 
+    /// The file shown is a picture, a PDF or another file that isn't text: by what it was read as, or, before it is
+    /// read, by a picture begun from the list (`show`), whose size and zoom the bar says from the first frame.
+    private var isOtherContent: Bool {
+        guard let file else { return shownBody == .image && !pictures.showsSeveral }
+        if case .other = file.content { return true }
+        return false
+    }
+
     /// A picture zoomed in is being left: where the middle of what shows is, on the picture upright, is kept for the
     /// next one (a picture fitted or as it opened keeps nothing, and the next opens at its middle).
     private func keepMiddleOfPicture() {
@@ -1169,6 +1219,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     private func showBody(_ shown: Body) {
         let before = shownBody
+        awaitsRead = false
         // Hiding the text, the Preview, a PDF or Quick Look's preview takes the keyboard from it: the viewer keeps it.
         let keyboard =
             view.window.map {
@@ -2312,7 +2363,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                         uniqueKeysWithValues: ViewerZoom.allCases.compactMap { zoom in
                             keyLabel(zoom.command).map { (zoom, $0) }
                         }), tools: pictureToolKeys), pictureBar: pictureBar, tools: pictureMenuTools,
-                pictureMenu: showsPicture,
+                pictureMenu: showsPictureMenu,
                 filmstrip: ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip),
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, zoomPercent: percent,
@@ -2370,7 +2421,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if lines > 0 { parts.append(format.lineEnding.rawValue) }
             if let indentation { parts.append(indentation.label) }
             if !coloring.colorsOn, language.grammar.colors { parts.append("Colors off for a file this large") }
-        } else if let file, case .other = file.content {
+        } else if isOtherContent {
             if pageCount > 0, let index = pageIndex {
                 let noun = showsSlides ? "Slide" : "Page"
                 parts.append("\(noun) \(FormatLocale.count(index + 1)) of \(FormatLocale.count(pageCount))")
@@ -2634,3 +2685,27 @@ final class ViewerRootView: NSView {
         onLayout()
     }
 }
+
+#if DEBUG
+    extension TextViewerController {
+        /// What the viewer draws now, in a line, for `ViewerOpeningProbe`.
+        var probeState: String {
+            let picture = pictures.main.drawn.map { "\($0.image.width)x\($0.image.height)" } ?? "none"
+            let views: [(String, NSView)] = [
+                ("text", scrollView), ("preview", previewScroll), ("message", message), ("stage", pictures.stage),
+                ("card", card), ("pdf", pdfView), ("quickLook", quickLook),
+            ]
+            let shown = views.filter { !$0.1.isHidden }.map(\.0)
+            return [
+                "body \(shownBody) visible [\(shown.joined(separator: ","))]",
+                "bodyBG \(ViewerOpeningProbe.hex(body.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))))",
+                "stageBG \(ViewerOpeningProbe.hex(pictures.stage.background))",
+                "picture \(picture) at \(ViewerOpeningProbe.rect(imageView.convert(imageView.pictureFrame, to: view)))",
+                "bar tools \(pictureBar != nil) header \(header.isHidden ? "hidden" : "shown")",
+                "status \(lastStatus ?? "-")",
+                "strip \(filmstrip.probeState) at y \(Int(filmstrip.frame.minY))",
+                "bodyFrame \(ViewerOpeningProbe.rect(body.frame))",
+            ].joined(separator: " | ")
+        }
+    }
+#endif

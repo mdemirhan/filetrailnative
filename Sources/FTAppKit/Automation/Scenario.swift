@@ -86,6 +86,9 @@
             /// The tree's rows as drawn, one a line in the step's message: its top, the name in the bar under it, then each row indented by depth,
             /// "▾" open, "▸" closed, "⊟" folded with its trail, "…" a "N more", "*" selected.
             case treeState
+            /// Opens the selection in the Viewer view, as Space does, and lists what the pane showed at each frame for
+            /// `milliseconds`, then leaves it (`ViewerOpeningProbe`).
+            case viewerOpening(name: String, milliseconds: Int)
 
             /// The step's name as written in the file.
             var kind: String {
@@ -117,6 +120,7 @@
                 case .clickTreeRow: "clickTreeRow"
                 case .pointerOffTree: "pointerOffTree"
                 case .treeState: "treeState"
+                case .viewerOpening: "viewerOpening"
                 }
             }
         }
@@ -319,6 +323,8 @@
                 return .pointerOffTree
             case "treeState":
                 return .treeState
+            case "viewerOpening":
+                return .viewerOpening(name: try string("name"), milliseconds: Int(try number("ms")))
             default:
                 throw ParseError(description: "step \(index): unknown step \"\(kind)\"")
             }
