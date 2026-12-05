@@ -69,6 +69,8 @@ extension MainWindowController {
         case .other(let url):
             openFile(url)
         case .disk(let path, let heading):
+            // The file the link was clicked in: another one shown meanwhile, or the viewer put away, doesn't follow it.
+            let showing = viewer.showingNumber
             Task { [weak self] in
                 let found = await BlockingWork.run { () -> (path: String, isFolder: Bool)? in
                     let named = DiskPath(path).itemAsOnDisk().string
@@ -76,7 +78,7 @@ extension MainWindowController {
                     guard FileManager.default.fileExists(atPath: named, isDirectory: &isFolder) else { return nil }
                     return (named, isFolder.boolValue)
                 }
-                guard let self, pane.viewer === viewer else { return }
+                guard let self, pane.viewer === viewer, viewer.showingNumber == showing else { return }
                 guard let found else { return self.showLinkMissing(path) }
                 // A file in the folder shown that it doesn't list says so before the edits are asked about.
                 if !found.isFolder, samePath(DiskPath(found.path).parent.string, pane.shownFolderPath),
@@ -526,13 +528,11 @@ extension MainWindowController {
         }
         // The background behind pictures, the Viewer view's own, which follows it; and the captions several shown take
         // from it.
-        viewer.pictureBackground = pane.content.pictureBackground
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
             viewer.pictureBackground = pane.content.pictureBackground
             viewer.lookSeveral()
         }
-        viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
         viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
             self?.updatePreferences { $0.selectNextAfterTagKey = on }
         }
@@ -590,7 +590,6 @@ extension MainWindowController {
             let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
             return (look.caption, look.captionPlace)
         }
-        viewer.pictures.memory = preferences.memoryForSpeed
         viewer.pictures.lastZoom = { [weak pane] in pane?.viewerLastZoom }
         viewer.pictures.onZoomChosen = { [weak pane] zoom in pane?.viewerLastZoom = zoom }
         viewer.pictures.lastPlace = { [weak pane] in pane?.viewerLastPlace }
@@ -661,11 +660,24 @@ extension MainWindowController {
             guard let self else { return nil }
             return self.windowShortcuts.display.label(id)
         }
+        takeUp(viewer, in: pane)
+        return viewer
+    }
+
+    /// `viewer`, made now or kept from the pane's last Viewer view, is `pane`'s viewer, with what the pane and the app
+    /// say now: the picture tools, Read or Edit, the background behind pictures, the memory to use, Show Next File After
+    /// a Tag Key.
+    func takeUp(_ viewer: TextViewerController, in pane: BrowserPane) {
+        viewer.settings = pane.viewerSettings(preferences)
+        viewer.opensForEditing = pane.viewerDefaults.editing
+        viewer.readFile = readViewerFile
+        viewer.pictureBackground = pane.content.pictureBackground
+        viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
+        viewer.pictures.memory = preferences.memoryForSpeed
         pane.viewer = viewer
         // The bars' look was told before the pane had the viewer: the status bar takes it now.
         pane.content.viewerChromeIsDark(viewer.chromeIsDark)
         commandsChanged()
-        return viewer
     }
 
     /// Closes the viewer of `pane`, after asking about edits: the Viewer view goes back to the view the pane was in

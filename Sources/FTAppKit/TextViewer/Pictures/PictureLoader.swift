@@ -389,6 +389,9 @@ final class PictureLoader {
         parts[slot] = nil
         partBehindRelease[slot] = nil
         fitParts()
+        // A viewer gone with its slots (a pane or a tab closed) tells the loader what it wants before its slots stop
+        // listening: the file shown is let go once they have.
+        letGoOfShownIfUnwanted()
     }
 
     /// The pictures on screen: those the slots show, and the wholes kept here for a file shown. Outside the budget.
@@ -584,6 +587,20 @@ final class PictureLoader {
         let all = wanted.values.reduce(into: Set<DiskPath>()) { $0.formUnion($1) }
         pending.removeAll { !all.contains($0.key) }
         askedWhileRunning = askedWhileRunning.filter { all.contains($0.key) }
+        // The file shown, which no viewer listens for or wants any more (a viewer closed before its RAW was rendered,
+        // or a Viewer view that didn't come up), is the file shown no longer: the RAWs read ahead elsewhere don't wait
+        // for a rendering no one will ask for. Told here, once a viewer has said what it wants, not as a slot stops
+        // listening on its way to the next file, which becomes the file shown at once.
+        letGoOfShownIfUnwanted()
+    }
+
+    /// The file shown that no viewer listens for or wants is the file shown no longer, and the work that waited for its
+    /// rendering may begin.
+    private func letGoOfShownIfUnwanted() {
+        guard let shown, !isWanted(shown) else { return }
+        self.shown = nil
+        shownWants = nil
+        pump()
     }
 
     /// `old` was moved or renamed to `new`: what is kept of it goes with it, and its work not begun is taken back,

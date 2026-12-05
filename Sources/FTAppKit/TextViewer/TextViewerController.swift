@@ -892,11 +892,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// `beginsPicture`: the list says `path` is a picture file (not a link, an alias or a folder named like one), so its
     /// picture is begun at once whatever showed before, as a picture after a picture is. `read`: the file read
     /// already, as the Viewer view coming up reads it first (`MainWindowController.openViewerWhenReady`), shown now,
-    /// in the same pass, rather than once it is read again.
+    /// in the same pass, rather than once it is read again; `reading`: that read, still under way, waited for rather
+    /// than reading the file again.
     /// Several items shown together go first.
     func show(
         _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
-        beginsPicture: Bool = false, read: ViewerFile? = nil
+        beginsPicture: Bool = false, read: ViewerFile? = nil, reading: Task<ViewerFile, Never>? = nil
     ) {
         // A saved file's own Read or Edit, once, where this is that file.
         let once = editingWhenShown
@@ -946,7 +947,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         let readFile = readFile
         Task { [weak self] in
-            let file = await readFile(path)
+            let file: ViewerFile
+            if let reading { file = await reading.value } else { file = await readFile(path) }
             guard let self, number == self.loadNumber else { return }
             self.received(file, focus: focus, editing: chosen)
         }
@@ -979,6 +981,75 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
+    /// The Viewer view went: its viewer is kept for the pane's next one (`MainWindowController.makeViewerPane`), put
+    /// back as it was made. It lets go of what it showed (its file and its watch, its picture, its text, its document,
+    /// a movie, Quick Look's preview), of Compare, several shown, the find bar, the zoom kept and the strip, so it holds
+    /// nothing but its views meanwhile, and the next file opens as in a viewer just made. Edits not saved were asked
+    /// about before it went.
+    func putAway() {
+        timesPutAway += 1
+        endCompareQuietly()
+        leaveSeveral()
+        // Both find bars closed and empty: the viewer's own (a PDF, a document, the Preview) and the system's over text.
+        if !findBar.isHidden { closeFind() }
+        findBar.field.stringValue = ""
+        findBar.show(match: nil, of: 0, searching: false)
+        if scrollView.isFindBarVisible {
+            let item = NSMenuItem()
+            item.tag = Int(NSTextFinder.Action.hideFindInterface.rawValue)
+            textView.performTextFinderAction(item)
+            scrollView.isFindBarVisible = false
+        }
+        forgetFileShown()
+        path = nil
+        pictures.putAway()
+        several = nil
+        strip = nil
+        filmstripItems = nil
+        filmstrip.show([], current: nil)
+        // The text's own settings first, so the empty text takes them.
+        language = .plainText
+        format = TextFormat()
+        indentation = nil
+        setText("")
+        savedText = ""
+        previewView.textStorage?.setAttributedString(NSAttributedString())
+        keptZoom = [:]
+        keptMiddle = nil
+        documentFitsWidth = true
+        editingWhenShown = nil
+        compareWhenShown = nil
+        showsNothing = false
+        nothingSaysNoSelection = false
+        statusHold = nil
+        zoomPercentShown = nil
+        knownModified = nil
+        headingShown = nil
+        pendingHeading = nil
+        showsPreview = true
+        messageGivenWay = false
+        keyboardAwaitsQuickLook = false
+        card.dropState = nil
+        lastStepForward = true
+        positionIsOfSelection = false
+        position = nil
+        follows = false
+        // The bars back, as full screen hid them over a picture: the next file says again whether they hide.
+        barsHidden = false
+        header.isHidden = false
+        showMessage(.noFiles)
+        refreshChrome()
+        lastStatus = nil
+    }
+
+    /// How many times the viewer was put away: a call begun in one Viewer view (a tag key's step) checks it hasn't been,
+    /// as the viewer is the pane's next one too.
+    private(set) var timesPutAway = 0
+
+    /// Which file shown this is: it changes with each file shown, and as the viewer is put away. A call begun for the
+    /// file shown (a link followed once the disk says where it goes) checks it is still the one.
+    var showingNumber: Int { loadNumber }
+
     /// Nothing is selected in the Viewer view: it says so, or that the folder has no file where it has none (the owner,
     /// 2026-12-05). Said once, not again at each change while nothing is selected. Edits not saved are the caller's to
     /// ask about first.
@@ -999,6 +1070,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// read and its watch, its edits (asked about before), Compare waiting for it, a hold on its picture.
     func forgetFileShown() {
         showsNothing = false
+        // A look at the disk begun for the file before isn't this one's, even where it is the same file again.
+        diskChecks += 1
         textView.stopGliding()
         previewView.stopGliding()
         loadNumber += 1

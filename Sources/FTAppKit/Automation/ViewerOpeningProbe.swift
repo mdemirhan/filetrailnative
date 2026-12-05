@@ -115,8 +115,10 @@
                 Int(rgb.blueComponent * 255), rgb.alphaComponent)
         }
 
+        /// To a tenth of a point: a picture fitted again at the same place differs from itself by a hair (669.99999…
+        /// against 670.00000…), which whole points would note as a move of a point.
         static func rect(_ rect: NSRect) -> String {
-            "(\(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)))"
+            String(format: "(%.1f,%.1f %.1fx%.1f)", rect.minX, rect.minY, rect.width, rect.height)
         }
     }
 #endif

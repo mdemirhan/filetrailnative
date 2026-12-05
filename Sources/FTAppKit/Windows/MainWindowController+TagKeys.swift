@@ -67,6 +67,9 @@ extension MainWindowController {
         weak var pane: BrowserPane?
         /// The Viewer view's viewer, which steps to the next file.
         weak var viewer: TextViewerController?
+        /// How many times that viewer had been put away when the key was pressed: once more, and it is another Viewer
+        /// view's.
+        var viewerPutAway: Int?
         /// The item after the last one tagged in the list as it showed them, and the one before the first.
         var after: String?
         var before: String?
@@ -93,8 +96,8 @@ extension MainWindowController {
             }
             let neighbors = Self.neighbors(of: paths, in: viewerStrip(of: activePane).files)
             return TagKeyTarget(
-                paths: paths, pane: activePane, viewer: viewer, after: neighbors.after, before: neighbors.before,
-                inViewer: paths.count == 1)
+                paths: paths, pane: activePane, viewer: viewer, viewerPutAway: viewer.timesPutAway,
+                after: neighbors.after, before: neighbors.before, inViewer: paths.count == 1)
         }
         guard selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
@@ -122,7 +125,7 @@ extension MainWindowController {
         guard let next = target.after ?? (orBefore ? target.before : nil) else { return false }
         if let viewer = target.viewer {
             // The Viewer view steps on, as → does; Compare's candidate through the pictures, past the select.
-            guard viewerOfView(in: pane) === viewer else { return false }
+            guard viewerOfView(in: pane) === viewer, viewer.timesPutAway == target.viewerPutAway else { return false }
             // Nothing to step to after it (Compare's last picture, a text after it): the one before, where asked.
             if target.after != nil, stepFile(by: 1, beeps: false) { return true }
             return orBefore || target.after == nil ? stepFile(by: -1, beeps: false) : false

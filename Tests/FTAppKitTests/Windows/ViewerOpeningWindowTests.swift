@@ -177,6 +177,69 @@ extension ExplorerWindowlessTests {
             #expect(!MainWindowController.isPictureFile(link))
         }
 
+        // The pane's Viewer view keeps its viewer for the next one: left, it lets go of what it showed (its picture,
+        // Compare), the loader asked for nothing for it; back, the same viewer shows the next file as one just made.
+        @Test func theViewerIsKeptAndComesBackAsMade() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let picture = real(harness, "p1.jpg")
+            pane.content.select(paths: [picture])
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.showsPicture })
+            tab.compareSelection()
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(await tab.closeViewer(in: pane))
+            #expect(pane.viewer == nil)
+            #expect(viewer.path == nil && !viewer.isComparing && !viewer.showsSeveral)
+            #expect(viewer.pictures.main.path == nil && viewer.pictures.candidate.path == nil)
+            #expect(PictureLoader.shared.listenerCount(of: picture) == 0)
+            #expect(viewer.strip == nil && viewer.filmstrip.items.isEmpty)
+
+            pane.content.select(paths: [real(harness, "t.txt")])
+            #expect(tab.viewFile())
+            #expect(tab.viewerInView === viewer, "the same viewer")
+            #expect(viewer.messageTitle == nil)
+            #expect(await waitUntil { viewer.isText })
+            #expect(!viewer.isComparing && !viewer.showsPicture)
+            // Left with both find bars open and words typed: the next Viewer view has neither.
+            viewer.scrollView.isFindBarVisible = true
+            viewer.findBar.field.stringValue = "words"
+            #expect(await tab.closeViewer(in: pane))
+            #expect(!viewer.scrollView.isFindBarVisible && viewer.findBar.field.stringValue.isEmpty)
+            #expect(viewer.findBar.isHidden)
+            pane.content.select(paths: [real(harness, "p3.jpg")])
+            #expect(tab.viewFile())
+            #expect(tab.viewerInView === viewer)
+            #expect(viewer.shownBodyIsPicture && !viewer.isText)
+            #expect(await waitUntil { viewer.showsPicture })
+        }
+
+        // A file read past the time the view before is held is read once: the viewer waits for the read begun, rather
+        // than reading the file again.
+        @Test func aSlowReadIsReadOnce() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            tab.holdsViewerOpening = true
+            let reads = ReadCount()
+            tab.readViewerFile = { path in
+                reads.add()
+                try? await Task.sleep(for: MainWindowController.viewerOpeningLimit + .milliseconds(250))
+                return await ViewerFile.read(path)
+            }
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "t.txt")])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { pane.viewer != nil })
+            let viewer = try #require(tab.viewerInView)
+            #expect(!viewer.isText, "up before the read is over")
+            #expect(await waitUntil { viewer.isText })
+            #expect(reads.count == 1)
+        }
+
         // Compare from the list on one picture begins once the Viewer view is up, with the picture after it.
         @Test func compareFromTheListBeginsOnceTheViewerIsUp() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -213,4 +276,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { linked.showsPicture })
         }
     }
+}
+
+/// How many times a file was read, counted from off the main thread.
+private final class ReadCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reads = 0
+    func add() { lock.withLock { reads += 1 } }
+    var count: Int { lock.withLock { reads } }
 }

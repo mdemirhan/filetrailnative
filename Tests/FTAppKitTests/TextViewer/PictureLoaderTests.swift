@@ -876,6 +876,52 @@ private final class HeldWork: @unchecked Sendable {
         #expect(loader.versions(of: "/far.arw")?.embeddedTried == true)
     }
 
+    // A RAW shown and left before its rendering began (its viewer closed, or a Viewer view that didn't come up, while
+    // another RAW was rendered) holds back no RAW read ahead elsewhere: once no viewer wants it, it is the file shown no
+    // longer.
+    @Test func aRawLeftBeforeItsRenderingHoldsNoRawAheadBack() async throws {
+        let renders = Started()
+        let busy = DispatchSemaphore(value: 0)
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
+            switch job.step {
+            case .first:
+                let read = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = read
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(read, room: job.wants.room)
+                made.embeddedTried = true
+            case .render:
+                if job.path == "/busy.arw" { busy.wait() }
+                made.renderTried = true
+                renders.add(job.path)
+            case .whole:
+                break
+            }
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        // Held for the test, so the two can't share an address.
+        let owners = (NSObject(), NSObject())
+        defer { withExtendedLifetime(owners) {} }
+        let elsewhere = ObjectIdentifier(owners.0)
+        // Another viewer's RAW ahead is being rendered, the one rendering at a time.
+        loader.keep(only: ["/busy.arw", "/ahead.arw"], for: elsewhere)
+        loader.load("/busy.arw", wants: wants(), ahead: true)
+        #expect(await waitUntil { loader.versions(of: "/busy.arw")?.headerTried == true })
+        // A RAW shown meanwhile, its rendering waiting for that one, is left before it begins.
+        let viewer = ObjectIdentifier(owners.1)
+        loader.keep(only: ["/left.arw"], for: viewer)
+        let token = loader.load("/left.arw", wants: wants(), ahead: false) { _ in }
+        #expect(await waitUntil { loader.versions(of: "/left.arw")?.headerTried == true })
+        loader.stopListening("/left.arw", token)
+        loader.keep(only: [], for: viewer)
+        loader.load("/ahead.arw", wants: wants(), ahead: true)
+        busy.signal()
+        #expect(await waitUntil { renders.has("/ahead.arw") })
+        #expect(!renders.has("/left.arw"))
+    }
+
     // Standard makes three files ahead ready and one behind: every RAW ahead is rendered, the one behind has its
     // embedded JPEG only.
     @Test func everyRawAheadIsRenderedAndTheOneBehindIsNot() async throws {

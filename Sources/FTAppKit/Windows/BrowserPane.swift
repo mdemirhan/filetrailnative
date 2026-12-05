@@ -115,11 +115,15 @@ final class BrowserPane {
     /// The Viewer view's selection names items File Trail just renamed or moved, not listed under those names until
     /// the folder is read again: what the selection shows waits for that read (`viewersFollow`).
     var viewerWaitsForRead = false
+    /// The Viewer view's pane and viewer, kept from the pane's first Viewer view for the next ones, by the window that
+    /// made and wired them.
+    var keptViewer: KeptViewer?
     /// The Viewer view being made ready to come up in one go, the view before it still on screen meanwhile
     /// (`MainWindowController.openViewerWhenReady`).
     var viewerOpening: ViewerOpening?
-    /// The file the Viewer view coming up read first, while it comes up: its viewer shows it in the same pass.
-    var viewerReadAhead: (path: String, file: ViewerFile)?
+    /// The file the Viewer view coming up read first, while it comes up: its viewer shows it in the same pass, or waits
+    /// for that read where it isn't over.
+    var viewerReadAhead: ViewerReadAhead?
     /// Where another app moved or renamed the file the Viewer view shows, until the list shows it there and selects
     /// it: the selection follows the file, as the viewer does.
     var viewerFileMovedTo: (from: String, to: String)?

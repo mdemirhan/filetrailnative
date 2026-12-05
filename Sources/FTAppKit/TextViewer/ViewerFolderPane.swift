@@ -110,3 +110,11 @@ final class ViewerDropView: NSView {
         return hooks()?.performDrop?(sender, dropFolder(sender.draggingLocation)) ?? false
     }
 }
+
+/// A pane's Viewer view kept for its next one (`MainWindowController.makeViewerPane`): taken up again only by the window
+/// that made it, whose commands its viewer is wired to.
+@MainActor
+struct KeptViewer {
+    let pane: ViewerFolderPane
+    weak var owner: MainWindowController?
+}

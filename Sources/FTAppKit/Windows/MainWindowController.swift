@@ -315,6 +315,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Whether Space's Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the
     /// window is on screen, true for a test's window, which never is.
     var holdsViewerOpening: Bool?
+    /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
+    /// comes up before its file is read waits for that read (`ViewerReadAhead`); a test's own to time it.
+    var readViewerFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
     /// The commands are to be told of a change once the turn is over (`commandsChangedSoon`).
     var commandsChangePending = false
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only

@@ -319,6 +319,10 @@ final class PictureSlot {
             drawn = nil
             imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
             panel.hideNavigator()
+            // The histogram and the info come back once the picture is drawn (`toolsChanged`), not as empty boxes.
+            panel.histogram.isHidden = true
+            panel.info.isHidden = true
+            if path == nil { label = ("", [], []) }
         }
         // Read again, the histogram of the picture still drawn stays until the new one is drawn and measured.
         if !again { panel.histogram.histogram = nil }

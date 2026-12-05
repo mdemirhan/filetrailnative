@@ -926,6 +926,9 @@ extension ExplorerWindowlessTests {
             let pageUp = String(UnicodeScalar(UInt16(NSPageUpFunctionKey))!)
             let down = String(UnicodeScalar(UInt16(NSDownArrowFunctionKey))!)
 
+            // Laid out to its end first, as the Preview is long before a key can be pressed in the app: its 900
+            // paragraphs are laid out after the text is given, and a busy test run can press sooner.
+            #expect(await waitUntil { (clip.documentView?.frame.height ?? 0) > clip.bounds.height * 20 })
             let start = top()
             try press("\u{4}", "d", 2, [.control])
             let half = top() - start
@@ -954,7 +957,7 @@ extension ExplorerWindowlessTests {
             let previewString = preview.string as NSString
             let topParagraph = previewString.substring(
                 with: previewString.lineRange(for: NSRange(location: preview.firstCharacterShown, length: 0)))
-            let number = try #require(Int(topParagraph.split(separator: " ")[1]))
+            let number = try #require(topParagraph.split(separator: " ").dropFirst().first.flatMap { Int($0) })
             #expect(number > 40, "\(topParagraph)")
             try press("\r", "\r", 36)
             #expect(viewer.isEditing)

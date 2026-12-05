@@ -225,6 +225,22 @@ final class ViewerPictures {
         keepWanted()
     }
 
+    /// The viewer is put away for the pane's next Viewer view (`TextViewerController.putAway`): nothing shown, nothing
+    /// read ahead, no part kept behind, and the loader asked for nothing for it, as a viewer gone leaves it.
+    func putAway() {
+        // Compare and several shown were ended by the viewer; the part kept behind goes too.
+        if showsSeveral { endSeveral() }
+        clear()
+        main.clear(keepingBehind: false)
+        ahead = []
+        faceWalk = nil
+        facesWork?.cancel()
+        facesWork = nil
+        facePresses = 0
+        facePressesGuide = nil
+        keepWanted()
+    }
+
     /// Makes the pictures among `paths` ready, the files around the one shown, nearest first: the first `aheadCount`
     /// are ahead in the direction the last step went, the rest behind. Each gets its embedded JPEG, or its picture;
     /// the nearest pictures ahead have their RAW rendered too, as many as `memory` says. The work for any other file

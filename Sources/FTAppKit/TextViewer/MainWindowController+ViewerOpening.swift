@@ -3,6 +3,14 @@ import AppKit
 import FTFileSystem
 import FTFoundation
 
+/// The read of the file a Viewer view coming up shows first, handed to its viewer: the file when it was read in time,
+/// otherwise the read itself, still under way, which the viewer waits for rather than reading the file again.
+struct ViewerReadAhead {
+    let path: String
+    let file: ViewerFile?
+    let reading: Task<ViewerFile, Never>
+}
+
 /// The Viewer view of a pane being made ready to come up: the file it shows first being read, and its picture being
 /// made where it is one, until both are or `MainWindowController.viewerOpeningLimit` has passed.
 @MainActor
@@ -19,6 +27,8 @@ final class ViewerOpening {
     var followUps: [() -> Void] = []
     /// The file, read.
     var file: ViewerFile?
+    /// Its read, handed to the viewer, finished or not.
+    var reading: Task<ViewerFile, Never>?
     /// A picture is waited for: the file is a picture file.
     var waitsForPicture = false
     /// Its picture can be drawn, or can't be made at all (drawn in its place by what draws such a file).
@@ -89,8 +99,11 @@ extension MainWindowController {
             enter: enter)
         if let then { opening.followUps.append(then) }
         pane.viewerOpening = opening
+        let read = readViewerFile
+        let reading = Task { await read(lead) }
+        opening.reading = reading
         Task { [weak self, weak pane, weak opening] in
-            let file = await ViewerFile.read(lead)
+            let file = await reading.value
             guard let self, let pane, let opening, pane.viewerOpening === opening else { return }
             opening.file = file
             if opening.isReady { self.finishOpening(pane) }
@@ -160,7 +173,9 @@ extension MainWindowController {
         guard stillApplies(opening, to: pane), pane.content.inlineRename == nil, !isDialogOpen,
             window?.attachedSheet == nil
         else { return opening.letGo() }
-        pane.viewerReadAhead = opening.file.map { (opening.path, $0) }
+        pane.viewerReadAhead = opening.reading.map {
+            ViewerReadAhead(path: opening.path, file: opening.file, reading: $0)
+        }
         opening.enter()
         pane.viewerReadAhead = nil
         // Let go once the viewer has asked for the file itself, so what was made for it (a whole) is taken, not dropped.

@@ -17,8 +17,14 @@ extension MainWindowController {
 
     // MARK: Making it
 
-    /// The Viewer view's pane for `pane`: a viewer wired as every viewer is, whose file is the selection's lead.
+    /// The Viewer view's pane for `pane`: a viewer wired as every viewer is, whose file is the selection's lead. Made
+    /// once for the pane and kept for its next Viewer view, put away meanwhile (`viewerPaneGone`): coming up again
+    /// costs no viewer made and laid out anew.
     func makeViewerPane(for pane: BrowserPane) -> ViewerFolderPane {
+        if let kept = pane.keptViewer, kept.owner === self {
+            takeUp(kept.pane.viewer, in: pane)
+            return kept.pane
+        }
         let viewer = makeViewer(in: pane)
         let folderPane = ViewerFolderPane(viewer: viewer)
         folderPane.onChange = { [weak self, weak pane] itemsChanged in
@@ -42,6 +48,7 @@ extension MainWindowController {
         folderPane.onPicturesChange = { [weak viewer] paths in
             viewer?.sidecarsChanged(paths.map(\.string))
         }
+        pane.keptViewer = KeptViewer(pane: folderPane, owner: self)
         return folderPane
     }
 
@@ -81,6 +88,8 @@ extension MainWindowController {
     func viewerPaneGone(_ folderPane: ViewerFolderPane, of pane: BrowserPane) {
         guard pane.viewer === folderPane.viewer else { return }
         pane.viewer = nil
+        // Kept for the pane's next Viewer view, holding nothing of what it showed meanwhile.
+        folderPane.viewer.putAway()
         // A file it followed to a new name is the Viewer view's no longer, nor the order of what it showed together.
         pane.viewerFileMovedTo = nil
         pane.viewerWaitsForRead = false
@@ -262,10 +271,11 @@ extension MainWindowController {
         } else if let several {
             showSeveral(several, in: viewer, of: pane)
         } else if viewer.showsSeveral || viewer.showsNothing || !Self.isShown(lead, in: viewer) {
+            let readAhead = pane.viewerReadAhead.flatMap { samePath($0.path, lead) ? $0 : nil }
             viewer.show(
                 lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content,
                 beginsPicture: content.listedEntry(at: lead).map(Self.isPictureFile) == true,
-                read: pane.viewerReadAhead.flatMap { samePath($0.path, lead) ? $0.file : nil })
+                read: readAhead?.file, reading: readAhead?.reading)
         }
         showStrip(of: viewer, in: pane)
     }
