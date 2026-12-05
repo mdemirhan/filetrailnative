@@ -263,11 +263,10 @@ Folded photos display an XMP badge and automatically carry their sidecars when c
 A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
 Search results have their own choice: folded, each picture found takes its sidecars, found by the search's walk though it didn't match them.</li>
 <li><strong>Ratings from Lightroom, Capture One, Bridge and others</strong>: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating &amp; Keywords. They are read, never written.</li>
-<li><strong>Survey (<code>⇧⌘Y</code>, View ▸ Survey, or <code>N</code> in the Viewer)</strong>: two to six selected pictures side by side in the Viewer, laid out so the smallest is as large as it can be; the arrows choose the active one, <code>⌫</code> takes it out of the selection (the rest slide to fill the room), <code>Z</code> zooms them all together, Return shows the active one alone, and the tag keys and <code>⌘⌫</code> act on it.</li>
-<li><strong>Survey grows with the selection (<code>⇧→</code>, <code>⇧←</code>)</strong>: in the Viewer, <code>⇧→</code> extends the selection to the next picture and <code>⇧←</code> takes the last one back, as in a list, and Survey shows the pictures selected, up to six; in the filmstrip, which Survey keeps and rings, <code>⌘</code>-click adds or removes a picture and <code>⇧</code>-click extends to it. <code>Esc</code> shows the active picture alone again, the selection kept.</li>
-<li><strong>Zoom to Next Face (<code>⇧Z</code>) and Previous Face (<code>⌥⇧Z</code>)</strong>: the eyes of each face in turn, round and round, at the zoom the picture has (fitted, the zoom last chosen in the pane), found on the Mac by Vision; in Compare both pictures go to their own face of the same rank.</li>
+<li><strong>Several at once</strong>: select several items and the Viewer shows them side by side, up to twelve, laid out in balanced rows so the smallest picture is as large as it can be; past twelve, the last place says &quot;and N more…&quot; and turns the page. Pictures are drawn, PDFs, documents and movies show their preview, folders and apps their icon. The arrows and a click choose the lead, <code>⌫</code> or a place's ✕ takes one out of the selection (the rest slide to fill the room), and the tag keys, <code>⌘⌫</code> and the menus act on everything selected, as in a list.</li>
+<li><strong>Sync Pictures (<code>L</code>)</strong>: on at first, zooming or moving one picture shown together zooms or moves the others too, in Compare and with several shown; off, each moves alone. Option does the other way for one click or drag.</li>
+<li><strong>Zoom to Next Face (<code>⇧Z</code>) and Previous Face (<code>⌥⇧Z</code>)</strong>: the eyes of each face in turn, round and round, at the zoom the picture has (fitted, the zoom last chosen in the pane), found on the Mac by Vision; in Compare and with several shown, with Sync Pictures on, each picture goes to its own face nearest the lead's.</li>
 <li><strong>Focus Peaking (<code>⌃P</code>)</strong>: the edges in focus marked in green over the picture, at any zoom.</li>
-<li><strong>One picture moved alone</strong>: an ⌥-drag in Compare or Survey moves one picture on its own, the difference kept as they move together; <code>L</code> links them again.</li>
 <li><strong>Other apps' sidecars</strong>: RawTherapee's rank and label, the app a Photos, DxO, ON1, Capture One or Camera Raw file says edited a picture, and a drone movie's place from its flight log.</li>
 <li><strong>RAWs turned in Lightroom or Bridge show turned</strong> everywhere: the turn their sidecar records takes the place of the camera's, in the previews, the viewer, the Icons view and the filmstrip.</li>
 </ul>
@@ -280,7 +279,7 @@ Search results can group by folder too, and folder views remember grouping.</li>
 <li><strong>Finder tags</strong>: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
 Assign tag colors from the File or right-click menu, or open <strong>Tags…</strong> to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).</li>
 <li><strong>Tag keys</strong>: <code>⌥1</code> to <code>⌥5</code> put Red, Orange, Yellow, Green and Blue on the selection from the start, and <code>⌥0</code> removes all tags; change the five tags and their keys in Settings → Shortcuts → Tags, where <em>Tags…</em> and <em>Remove All Tags</em> take their keys too.
-Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, in every view; in Compare and Survey it tags the picture you are on.
+Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, in every view, the Viewer's too however many items it shows.
 <em>Remove All Tags</em> in the File menu clears tags the same way with its own shortcut.
 Each tag key and <em>Remove All Tags</em> can also take a viewer-only key on the same row, a plain letter too, and <em>Show Next File After a Tag Key</em> advances automatically after each press.</li>
 </ul>
@@ -292,13 +291,14 @@ Switch to another view (<code>⌘1</code>–<code>⌘5</code>) and the selection
 It works over search results too.</li>
 <li><strong>A quick look with <code>Space</code></strong>: <code>Space</code> (Open in Viewer), and Return or a double-click set to Show in Viewer, show the selection in the Viewer without changing the pane's or the folder's view, and <code>Esc</code> goes back to the view you were in.
 Quick Look stays on <code>⌘Y</code> (or give <code>Space</code> to Quick Look in Settings → Shortcuts).</li>
-<li><strong>Selecting is looking</strong>: <code>→</code> and <code>←</code> select the next and previous file, of any kind, folders passed over; <code>⇧→</code> and <code>⇧←</code> extend the selection; with several selected, the arrows step through just those (&quot;3 of 12 selected&quot;), and the rest of the folder stays in the strip.
-<code>Esc</code> goes back a step at a time (a find bar, Edit, Compare or Survey, then the view before), and Back and Forward go between folders, as in every view.</li>
+<li><strong>Selecting is looking</strong>: <code>→</code> and <code>←</code> select the next and previous file, of any kind, folders passed over; <code>⇧→</code> and <code>⇧←</code> extend the selection; with several selected, they show together and the arrows move among them (&quot;3 of 12 selected&quot;). With nothing selected the Viewer says so, and <code>→</code> shows the first file.
+<code>Esc</code> goes back a step at a time (a find bar, Edit, Compare, then the view before), and Back and Forward go between folders, as in every view.</li>
 <li><strong>The filmstrip is the list</strong>: the same items in the same order, after your filters, hidden files and sidecars, the selection ringed.
-Click, <code>⌘</code>-click and <code>⇧</code>-click select as in a list; folders are in it too, and a folder selected shows a card with how many items it holds and Open, which goes inside, staying in the Viewer.
+Click, <code>⌘</code>-click and <code>⇧</code>-click select as in a list (a click on one of several selected selects it alone); folders are in it too, and a folder selected shows a card with how many items it holds and Open, which goes inside, staying in the Viewer.
 Going to another folder (the tree, the path bar, Back, a favorite) keeps the Viewer.</li>
 <li><strong>Commands act on the selection, as in a list</strong>: Rename (in a dialog), Duplicate, tags, Move to Trash, Copy, Share, Get Info; Paste and New Folder go into the folder shown; Sort By, Hidden Files and folder views work; Reveal in Folder goes back to the view before with the item selected.
-In Compare and Survey they act on the picture you are on.</li>
+With several shown, and in Compare, they act on everything selected.</li>
+<li><strong>The status bar is every view's</strong>: the selection's count and size on the right; on the left, what the item on screen is (a picture's size and zoom, a PDF's page, a text's line and format).</li>
 <li><strong>Right-click menus are the list's</strong>: on the filmstrip, for what is selected (or the item right-clicked, selected first), and the folder's menu on its empty part; on the large area, for the file shown, with Rotate, Compare's moves, and a text's or a PDF's own items above them.</li>
 <li><strong>Drag and drop</strong>: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.</li>
 <li><strong>Filters in the Viewer</strong>: the Filter Bar (<code>⇧⌘F</code>) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
@@ -349,15 +349,15 @@ RAWs from cameras macOS does not yet decode still display their embedded JPEG.</
 <li><code>E</code>: exposure warnings highlighting blown highlights in red and blocked shadows in blue.</li>
 <li><code>I</code>: overlay with filename, camera, lens, focal length, exposure, capture time, and tags.</li>
 <li><code>R</code> / <code>⇧R</code>: rotate right or left on screen without modifying the file.</li>
-<li><code>C</code>: side-by-side <strong>Compare</strong> pinning your select on the left while stepping candidates on the right with locked zoom, pan, and rotation;
-the filmstrip marks the select with an &quot;S&quot;, and tag keys apply to the candidate.
+<li><code>C</code>: side-by-side <strong>Compare</strong> pinning your select on the left while stepping candidates on the right, zoomed and moved together with Sync Pictures on;
+the filmstrip marks the select with an &quot;S&quot;.
 With several pictures selected, the candidate steps through them; from one, through the folder.
 From any other view, <code>⌃⌘Y</code> (View ▸ Compare) switches to the Viewer in Compare.
 <code>S</code> makes the candidate the new select and moves on to the next shot, and <code>⇧S</code> swaps the two, so a burst is culled to its best in one pass.</li>
-<li><code>N</code>: <strong>Survey</strong> of the pictures selected (above).</li>
+<li><code>L</code>: <strong>Sync Pictures</strong> (above).</li>
 </ul>
 </li>
-<li><strong>Filmstrip, culling and HDR</strong>: a filmstrip runs along the bottom for jumping directly to any shot, <code>⌘⌫</code> moves the current image to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
+<li><strong>Filmstrip, culling and HDR</strong>: a filmstrip runs along the bottom for jumping directly to any shot, <code>⌘⌫</code> moves what is selected to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
 Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.</li>
 </ul>
 <h2 id="sizes-and-information">Sizes and information</h2>
