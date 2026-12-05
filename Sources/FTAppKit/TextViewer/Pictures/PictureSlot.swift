@@ -54,6 +54,8 @@ final class PictureSlot {
     private var readModified: Date?
     /// J: the embedded JPEG rather than the RAW rendered, for this picture.
     private(set) var prefersEmbedded = false
+    /// J chose the embedded JPEG of this RAW, one of several shown: a zoom doesn't render the RAW in its place.
+    private var embeddedChosen = false
     private var rawFiles = RawFilesShow.embeddedThenRaw
     /// The zoom the picture opens at once its first version comes, and where the middle of what shows is when it opens
     /// zoomed in (a share of the picture's width and height).
@@ -299,7 +301,10 @@ final class PictureSlot {
         faces = nil
         self.rawFiles = rawFiles
         // The same file read again shows the version it showed; another starts as `rawFiles` says.
-        if !again { prefersEmbedded = rawFiles == .embeddedOnly }
+        if !again {
+            prefersEmbedded = rawFiles == .embeddedOnly
+            embeddedChosen = false
+        }
         if again, let path { loader.forget(path) }
         self.path = path
         // Read again, the same file keeps its shape and stars until they are read anew; another file has none yet.
@@ -529,7 +534,9 @@ final class PictureSlot {
     /// A RAW shown from its embedded JPEG alone (one of several shown, before it is zoomed) has the RAW itself rendered, for the
     /// part shown at 100%; any other picture is as it is.
     func rendersRaw() {
-        guard prefersEmbedded, let header = versions.header, header.isRaw, header.readsInImageIO, let path else {
+        guard prefersEmbedded, !embeddedChosen, let header = versions.header, header.isRaw, header.readsInImageIO,
+            let path
+        else {
             return
         }
         prefersEmbedded = false
@@ -556,8 +563,25 @@ final class PictureSlot {
 
     /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
     func switchRaw() {
-        guard switchesRaw, let path else { return }
-        prefersEmbedded = badge == .raw
+        guard switchesRaw else { return }
+        show(embedded: badge == .raw)
+    }
+
+    /// Whether the RAW is shown from its embedded JPEG, as asked for (the version drawn may not have come yet).
+    var showsEmbedded: Bool { switchesRaw && prefersEmbedded }
+
+    /// J over several shown, every RAW to one choice, whatever each draws yet: the embedded JPEG, chosen so that a zoom
+    /// doesn't render the RAW in its place, or the RAW rendered; a RAW asked for so already only takes the choice.
+    func showRaw(embedded: Bool) {
+        guard switchesRaw else { return }
+        embeddedChosen = embedded
+        if prefersEmbedded != embedded { show(embedded: embedded) }
+    }
+
+    private func show(embedded: Bool) {
+        guard let path else { return }
+        prefersEmbedded = embedded
+        embeddedChosen = embedded
         // A whole asked for is of the version drawn until now; the loader is told what is asked now, which no longer
         // includes it, even where nothing is to be made. A whole shown is kept aside, for J back to the RAW.
         forgetWhole()

@@ -175,8 +175,7 @@ extension TextViewerController {
 
     /// The tools' symbols in the bar while a picture shows, and the RAW's badge.
     var pictureBar: ViewerHeaderView.PictureBar? {
-        // The picture tools are off with several shown, each picture small.
-        guard showsPicture, !pictures.showsSeveral else { return nil }
+        guard showsPicture else { return nil }
         var on = Set<PictureTool>()
         var enabled = Set<PictureTool>()
         for tool in PictureTool.allCases {
@@ -184,7 +183,8 @@ extension TextViewerController {
             if pictureCommandApplies(tool.command) { enabled.insert(tool) }
         }
         return ViewerHeaderView.PictureBar(
-            on: on, enabled: enabled, badge: pictures.badge?.text, rendering: pictures.isRendering)
+            on: on, enabled: enabled, badge: pictures.badge?.text, rendering: pictures.isRendering,
+            several: pictures.showsSeveral)
     }
 
     /// Every tool of the Picture menu and ⋯ and the bar, dimmed where it doesn't apply, checked where it is on.
@@ -196,7 +196,7 @@ extension TextViewerController {
                 command == .viewerNavigator
                 ? settings.pictureTools.navigator
                 : tool.map(pictures.isOn)
-                    ?? (command == .viewerRawPreview && pictures.badge == .embedded && showsPicture)
+                    ?? (command == .viewerRawPreview && pictures.showsEmbedded && showsPicture)
             tools[command] = ViewerHeaderView.Tool(enabled: pictureCommandApplies(command), on: on)
         }
         return tools

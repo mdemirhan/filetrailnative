@@ -2024,10 +2024,9 @@ extension ExplorerWindowlessTests {
             PictureFace(box: CGRect(x: x - 0.03, y: 0.45, width: 0.06, height: 0.08), eyes: CGPoint(x: x, y: 0.5))
         }
 
-        // In Compare the candidate goes to its face in the spot of the select's, not the one of the same rank: one face
-        // missed in the candidate leaves it on the right person after it; where its face was missed, the candidate
-        // goes to its own face at the walk's step rather than nowhere (the owner, 2026-12-05).
-        @Test func compareGoesToTheSamePersonElseItsOwnFaceInTurn() async throws {
+        // In Compare each picture takes its own face at the walk's step, round its own faces (the owner, 2026-12-05): a
+        // select with one face stays on it while the candidate's three go round, though one is in the select's spot.
+        @Test func compareWalksEachPicturesOwnFaces() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tab(harness, last: "2.jpg") {
@@ -2041,20 +2040,15 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pictures.main.drawn != nil })
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
-            pictures.main.takeFaces([face(at: 0.4), face(at: 0.5), face(at: 0.6)])
-            pictures.candidate.takeFaces([face(at: 0.42), face(at: 0.63)])
+            pictures.main.takeFaces([face(at: 0.5)])
+            pictures.candidate.takeFaces([face(at: 0.35), face(at: 0.5), face(at: 0.65)])
             let gap = { pictures.candidate.imageView.place.middle.x - pictures.main.imageView.place.middle.x }
-            try press("Z", 6, .shift, in: tab)
-            #expect(await waitUntil { pictures.faceRank == 0 })
-            #expect(abs(gap() - 0.02) < 0.002)
-            // The middle face, missed in the candidate: its own face at the second step, its second, at 0.63.
-            try press("Z", 6, .shift, in: tab)
-            #expect(await waitUntil { pictures.faceRank == 1 })
-            #expect(abs(gap() - 0.13) < 0.002, "\(gap())")
-            // The face after it is still the same person's.
-            try press("Z", 6, .shift, in: tab)
-            #expect(await waitUntil { pictures.faceRank == 2 })
-            #expect(abs(gap() - 0.03) < 0.002)
+            for (rank, expected) in [(0, -0.15), (0, 0.0), (0, 0.15), (0, -0.15)] {
+                try press("Z", 6, .shift, in: tab)
+                #expect(await waitUntil { pictures.faceRank == rank && abs(gap() - expected) < 0.002 }, "\(gap())")
+            }
+            try press("Z", 6, [.shift, .option], in: tab)
+            #expect(await waitUntil { abs(gap() - 0.15) < 0.002 }, "back: the candidate's last face")
         }
 
         // In Compare the walk goes on as the candidate steps and through Make Select: the count isn't started over by

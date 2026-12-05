@@ -354,7 +354,7 @@ struct ViewerHeaderLayoutTests {
 
     // The Picture menu and ⋯ are two pull-downs side by side at the right end, before ✕: each shows its symbol and a
     // small chevron as one centered face, with no arrow of the pop-up's own at its edge. The Picture menu is only over
-    // a picture, several shown together too, where the bar has no tools and no faces.
+    // a picture, several shown together too.
     @Test func thePictureMenuSitsBesideTheMenuOverAPicture() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1100, height: ViewerHeaderView.height))
         header.update(picture())
@@ -377,20 +377,23 @@ struct ViewerHeaderLayoutTests {
         #expect(header.pictureMenuTitles.contains("Rotate Right") && !header.menuTitles.contains("Rotate Right"))
         #expect(header.menuTitles.contains("Zoom to Next Face") && !header.pictureMenuTitles.contains("Zoom In"))
 
-        // Several shown together: the menus and the faces, and no tools in the bar.
+        // Several shown together: the menus, the faces, the zoom, the warnings and focus peaking; no histogram and no
+        // info, which are off there (the owner, 2026-12-05).
         var several = self.picture()
-        several.pictureBar = nil
-        several.zoom = nil
+        several.pictureBar = .init(
+            on: [], enabled: [.exposureWarnings, .focusPeaking], badge: nil, rendering: false, several: true)
         several.position = nil
         header.update(several)
         header.layoutSubtreeIfNeeded()
         #expect(shown("pictureMenu", in: header) && shown("menu", in: header))
-        #expect(!shown("tool.histogram", in: header) && shown("zoomToFace", in: header))
-        #expect(!shown("zoomIn", in: header) && !shown("tool.compare", in: header))
+        #expect(!shown("tool.histogram", in: header) && !shown("tool.info", in: header))
+        #expect(shown("tool.exposureWarnings", in: header) && shown("tool.focusPeaking", in: header))
+        #expect(shown("zoomToFace", in: header) && shown("zoomIn", in: header))
         // What acts on several shows there, ticked: the turn by default, and Sync and Extend Selection.
         #expect(shown("rotateLeft", in: header) && shown("rotateRight", in: header))
         #expect(!shown("item.extendSelection.right", in: header))
-        several.settings.toolbarItems = [.navigator, .sync, .extendSelection, .histogram]
+        #expect(shown("tool.compare", in: header), "C begins Compare from several")
+        several.settings.toolbarItems = [.navigator, .sync, .extendSelection, .histogram, .makeSelect, .swapCompare]
         several.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
         header.update(several)
         header.layoutSubtreeIfNeeded()
@@ -398,7 +401,8 @@ struct ViewerHeaderLayoutTests {
             #expect(shown(id, in: header), "\(id)")
         }
         #expect(!shown("tool.histogram", in: header) && !shown("rotateLeft", in: header))
-        #expect(header.menuTitles.contains("Zoom to Fit or Last Zoom") && !header.menuTitles.contains("Zoom In"))
+        #expect(!shown("item.makeSelect", in: header) && !shown("item.swapCompare", in: header), "Compare's alone")
+        #expect(header.menuTitles.contains("Zoom to Fit or Last Zoom") && header.menuTitles.contains("Zoom In"))
 
         // Text has ⋯ alone.
         header.update(state("notes.txt", 0, of: 1))

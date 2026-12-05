@@ -621,10 +621,118 @@ extension ExplorerWindowlessTests {
             #expect(shown.filter { $0 !== leadView }.allSatisfy { $0.fit != .none })
         }
 
-        // ⇧Z over several, the lead guiding (the owner, 2026-12-05): the lead walks its faces; a picture with a face in
-        // the spot of the lead's takes that face; one whose faces are elsewhere takes its own at the walk's step, round
-        // its faces; one with none goes to the lead's spot. Other pictures shown, or the lead fitted again, start the
-        // walk over.
+        // Over several the zoom commands zoom the lead, the others following with Sync Pictures on; the warnings and
+        // focus peaking show on every picture; the histogram and the info stay off (the owner, 2026-12-05).
+        @Test func theZoomAndTheWarningsActOverSeveral() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3, width: 3000, height: 2000)
+            let viewer = try await show(pictures, in: tab)
+            let slots = viewer.pictures.severalPictures
+            let shown = slots.map(\.imageView)
+            let steps = try #require(viewer.zoomSteps)
+            #expect(steps.isSuperset(of: [.zoomIn, .zoomOut, .actualSize]), "\(steps)")
+            #expect(viewer.zoom(.actualSize))
+            #expect(shown.allSatisfy { $0.isActualSize })
+            #expect(viewer.zoom(.zoomOut))
+            let scale = shown[0].scale
+            #expect(scale < 1 && shown.allSatisfy { abs($0.scale - scale) < 0.001 })
+            #expect(viewer.zoom(.fit))
+            #expect(shown.allSatisfy { $0.fit != .none })
+            // The View menu's zoom, as its keys.
+            #expect(tab.canPerform(.increaseSize) && tab.canPerform(.resetSize))
+            // Sync Pictures off: the lead alone.
+            try press("l", 37, in: tab)
+            #expect(viewer.zoom(.actualSize))
+            let lead = try #require(viewer.pictures.leadSlot?.imageView)
+            #expect(lead.isActualSize && shown.filter { $0 !== lead }.allSatisfy { $0.fit != .none })
+            try press("l", 37, in: tab)
+
+            for command in [ShortcutCommandID.viewerExposureWarnings, .viewerFocusPeaking] {
+                #expect(viewer.pictureCommandApplies(command))
+            }
+            #expect(!viewer.pictureCommandApplies(.viewerHistogram) && !viewer.pictureCommandApplies(.viewerInfo))
+            #expect(viewer.runPictureCommand(.viewerExposureWarnings) && viewer.runPictureCommand(.viewerFocusPeaking))
+            #expect(slots.allSatisfy { $0.tools.exposureWarnings && $0.tools.focusPeaking })
+            #expect(!viewer.runPictureCommand(.viewerHistogram))
+            var histogramOn = viewer.settings
+            histogramOn.pictureTools.histogram = true
+            histogramOn.pictureTools.info = true
+            viewer.settings = histogramOn
+            #expect(
+                slots.allSatisfy { !$0.tools.histogram && !$0.tools.info }, "the pane's histogram, off over several")
+
+            // A zoom over several isn't kept for the next picture shown alone, which opens as a picture opens.
+            #expect(viewer.zoom(.zoomIn))
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: [pictures[0]], anchorPath: pictures[0], leadPath: pictures[0]))
+            #expect(await waitUntil { !viewer.showsSeveral && viewer.pictures.main.drawn != nil })
+            #expect(viewer.imageView.fit != .none, "\(viewer.imageView.fit)")
+        }
+
+        // J over several switches every RAW shown between its embedded JPEG and the RAW rendered, all to one choice
+        // whatever each showed, by the first RAW where a JPEG leads; one chosen embedded stays so when zoomed, and a
+        // RAW coming in takes the choice.
+        @Test func jSwitchesEveryRawShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            for name in ["1.dng", "2.dng", "3.dng"] {
+                try TestPictures.writeDNG(
+                    width: 900, height: 600, raw: .green, embedded: .red, embeddedWidth: 450,
+                    to: harness.folder.appending(name))
+            }
+            try TestPictures.writeJPEG(width: 300, height: 200, color: .grey, to: harness.folder.appending("4.jpg"))
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let paths = ["1.dng", "2.dng", "3.dng", "4.jpg"].map { real(harness, $0) }
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: paths[3]) != nil })
+            tab.perform(.viewAsIcons)
+            let viewer = try await show([paths[0], paths[1], paths[3]], leading: paths[3], in: tab)
+            let pictures = viewer.pictures
+            let raws = pictures.severalPictures.filter { $0.switchesRaw }
+            try #require(raws.count == 2)
+            #expect(raws.allSatisfy { $0.showsEmbedded && $0.badge == .embedded }, "several open embedded")
+            #expect(viewer.pictureCommandApplies(.viewerRawPreview) && pictures.showsEmbedded)
+            // Mixed: one asked for its RAW, as a zoom of it alone does; J brings both to one choice.
+            raws[1].showRaw(embedded: false)
+            #expect(viewer.runPictureCommand(.viewerRawPreview))
+            #expect(raws.allSatisfy { !$0.showsEmbedded } && !pictures.showsEmbedded)
+            #expect(await waitUntil { raws.allSatisfy { $0.badge == .raw } })
+            #expect(viewer.runPictureCommand(.viewerRawPreview))
+            #expect(raws.allSatisfy { $0.showsEmbedded } && pictures.showsEmbedded)
+            #expect(await waitUntil { raws.allSatisfy { $0.badge == .embedded } })
+            // Chosen so by J: a zoom keeps the embedded JPEG rather than rendering the RAW.
+            #expect(viewer.zoom(.zoomIn))
+            #expect(raws.allSatisfy { $0.showsEmbedded && $0.imageView.fit == .none })
+            // A RAW coming in takes the choice.
+            tab.activePane.content.selectionChanged(
+                ContentSelection(paths: paths, anchorPath: paths[0], leadPath: paths[3]))
+            let third = { pictures.severalPictures.first { $0.path.map { samePath($0, paths[2]) } ?? false } }
+            #expect(await waitUntil { third()?.drawn != nil })
+            #expect(third()?.showsEmbedded == true && third()?.imageView.fit == ViewerImageView.Fit.none)
+            // J to the RAWs: one taken out and coming back takes that choice too.
+            #expect(viewer.runPictureCommand(.viewerRawPreview))
+            #expect(pictures.severalPictures.filter(\.switchesRaw).allSatisfy { !$0.showsEmbedded })
+            func select(_ chosen: [String]) {
+                tab.activePane.content.selectionChanged(
+                    ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen.last))
+            }
+            select([paths[0], paths[1], paths[3]])
+            #expect(await waitUntil { pictures.severalPictures.count == 3 })
+            select(paths)
+            #expect(await waitUntil { third()?.drawn != nil })
+            #expect(third()?.showsEmbedded == false, "back, at J's choice")
+            // Several left and shown again: J's choice is gone, the RAWs open from their embedded JPEG.
+            select([paths[3]])
+            #expect(await waitUntil { !viewer.showsSeveral })
+            select([paths[0], paths[1]])
+            #expect(await waitUntil { viewer.showsSeveral && pictures.severalPictures.allSatisfy { $0.drawn != nil } })
+            #expect(pictures.severalPictures.allSatisfy { $0.showsEmbedded } && pictures.showsEmbedded)
+        }
+
+        // ⇧Z over several, one count for all (the owner, 2026-12-05): each picture takes its own face at the walk's
+        // step, round its own faces, whatever face the lead is on, a face in the lead's spot or not; one with none goes
+        // to the lead's spot. Other pictures shown, or the lead fitted again, start the walk over.
         @Test func zoomToFaceLandsEveryPictureWithAFaceOnOne() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -636,7 +744,7 @@ extension ExplorerWindowlessTests {
             let slots = viewer.pictures.severalPictures
             try #require(slots.count == 4 && slots[3] === viewer.pictures.leadSlot)
             slots[0].takeFaces([face(at: 0.8, 0.2)])
-            slots[1].takeFaces([face(at: 0.31)])
+            slots[1].takeFaces([face(at: 0.1), face(at: 0.31)])
             slots[2].takeFaces([])
             slots[3].takeFaces([face(at: 0.3), face(at: 0.6)])
             func middle(_ index: Int) -> CGPoint { slots[index].imageView.place.middle }
@@ -646,13 +754,14 @@ extension ExplorerWindowlessTests {
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 0 })
             #expect(near(middle(3), 0.3, 0.5), "the lead on its first face")
-            #expect(near(middle(1), 0.31, 0.5), "a face in the lead's spot")
+            #expect(near(middle(1), 0.1, 0.5), "its own first face, though another is in the lead's spot")
             #expect(near(middle(0), 0.8, 0.2), "its own face, elsewhere")
             #expect(near(middle(2), middle(3).x, middle(3).y), "no face: the lead's spot")
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 1 })
             #expect(near(middle(3), 0.6, 0.5))
-            #expect(near(middle(0), 0.8, 0.2) && near(middle(1), 0.31, 0.5), "each its one face, round")
+            #expect(near(middle(1), 0.31, 0.5), "its second face")
+            #expect(near(middle(0), 0.8, 0.2), "its one face, round")
             #expect(near(middle(2), 0.6, 0.5))
             // Round to the lead's first face again.
             try press("Z", 6, .shift, in: tab)

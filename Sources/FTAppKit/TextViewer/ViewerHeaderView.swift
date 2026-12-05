@@ -42,7 +42,7 @@ final class ViewerHeaderView: NSView {
         /// The picture's tools in the ⋯ menu, while a picture shows: dimmed where they don't apply to it.
         var tools: [ShortcutCommandID: Tool] = [:]
         /// The Picture menu shows, with the picture's tools and what RAW files show, and ⋯ the picture's zooms: while a
-        /// picture shows, several shown too, whose bar has no tools.
+        /// picture shows, several shown too.
         var pictureMenu = false
         /// The filmstrip, in the bar and the menu for every kind of file.
         var filmstrip: Tool?
@@ -86,6 +86,9 @@ final class ViewerHeaderView: NSView {
         var badge: String?
         /// The RAW is being rendered: a spinner beside the badge.
         var rendering: Bool
+        /// Several pictures shown together, over which the histogram and the info are off and Compare's moves don't
+        /// apply: no button of theirs shows.
+        var several = false
     }
 
     /// The picture's zooms, which ⋯ lists after the zoom's steps.
@@ -455,14 +458,16 @@ final class ViewerHeaderView: NSView {
         }
     }
 
-    /// Whether `item`, ticked, shows on the bar for `state`: the picture's buttons over a picture shown alone, and
-    /// those several shown have too (the navigator, the turn, Sync Pictures, extending the selection) over them as well; the
-    /// zoom over what zooms, text's over text, Find where it finds, the filmstrip in place of a folder.
+    /// Whether `item`, ticked, shows on the bar for `state`: the picture's buttons over a picture shown alone, and over
+    /// several shown all but the histogram's and the info's, which are off there, and Compare's moves, which are
+    /// Compare's alone (Compare itself shows, as C begins it from several); the zoom over what zooms, text's over text,
+    /// Find where it finds, the filmstrip in place of a folder.
     private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
         switch item {
-        case .histogram, .exposureWarnings, .focusPeaking, .info, .rawPreview, .compare, .makeSelect, .swapCompare:
+        case .histogram, .info, .makeSelect, .swapCompare: state.pictureBar.map { !$0.several } ?? false
+        case .exposureWarnings, .focusPeaking, .rawPreview, .compare:
             state.pictureBar != nil
-        // Several shown too, whose bar has no tools.
+        // Several shown too.
         case .faces, .navigator, .rotate, .extendSelection: state.pictureMenu
         // With two pictures or more shown together, Compare's or several selected.
         case .sync: state.tools[.viewerSyncPictures]?.enabled == true
@@ -730,8 +735,7 @@ final class ViewerHeaderView: NSView {
             menu.addItem(language)
         }
         // The zoom's steps for what zooms with the scales of their own among them, smallest first (the owner,
-        // 2026-12-04), then a picture's own zooms (several shown too, whose zoom has no steps but the scales), the faces
-        // among them.
+        // 2026-12-04), then a picture's own zooms (several shown too), the faces among them.
         if state.zoom != nil || state.zoomPresets != nil || state.pictureMenu { bar.separate() }
         func step(_ each: ViewerZoom) {
             guard let zoom = state.zoom else { return }

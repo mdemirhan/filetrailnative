@@ -400,7 +400,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         quickLook.onPageChange = { [weak self] in self?.refreshFooter() }
         pictures.stage.isHidden = true
         imageView.onChange = { [weak self] in self?.zoomChanged() }
-        // Compare's candidate and the lead among several shown, whose zoom the bars say then.
+        // Compare's candidate and the picture the zoom acts on among several shown, whose zoom the bars say then.
         pictures.onZoomChange = { [weak self] in self?.toldPictureZoomed() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.onPlaceClick = { [weak self] path in self?.onSeveralLead(path) }
@@ -617,15 +617,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     // MARK: Zoom
 
     /// The picture the zoom commands, the bar's zoom and the arrows' glide act on, as Z does
-    /// (`ViewerPictures.zoomTarget`): the select, Compare's candidate following with Sync Pictures on; with it off, the
-    /// lead, which is the candidate.
+    /// (`ViewerPictures.zoomTarget`): the select, Compare's candidate following with Sync Pictures on, or the lead
+    /// among several shown, the others following; with it off, the lead, which is Compare's candidate.
     private var zoomedPicture: ViewerImageView { pictures.zoomTarget?.imageView ?? imageView }
 
     /// Which zoom commands would change what shows: a PDF's, a picture's, the text's size, or Quick Look's preview of a
-    /// document it draws as a web page or as text. Nil for anything else, for which they are dimmed, and with several shown,
-    /// whose pictures zoom by Z.
+    /// document it draws as a web page or as text; with several shown, the lead's, the others following it with Sync
+    /// Pictures on (the owner, 2026-12-05). Nil for anything else, for which they are dimmed.
     var zoomSteps: Set<ViewerZoom>? {
-        guard !pictures.showsSeveral else { return nil }
+        if pictures.showsSeveral, pictures.zoomTarget == nil { return nil }
         var steps = Set<ViewerZoom>()
         func add(_ zoom: ViewerZoom, _ allowed: Bool) { if allowed { steps.insert(zoom) } }
         switch shownBody {
@@ -755,8 +755,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return true
     }
 
-    /// The zoom or the page changed: it is kept for the next file of the kind, and the bar and the menus say so.
+    /// The zoom or the page changed: it is kept for the next file of the kind, and the bar and the menus say so. A zoom
+    /// of several shown is theirs, not kept for the next picture shown alone.
     private func zoomChanged() {
+        if pictures.showsSeveral { return refreshChrome() }
         switch shownBody {
         case .pdf where pdfView.document != nil:
             keptZoom[.pdf] = pdfView.keptZoom
@@ -2273,8 +2275,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Header and footer
 
-    /// Compare's candidate or the lead among several shown zoomed, or moved: the bars follow once the zoom they say changed,
-    /// not at every step of a drag or a pinch.
+    /// Compare's candidate or the picture the zoom acts on among several shown zoomed, or moved: the bars follow once
+    /// the zoom they say changed, not at every step of a drag or a pinch.
     private func toldPictureZoomed() {
         if zoomPercent != zoomPercentShown { refreshChrome() }
     }
@@ -2289,7 +2291,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // The tags of the item named: the lead among several shown, the candidate in Compare, whose panels each say
         // their own.
         let tags = targetPath.map(tagsOf) ?? (colors: [], names: [])
-        let several = pictures.showsSeveral
         shownCanFollow = canFollow()
         header.update(
             ViewerHeaderView.State(
@@ -2299,7 +2300,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 position: position.map {
                     ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
                 },
-                kind: shownKind, settings: settings, zoom: isText || several ? nil : zoomSteps,
+                kind: shownKind, settings: settings, zoom: isText ? nil : zoomSteps,
                 zoomPresets: zoomPresetsShown, canFind: canFind,
                 keys: ViewerHeaderView.Keys(
                     save: keyLabel(.saveViewerFile), next: keyLabel(.nextViewerFile),
@@ -2403,8 +2404,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var zoomPercent: Int? {
         // In Compare, the candidate's, whose name, pixels and size the bars say: the two are zoomed by the share of
         // each picture, so their scales differ.
+        // Over several, the picture the zoom acts on: the lead, or the first drawn where the lead is no picture.
         let picture =
-            pictures.leadSlot?.imageView ?? (comparePath == nil ? imageView : pictures.candidate.imageView)
+            pictures.showsSeveral
+            ? pictures.zoomTarget?.imageView ?? imageView
+            : comparePath == nil ? imageView : pictures.candidate.imageView
         let scale: CGFloat? =
             switch shownBody {
             case .pdf: pdfView.document == nil ? nil : pdfView.scaleFactor

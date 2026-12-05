@@ -73,10 +73,11 @@ final class ViewerPictures {
     /// The place last zoomed to in the pane, kept by the pane while the app runs (the owner, 2026-12-04): where Z
     /// zooms with the pointer off the picture, as a share of it. Nil: none yet, the middle.
     var lastPlace: () -> CGPoint? = { nil }
-    /// The select, or the lead among several shown, came to rest zoomed in at this middle, for the pane to keep.
+    /// The select, or the picture the zoom acts on among several shown (`zoomTarget`), came to rest zoomed in at this
+    /// middle, for the pane to keep.
     var onPlaceRested: (CGPoint) -> Void = { _ in }
-    /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, the lead among
-    /// several shown), or it moved: the bars say its zoom.
+    /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, the picture the
+    /// zoom acts on among several shown, `zoomTarget`), or it moved: the bars say its zoom.
     var onZoomChange: () -> Void = {}
     /// The beep of ⇧Z finding no face, or no picture drawn yet to look in; a test listens for it.
     var faceBeep: () -> Void = { NSSound.beep() }
@@ -90,15 +91,16 @@ final class ViewerPictures {
         slot.imageView.lastPlace = { [weak self] in self?.lastPlace() }
         slot.imageView.onPlaceRested = { [weak self, weak slot] middle in
             guard let self, let slot, !self.isHeld else { return }
-            let leads = self.showsSeveral ? slot === self.leadSlot : slot === self.main
+            let leads = self.showsSeveral ? slot === self.zoomTarget : slot === self.main
             if leads { self.onPlaceRested(middle) }
         }
     }
 
-    /// The zoom of `slot`'s picture changed, or it moved: the bars hear of it for the picture they tell of only, not
-    /// for each of the pictures shown together following it at every step of a drag.
+    /// The zoom of `slot`'s picture changed, or it moved: the bars hear of it for the picture they tell of only
+    /// (Compare's candidate, `zoomTarget` among several), not for each of the pictures shown together following it at
+    /// every step of a drag.
     private func zoomChanged(of slot: PictureSlot?) {
-        guard let slot, showsSeveral ? slot === leadSlot : isComparing && slot === candidate else { return }
+        guard let slot, showsSeveral ? slot === zoomTarget : isComparing && slot === candidate else { return }
         onZoomChange()
     }
 
@@ -425,6 +427,8 @@ final class ViewerPictures {
     /// `slot`'s picture, drawn after the others shown together: with Sync Pictures on it opens turned, zoomed and
     /// placed as the picture leading them shows; off, as a picture opens.
     private func openSynced(_ slot: PictureSlot) {
+        // A RAW coming in among several takes J's choice for those shown, once its header says it is one.
+        if showsSeveral, let severalRaw { slot.showRaw(embedded: severalRaw == .embedded) }
         guard syncs, let from = syncSource(besides: slot) else { return }
         syncing = true
         defer { syncing = false }
@@ -440,11 +444,10 @@ final class ViewerPictures {
 
     // MARK: Faces and Sync Pictures
 
-    /// Where ⇧Z's walk is: how many steps it has gone (back below 0), the face the guide went to and its place among
-    /// the guide's faces (none for a guide with none), and the pictures it walks, which another set starts over.
+    /// Where ⇧Z's walk is: how many steps it has gone (back below 0), the guide's face's place among its faces (none
+    /// for a guide with none), and the pictures it walks, which another set starts over.
     struct FaceWalk: Equatable {
         var step: Int
-        var face: PictureFace?
         var rank: Int?
         var pictures: Set<DiskPath>
     }
@@ -478,9 +481,9 @@ final class ViewerPictures {
     /// ⇧Z and ⌥⇧Z: a step on through the faces, or back, centered on their eyes, round from the last to the first
     /// and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane,
     /// else 100% (`ViewerImageView.zoomTarget`). The guide goes to its own face at the walk's step; in Compare and with
-    /// several shown, with Sync Pictures on, each other picture to its face in the spot of the guide's, else its own
-    /// face at the walk's step, else the guide's spot (`PictureFaces.face(at:guideFace:among:)`, the owner, 2026-12-05), and they
-    /// then move together with the differences kept. No face in any picture walked: a beep.
+    /// several shown, with Sync Pictures on, each other picture to its own face at the step, round its own faces, one
+    /// with none to the guide's spot (`PictureFaces.face(at:among:)`, the owner, 2026-12-05), and they then move
+    /// together with the differences kept. No face in any picture walked: a beep.
     func zoomToFace(by step: Int) {
         guard let guide = faceGuide, guide.drawn != nil else { return faceBeep() }
         // Fitted again since (Z, a click): the walk starts over.
@@ -522,8 +525,9 @@ final class ViewerPictures {
         return found
     }
 
-    /// Takes the walk a step of `step` on, the guide `shown`'s first, each slot's faces in `found` in order: the guide to
-    /// its own face at the new step, where it zooms in place with none; each other as `face(at:guideFace:among:)` says.
+    /// Takes the walk a step of `step` on, the guide `shown`'s first, each slot's faces in `found` in order: each to its
+    /// own face at the new step (`PictureFaces.face(at:among:)`); the guide with none zooms in place, another with none
+    /// goes to the guide's spot.
     private func goToFace(by step: Int, in shown: [PictureSlot], found: [[PictureFace]]) {
         guard let guide = shown.first, let faces = found.first, found.contains(where: { !$0.isEmpty }) else {
             return faceBeep()
@@ -531,7 +535,7 @@ final class ViewerPictures {
         let next = PictureFaces.walk(from: faceWalk?.step, by: step)
         let rank = PictureFaces.index(at: next, count: faces.count)
         let face = rank.map { faces[$0] }
-        faceWalk = FaceWalk(step: next, face: face, rank: rank, pictures: walkedPictures)
+        faceWalk = FaceWalk(step: next, rank: rank, pictures: walkedPictures)
         let view = guide.imageView
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
@@ -542,7 +546,7 @@ final class ViewerPictures {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
             // One with no face goes to the guide's spot.
-            let own = PictureFaces.face(at: next, guideFace: face, among: faces)
+            let own = PictureFaces.face(at: next, among: faces)
             let middle = own.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
             if showsSeveral { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
@@ -558,7 +562,7 @@ final class ViewerPictures {
     }
 
     /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming in among several
-    /// shown): centered on its face as the walk's step has it (`PictureFaces.face(at:guideFace:among:)`), once found; with none, it
+    /// shown): centered on its face at the walk's step (`PictureFaces.face(at:among:)`), once found; with none, it
     /// stays where Sync Pictures put it.
     private func centerOnOwnFace(_ slot: PictureSlot) {
         guard syncs, let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else {
@@ -570,7 +574,7 @@ final class ViewerPictures {
             guard let self, self.syncs, Self.same(slot.path, path), self.faceWalk == walk, let guide = self.faceGuide,
                 guide !== slot,
                 guide.imageView.fit == .none,
-                let own = PictureFaces.face(at: walk.step, guideFace: walk.face, among: faces)
+                let own = PictureFaces.face(at: walk.step, among: faces)
             else { return }
             guard self.shownTogether.contains(where: { $0 === slot }) else { return }
             let view = slot.imageView
@@ -589,10 +593,14 @@ final class ViewerPictures {
 
     /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
-        // Several shown: their pictures zoom and turn together, the navigator on each; the other tools are off.
+        // Several shown: their pictures zoom and turn together, the navigator, the warnings and focus peaking on each,
+        // J on every RAW; the histogram and the info are off.
         if command == .viewerSyncPictures { return showsTogether }
         if showsSeveral {
-            if command == .viewerNavigator { return showsPicture }
+            if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking].contains(command) {
+                return showsPicture
+            }
+            if command == .viewerRawPreview { return severalPictures.contains { $0.drawn != nil && $0.switchesRaw } }
             // With Sync Pictures off the keys act on the lead alone: on a lead that isn't a picture, none of them.
             return [
                 .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRotateRight,
@@ -628,16 +636,49 @@ final class ViewerPictures {
         case .viewerZoomActual: actualSizeAtLastPlace()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
-        case .viewerRawPreview where !showsSeveral: for slot in slots where slot.switchesRaw { slot.switchRaw() }
+        case .viewerRawPreview: switchRaw()
         case .viewerRotateRight, .viewerRotateLeft: turn(right: command == .viewerRotateRight)
         default: break
         }
         onChange()
     }
 
-    /// The bar's badge, for the picture on the left.
-    var badge: PictureBadge? { main.badge }
-    var isRendering: Bool { slots.contains { $0.isRendering } }
+    /// J: the RAWs shown between their embedded JPEG and the RAW rendered, the select's and the candidate's each; with
+    /// several shown, every RAW among them to the other of what the RAW leading them was asked to show (`rawGuide`),
+    /// whatever each draws yet, so they end alike; a RAW coming in among them takes the choice (`severalRaw`).
+    private func switchRaw() {
+        guard showsSeveral else {
+            for slot in slots where slot.switchesRaw { slot.switchRaw() }
+            return
+        }
+        guard let guide = rawGuide else { return }
+        let embedded = !guide.showsEmbedded
+        severalRaw = embedded ? .embedded : .raw
+        for slot in severalPictures where slot.switchesRaw { slot.showRaw(embedded: embedded) }
+    }
+
+    /// What J chose for the RAWs among several shown, which one coming in takes; nil before J, each then showing its
+    /// embedded JPEG until zoomed.
+    private var severalRaw: PictureBadge?
+
+    /// The RAW among several shown that J goes by and its check tells of: the lead where it is a RAW, else the first.
+    private var rawGuide: PictureSlot? {
+        if let lead = leadSlot, lead.drawn != nil, lead.switchesRaw { return lead }
+        return severalPictures.first { $0.drawn != nil && $0.switchesRaw }
+    }
+
+    /// Whether J's check shows: the RAWs shown from their embedded JPEG, as the select, or the RAW leading several, is.
+    var showsEmbedded: Bool {
+        if showsSeveral { return rawGuide?.showsEmbedded == true }
+        return main.badge == .embedded
+    }
+
+    /// The bar's badge: the select's, or the lead's among several shown.
+    var badge: PictureBadge? { showsSeveral ? leadSlot?.badge : main.badge }
+    /// A RAW is being rendered: the select or the candidate, or any among several shown.
+    var isRendering: Bool {
+        showsSeveral ? severalPictures.contains { $0.isRendering } : slots.contains { $0.isRendering }
+    }
 
     /// The picture Z and the zoom keys zoom, the others following it with Sync Pictures on: the select, or the lead
     /// among several shown (one drawn while it is read); with Sync Pictures off, the one the keys act on alone.
@@ -783,13 +824,12 @@ final class ViewerPictures {
     }
     private var clickTarget: PlaceClickTarget?
 
-    /// The tools the pictures shown together have: the navigator as the pane chose it, the histogram, the warnings,
-    /// focus peaking and the info off.
+    /// The tools the pictures shown together have: the navigator, the warnings and focus peaking as the pane chose them
+    /// (the owner, 2026-12-05: sharpness and clipping are what a burst is checked for side by side); the histogram and
+    /// the info off, as they would cover most of a small place.
     private var severalTools: PictureToolsShown {
         var tools = settings.pictureTools
         tools.histogram = false
-        tools.exposureWarnings = false
-        tools.focusPeaking = false
         tools.info = false
         tools.filmstrip = false
         return tools
@@ -816,7 +856,10 @@ final class ViewerPictures {
     func showSeveral(_ entries: [SeveralEntry], lead: String, more: Int, slides: Bool = false) {
         pagesShown += 1
         // The walk through the faces of the picture shown alone doesn't go on over several.
-        if !showsSeveral { faceWalk = nil }
+        if !showsSeveral {
+            faceWalk = nil
+            severalRaw = nil
+        }
         showsSeveral = true
         leadPath = lead
         let pictures = entries.filter(\.isPicture).map(\.path)
@@ -1066,6 +1109,7 @@ final class ViewerPictures {
         guard showsSeveral else { return }
         showsSeveral = false
         faceWalk = nil
+        severalRaw = nil
         leadPath = nil
         placesShown = []
         tiles = [:]
