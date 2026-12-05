@@ -8,6 +8,8 @@ import FTFoundation
 final class PicturePanel: NSView {
     let imageView = ViewerImageView()
     let marks = PictureMarksView()
+    /// Live Text's text found in the picture, over it and its marks, under the panels drawn over its corners.
+    let text = PictureTextView()
     let scores = PictureScoresView()
     let histogram = PictureHistogramView()
     let info = PictureInfoView()
@@ -32,10 +34,11 @@ final class PicturePanel: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [imageView, marks, info, histogram, scores, navigator, caption, overlay] as [NSView] {
+        for view in [imageView, marks, text, info, histogram, scores, navigator, caption, overlay] as [NSView] {
             addSubview(view)
         }
         marks.picture = imageView
+        text.picture = imageView
         scores.isHidden = true
         overlay.isHidden = true
         histogram.isHidden = true
@@ -65,6 +68,7 @@ final class PicturePanel: NSView {
             ? bounds
             : NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - captionBelow))
         marks.frame = imageView.frame
+        text.frame = imageView.frame
         info.frame = bounds
         overlay.frame = bounds
         placeOverlay()
@@ -80,6 +84,7 @@ final class PicturePanel: NSView {
     /// The picture moved, zoomed, turned or was laid out: its marks follow it, and the line of scores at its foot.
     func pictureMoved() {
         marks.pictureMoved()
+        text.pictureMoved()
         if scores.isLine { placeScores() }
     }
 

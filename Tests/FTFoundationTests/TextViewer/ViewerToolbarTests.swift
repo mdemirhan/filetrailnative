@@ -9,16 +9,18 @@ import Testing
         try JSONNode.parse(Data(json.utf8))
     }
 
-    // The default is the bar before Show in Toolbar, with the faces, Sync Pictures and the focus point: the picture's
-    // four tools and the focus point, Compare, Sync Pictures, the filmstrip, the faces, the zoom and the turn. Scores
-    // and Zoom to Focus Point are Show in Toolbar's to add (the owner, 2026-12-05).
+    // The default is the bar before Show in Toolbar, with the faces, Sync Pictures, the focus point and Live Text: the
+    // picture's four tools, the focus point and Live Text, Compare, Sync Pictures, the filmstrip, the faces, the zoom
+    // and the turn. Scores, Zoom to Focus Point and Copy Text in Picture are Show in Toolbar's to add (the owner,
+    // 2026-12-05).
     @Test func theDefaultIsTheBarAsItWasWithTheFaces() {
         #expect(
             ViewerToolbarItem.defaults == [
-                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .compare, .sync, .filmstrip, .faces,
-                .zoom, .rotate,
+                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .liveText, .compare, .sync,
+                .filmstrip, .faces, .zoom, .rotate,
             ])
         #expect(!ViewerToolbarItem.defaults.contains(.scores) && !ViewerToolbarItem.defaults.contains(.focusZoom))
+        #expect(!ViewerToolbarItem.defaults.contains(.copyPictureText))
         #expect(ViewerToolbar.shown(nil) == ViewerToolbarItem.defaults)
         #expect(ViewerToolbar.shown([]) == [])
         #expect(ViewerToolbar.shown([.find, .histogram]) == [.find, .histogram])
@@ -37,7 +39,8 @@ import Testing
         #expect(listed(.picture)["Zoom and Turn"] == [.faces, .focusZoom, .zoom, .rotate])
         #expect(
             listed(.picture)["Picture Tools"] == [
-                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
+                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .liveText, .copyPictureText,
+                .navigator, .rawPreview,
             ] && listed(.picture)["Text"] == nil)
         #expect(ViewerToolbarSection.sections(for: .text).map(\.title) == ["Text", "Every File"])
         #expect(listed(.text)["Text"] == [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor])
@@ -59,10 +62,11 @@ import Testing
         let unticked = ViewerToolbar.setting(.focusPeaking, shown: false, in: nil)
         #expect(
             unticked == [
-                .histogram, .exposureWarnings, .focusPoint, .info, .compare, .sync, .filmstrip, .faces, .zoom, .rotate,
+                .histogram, .exposureWarnings, .focusPoint, .info, .liveText, .compare, .sync, .filmstrip, .faces,
+                .zoom, .rotate,
             ])
         let added = ViewerToolbar.setting(.navigator, shown: true, in: unticked)
-        #expect(added?.firstIndex(of: .navigator) == 4 && added?.contains(.focusPeaking) == false)
+        #expect(added?.firstIndex(of: .navigator) == 5 && added?.contains(.focusPeaking) == false)
         #expect(ViewerToolbar.setting(.focusPeaking, shown: true, in: unticked) == nil)
         #expect(ViewerToolbar.setting(.histogram, shown: true, in: nil) == nil)
         #expect(

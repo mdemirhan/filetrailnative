@@ -113,6 +113,9 @@ final class ViewerImageView: NSScrollView {
         canvas.focusRingType = .none
         canvas.setAccessibilityIdentifier("textViewer.image")
         canvas.onKey = { [weak self] event in self?.key(event) ?? false }
+        canvas.onPress = { [weak self] in self?.onPress() }
+        canvas.selectedText = { [weak self] in self?.selectedText() }
+        canvas.pasteboard = { [weak self] in self?.pasteboard ?? .general }
         canvas.onClick = { [weak self] point, inverts in
             guard let self, self.clickZooms else { return }
             self.byUser(inverts: inverts) { self.zoomToggle(at: point) }
@@ -143,6 +146,13 @@ final class ViewerImageView: NSScrollView {
     /// What takes the keyboard.
     var keyboardView: NSView { canvas }
 
+    /// The picture was pressed, away from any text Live Text found in it: a selection of that text is cleared.
+    var onPress: () -> Void = {}
+    /// The text selected in the picture (Live Text), which Copy takes in place of the picture; nil with none.
+    var selectedText: () -> String? = { nil }
+    /// Where Copy puts the picture or its text selected: the clipboard; a test gives its own.
+    var pasteboard = NSPasteboard.general
+
     /// The picture drawn now, at the screen's size; nil with none.
     var image: CGImage? { canvas.picture?.image }
 
@@ -154,6 +164,13 @@ final class ViewerImageView: NSScrollView {
     var pictureFrame: NSRect {
         guard image != nil, !canvas.frame.isEmpty else { return .zero }
         return convert(canvas.bounds, from: canvas).intersection(bounds)
+    }
+
+    /// Where the picture is drawn in this view now, at its zoom and place, the parts outside the view included; empty
+    /// with none drawn.
+    var pictureRect: NSRect {
+        guard image != nil, !canvas.frame.isEmpty else { return .zero }
+        return convert(canvas.bounds, from: canvas)
     }
 
     /// `share`, a box of the picture upright as shares of its width and height from its top left, where it is drawn in
@@ -700,6 +717,12 @@ final class ViewerImageView: NSScrollView {
 /// the view around it.
 private final class PictureCanvas: NSView {
     var onKey: (NSEvent) -> Bool = { _ in false }
+    /// The mouse went down on the picture.
+    var onPress: () -> Void = {}
+    /// The text selected in the picture, copied in its place.
+    var selectedText: () -> String? = { nil }
+    /// Where Copy puts what it copies.
+    var pasteboard: () -> NSPasteboard = { .general }
     /// A click at a point of the picture; true with ⌥ held as it was pressed.
     var onClick: (NSPoint, Bool) -> Void = { _, _ in }
     /// A drag moved the picture by a distance; true with ⌥ held as it was pressed.
@@ -882,6 +905,7 @@ private final class PictureCanvas: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        onPress()
         pressedAt = event.locationInWindow
         pressInverts = event.modifierFlags.contains(.option)
         dragged = false
@@ -950,10 +974,15 @@ private final class PictureCanvas: NSView {
         if canDrag() { addCursorRect(visibleRect, cursor: .openHand) }
     }
 
-    /// Copy: the picture as it shows.
+    /// Copy: the text selected in the picture where there is some, else the picture as it shows.
     @objc func copy(_ sender: Any?) {
+        let pasteboard = pasteboard()
+        if let text = selectedText(), !text.isEmpty {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            return
+        }
         guard let image = picture?.image else { return NSSound.beep() }
-        let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.writeObjects([NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))])
     }

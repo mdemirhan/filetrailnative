@@ -99,7 +99,8 @@ struct ViewerHeaderLayoutTests {
         var picture = state("IMG_0001.CR3", 3, of: 40)
         picture.isText = false
         picture.pictureBar = .init(
-            on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true)
+            on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true,
+            liveText: true)
         picture.pictureMenu = true
         picture.keys.tools = [.viewerHistogram: "H", .viewerCompare: "C"]
         picture.filmstrip = .init(enabled: true, on: true)
@@ -115,16 +116,17 @@ struct ViewerHeaderLayoutTests {
         let tools = try PictureTool.allCases.filter { $0 != .sync && $0 != .scores }.map {
             try frame("textViewer.tool.\($0.rawValue)", in: header)
         }
-        // Histogram, Warnings, Focus Peaking, Focus Point and Info together; Compare and Filmstrip together, a group's
-        // gap apart.
+        // Histogram, Warnings, Focus Peaking, Focus Point, Info and Live Text together; Compare and Filmstrip
+        // together, a group's gap apart.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
                 && near(tools[1].maxX + style.inGroupGap, tools[2].minX)
                 && near(tools[2].maxX + style.inGroupGap, tools[3].minX)
-                && near(tools[3].maxX + style.inGroupGap, tools[4].minX))
-        #expect(near(tools[4].maxX + style.groupGap, tools[5].minX))
-        #expect(near(tools[5].maxX + style.inGroupGap, tools[6].minX))
+                && near(tools[3].maxX + style.inGroupGap, tools[4].minX)
+                && near(tools[4].maxX + style.inGroupGap, tools[5].minX))
+        #expect(near(tools[5].maxX + style.groupGap, tools[6].minX))
+        #expect(near(tools[6].maxX + style.inGroupGap, tools[7].minX))
         #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
@@ -339,6 +341,11 @@ struct ViewerHeaderLayoutTests {
         return picture
     }
 
+    /// `titles`, without Live Text's where this Mac reads no text in pictures, as its menus leave them out.
+    private func withoutLiveTextWhereUnsupported(_ titles: [String]) -> [String] {
+        PictureTextReader.isSupported ? titles : titles.filter { $0 != "Live Text" && $0 != "Copy Text in Picture" }
+    }
+
     private func view(_ id: String, in header: ViewerHeaderView) -> NSView? {
         header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" }
     }
@@ -541,22 +548,25 @@ struct ViewerHeaderLayoutTests {
                 windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         let menu = try #require(header.menu(for: event))
         #expect(
-            menu.items.map(\.title) == [
-                "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Scores",
-                "Info over Picture", "Navigator", "Embedded JPEG", "Compare, Sync and Selection", "Compare",
-                "Make Select",
-                "Swap Select and Candidate",
-                "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces and Subjects",
-                "Zoom to Focus Point",
-                "Zoom", "Rotate",
-                "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
-            ])
+            menu.items.map(\.title)
+                == withoutLiveTextWhereUnsupported([
+                    "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Scores",
+                    "Info over Picture", "Live Text", "Copy Text in Picture", "Navigator", "Embedded JPEG",
+                    "Compare, Sync and Selection", "Compare",
+                    "Make Select",
+                    "Swap Select and Candidate",
+                    "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces and Subjects",
+                    "Zoom to Focus Point",
+                    "Zoom", "Rotate",
+                    "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
+                ]))
         func checked(_ menu: NSMenu) -> [String] { menu.items.filter { $0.state == .on }.map(\.title) }
         #expect(
-            checked(menu) == [
-                "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture", "Compare",
-                "Sync Pictures", "Zoom to Faces and Subjects", "Zoom", "Rotate", "Filmstrip",
-            ])
+            checked(menu)
+                == withoutLiveTextWhereUnsupported([
+                    "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture", "Live Text",
+                    "Compare", "Sync Pictures", "Zoom to Faces and Subjects", "Zoom", "Rotate", "Filmstrip",
+                ]))
         #expect(menu.items.last?.isEnabled == false)
         let unticked = try choosing("Rotate", in: menu, of: header, from: shown.settings)
         #expect(unticked.toolbarItems?.contains(.rotate) == false && unticked.toolbarItems?.contains(.zoom) == true)

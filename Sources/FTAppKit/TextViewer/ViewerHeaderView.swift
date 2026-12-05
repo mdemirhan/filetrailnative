@@ -89,6 +89,9 @@ final class ViewerHeaderView: NSView {
         /// Several pictures shown together, over which the histogram and the info are off and Compare's moves don't
         /// apply: no button of theirs shows.
         var several = false
+        /// Live Text applies to what shows: one picture alone, not several or Compare's two, on a Mac that reads text
+        /// in pictures. Its buttons show only then.
+        var liveText = false
     }
 
     /// The picture's zooms, which ⋯ lists after the zoom's steps.
@@ -101,14 +104,18 @@ final class ViewerHeaderView: NSView {
     /// them.
     static let pictureMenuGroups: [[ShortcutCommandID]] = [
         [
-            .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
-            .viewerRawPreview,
+            .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerLiveText,
+            .viewerCopyPictureText, .viewerNavigator, .viewerRawPreview,
         ],
         [.viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
         [.viewerExtendSelectionRight, .viewerExtendSelectionLeft],
         [.viewerRotateRight, .viewerRotateLeft],
     ]
+
+    /// Live Text's commands and buttons, left out on a Mac that doesn't read text in pictures.
+    static let liveTextCommands: Set<ShortcutCommandID> = [.viewerLiveText, .viewerCopyPictureText]
+    static let liveTextItems: Set<ViewerToolbarItem> = [.liveText, .copyPictureText]
 
     /// Every picture tool the two menus and the bar list, each once, with its state and its key (`State.tools`): Zoom
     /// to Focus Point is in both menus, with the picture's zooms in ⋯ and with the focus point in the Picture menu.
@@ -224,6 +231,7 @@ final class ViewerHeaderView: NSView {
         case .focusPoint: toolButtons[.focusPoint].map { [$0] } ?? []
         case .scores: toolButtons[.scores].map { [$0] } ?? []
         case .info: toolButtons[.info].map { [$0] } ?? []
+        case .liveText: toolButtons[.liveText].map { [$0] } ?? []
         case .compare: toolButtons[.compare].map { [$0] } ?? []
         case .sync: toolButtons[.sync].map { [$0] } ?? []
         case .filmstrip: toolButtons[.filmstrip].map { [$0] } ?? []
@@ -231,7 +239,7 @@ final class ViewerHeaderView: NSView {
         case .zoom: zoomGroup
         case .rotate: rotateGroup
         case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
-            .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom:
+            .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom, .copyPictureText:
             itemButtons[item] ?? []
         }
     }
@@ -243,7 +251,9 @@ final class ViewerHeaderView: NSView {
     /// clusters. The menus are one of their own.
     private func cluster(_ item: ViewerToolbarItem) -> Int {
         switch item {
-        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview: 0
+        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .liveText, .copyPictureText,
+            .navigator, .rawPreview:
+            0
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
         case .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .filmstrip, .nextAfterTagKey: 2
         case .faces, .focusZoom, .zoom: 3
@@ -425,6 +435,11 @@ final class ViewerHeaderView: NSView {
                     .makeSelect, symbol: "checkmark.rectangle", tip: label(.viewerMakeSelect),
                     press: command(.viewerMakeSelect))
             ],
+            .copyPictureText: [
+                button(
+                    .copyPictureText, symbol: "doc.on.doc", tip: label(.viewerCopyPictureText),
+                    press: command(.viewerCopyPictureText))
+            ],
             .focusZoom: [
                 button(
                     .focusZoom, symbol: "plus.viewfinder", tip: label(.viewerZoomToFocusPoint),
@@ -481,6 +496,8 @@ final class ViewerHeaderView: NSView {
     private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
         switch item {
         case .histogram, .info, .makeSelect, .swapCompare: state.pictureBar.map { !$0.several } ?? false
+        // One picture alone: not over several, nor in Compare.
+        case .liveText, .copyPictureText: state.pictureBar?.liveText == true
         case .exposureWarnings, .focusPeaking, .focusPoint, .scores, .rawPreview, .compare:
             state.pictureBar != nil
         // Several shown too.
@@ -521,7 +538,7 @@ final class ViewerHeaderView: NSView {
         show(.openInEditor, key: nil)
         for (item, id) in [
             (ViewerToolbarItem.makeSelect, ShortcutCommandID.viewerMakeSelect), (.swapCompare, .viewerSwapCompare),
-            (.focusZoom, .viewerZoomToFocusPoint),
+            (.focusZoom, .viewerZoomToFocusPoint), (.copyPictureText, .viewerCopyPictureText),
         ] {
             show(item, enabled: tool(id).enabled, key: next.keys.tools[id])
         }
@@ -818,7 +835,10 @@ final class ViewerHeaderView: NSView {
         }
         for group in Self.pictureMenuGroups {
             bar.separate()
-            for command in group { bar.add(command, in: state) }
+            // Live Text's two only on a Mac that reads text in pictures.
+            for command in group where PictureTextReader.isSupported || !Self.liveTextCommands.contains(command) {
+                bar.add(command, in: state)
+            }
         }
         bar.separate()
         bar.menu.addItem(.sectionHeader(title: "RAW Files Show"))
@@ -837,7 +857,7 @@ final class ViewerHeaderView: NSView {
         let ticked = ViewerToolbar.shown(state.settings.toolbarItems)
         for section in ViewerToolbarSection.sections(for: state.kind) {
             menu.addItem(.sectionHeader(title: section.title))
-            for item in section.items {
+            for item in section.items where PictureTextReader.isSupported || !Self.liveTextItems.contains(item) {
                 let entry = ClosureMenuItem(title: item.label) { [weak self] in
                     self?.onAction(.settings { $0.toolbarItems = ViewerToolbar.toggling(item, in: $0.toolbarItems) })
                 }
@@ -994,11 +1014,12 @@ final class ViewerHeaderView: NSView {
         // files and its steps.
         let leftOut: [[NSView]] = [
             controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.scores),
-            controls(.focusZoom), controls(.makeSelect),
+            controls(.copyPictureText), controls(.focusZoom), controls(.makeSelect),
             controls(.swapCompare), controls(.extendSelection), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
             controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],
-            [previewSwitch], [spinner, badge], controls(.find), controls(.focusPoint), controls(.info),
+            [previewSwitch], [spinner, badge], controls(.find), controls(.focusPoint), controls(.liveText),
+            controls(.info),
             controls(.exposureWarnings),
             controls(.histogram), controls(.sync), controls(.filmstrip), controls(.compare), [tagsView, ratingLabel],
             [positionLabel],

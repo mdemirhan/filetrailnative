@@ -765,6 +765,11 @@ extension HelpContent {
                             label: "Info",
                             description: "{viewerInfo} shows the camera, lens, exposure and time over the picture."),
                         HelpRow(
+                            label: "Live Text",
+                            description:
+                                "{viewerLiveText} finds the text in the picture, to select and copy it, and its dates, addresses, numbers and links to click."
+                        ),
+                        HelpRow(
                             label: "Turn",
                             description: "{viewerRotateRight} and {viewerRotateLeft} turn it on screen only."),
                         HelpRow(
@@ -1246,6 +1251,12 @@ extension HelpContent {
         HelpShortcutItem(
             group: .photos, .command(.viewerInfo),
             "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerLiveText),
+            "Select and copy the text in the picture shown, and open its links"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerCopyPictureText),
+            "Copy all the text Live Text found in the picture shown, line by line"),
         HelpShortcutItem(
             group: .photos, .command(.viewerNavigator),
             "Show or hide the overview of the picture in the viewer, to move the part shown"),

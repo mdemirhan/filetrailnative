@@ -61,6 +61,16 @@ its first lines say how long the press took, when the first frame after it came 
 one-shot opening is the view before, then one look. Nothing runs it by default; run it in an optimized build, as below,
 with the Mac quiet.
 
+## The picture in the Viewer
+
+The `picture` step acts on the picture the active pane's Viewer shows alone, at shares of it as drawn from its top left
+(`"at": [0.2, 0.1]`): `{"step": "picture", "action": "click", "at": [x, y], "count": 2}` clicks there,
+`"action": "drag"` with `"to": [x, y]` drags, and `"action": "menu"` finds the menu a right-click there would show,
+without showing it. Its message says what the press hit, Live Text's text selected after it and where the keyboard is;
+for a menu, each item with its action, and what was taken out of it as reaching the network (`PictureTextMenu`). A
+click that opens a Live Text menu (on a date, an address, a number or a link) lists it and closes it at once, as its
+tracking loop would hold the run. The events are made in the app, so VisionKit sees them where the pointer isn't.
+
 ## Timing a scroll, once
 
 The `scroll` step (`{"step": "scroll", "distance": 4000, "ms": 1500}`) moves the folder's view a step each frame at

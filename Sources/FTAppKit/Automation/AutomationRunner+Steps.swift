@@ -304,6 +304,101 @@
                 .partial, "menu found, not shown (a native menu isn't captured): \(titles.joined(separator: ", "))")
         }
 
+        // MARK: The picture in the Viewer
+
+        /// The mouse on the picture `viewer` shows alone, at shares of it as drawn: a click, a drag, or the menu a
+        /// right-click would show (found, not shown). The message says what Live Text has selected and found after.
+        func picture(
+            _ action: String, at: CGPoint, to: CGPoint?, count: Int, item: String? = nil,
+            viewer: TextViewerController, window: NSWindow
+        ) async -> Outcome {
+            let slot = viewer.pictures.main
+            let picture = slot.imageView
+            let drawn = picture.pictureRect
+            guard !drawn.isEmpty else { return Outcome(.failed, "no picture drawn") }
+            // Shares from the picture's top left, in the image view, a scroll view, which runs down from its top.
+            func windowPoint(_ share: CGPoint) -> NSPoint {
+                picture.convert(
+                    NSPoint(x: drawn.minX + share.x * drawn.width, y: drawn.minY + share.y * drawn.height), to: nil)
+            }
+            let start = windowPoint(at)
+            let hit = window.contentView?.superview?.hitTest(start)
+            var said =
+                "at \(slot.panel.text.takesPress(at: slot.panel.text.convert(start, from: nil)) ? "text" : "no text"), "
+                + "hit \(hit.map { String(describing: Swift.type(of: $0)) } ?? "nothing")"
+            switch action {
+            case "click":
+                // A click on a date, an address, a number or a link opens its menu: listed and closed at once.
+                PictureTextMenu.openedLast = []
+                PictureTextMenu.removedLast = []
+                PictureTextMenu.closesOnOpen = true
+                defer { PictureTextMenu.closesOnOpen = false }
+                guard await MouseEvents.click(at: start, in: window, count: count, modifiers: []) else {
+                    return Outcome(.failed, "could not make the mouse events")
+                }
+                if !PictureTextMenu.openedLast.isEmpty {
+                    said += "; menu opened: " + PictureTextMenu.openedLast.joined(separator: ", ")
+                    if !PictureTextMenu.removedLast.isEmpty {
+                        said += "; taken out: " + PictureTextMenu.removedLast.joined(separator: ", ")
+                    }
+                }
+            case "drag":
+                guard let to, await MouseEvents.drag(from: start, to: windowPoint(to), in: window, modifiers: [])
+                else { return Outcome(.failed, "could not make the mouse events") }
+            default:
+                guard let event = MouseEvents.event(.rightMouseDown, at: start, in: window) else {
+                    return Outcome(.failed, "could not make the mouse event")
+                }
+                var view: NSView? = window.contentView?.superview?.hitTest(start)
+                var menu: NSMenu?
+                PictureTextMenu.removedLast = []
+                while let candidate = view, menu == nil {
+                    menu = candidate.menu(for: event)
+                    view = candidate.superview
+                }
+                if let menu {
+                    menu.delegate?.menuNeedsUpdate?(menu)
+                    said +=
+                        "; menu: "
+                        + menu.items.filter { !$0.isHidden }.map { item in
+                            guard !item.isSeparatorItem else { return "—" }
+                            let action = item.action.map(NSStringFromSelector) ?? "-"
+                            let id = item.identifier?.rawValue ?? "-"
+                            let object =
+                                item.representedObject.map {
+                                    String(describing: $0).replacingOccurrences(of: "\n", with: " ")
+                                } ?? "-"
+                            return
+                                "\(item.title) {\(action) \(id) tag \(item.tag) \(object)\(item.view == nil ? "" : " view")}"
+                        }.joined(separator: ", ")
+                    if !PictureTextMenu.removedLast.isEmpty {
+                        said += "; taken out: " + PictureTextMenu.removedLast.joined(separator: ", ")
+                    }
+                    if let item {
+                        guard let index = menu.items.firstIndex(where: { $0.title == item }) else {
+                            return Outcome(.failed, "no item \(item) in the menu")
+                        }
+                        menu.performActionForItem(at: index)
+                        try? await Task.sleep(for: .milliseconds(1500))
+                        said +=
+                            "; chose \(item); windows: "
+                            + NSApp.windows.filter(\.isVisible).map { String(describing: Swift.type(of: $0)) }
+                            .joined(separator: ", ")
+                    }
+                } else {
+                    said += "; no menu"
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(150))
+            let text = slot.panel.text
+            let selected = text.selectedText.replacingOccurrences(of: "\n", with: " / ")
+            return Outcome(
+                .ok,
+                "\(said)\(said.isEmpty ? "" : "; ")selected: \"\(selected)\"; first responder "
+                    + "\(window.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "none"); zoom "
+                    + String(format: "%.2f", picture.scale))
+        }
+
         // MARK: Dialogs
 
         /// Waits up to 5 s for the named sheet, alert or panel.

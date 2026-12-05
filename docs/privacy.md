@@ -13,6 +13,7 @@ File Trail does not collect, store, share or sell any information about you.
 - **No network connections.**
   File Trail makes no network connections of its own.
   It doesn't check for updates or fetch anything from the web, including pictures that a Markdown file links to on the internet.
+  Live Text reads the text in a picture on your Mac; it never asks for Visual Look Up, whose results come from Apple's servers, and its menus have no Look Up or Translate.
 
 ## What stays on your Mac
 

@@ -89,6 +89,11 @@
             /// Opens the selection in the Viewer view, as Space does, and lists what the pane showed at each frame for
             /// `milliseconds`, then leaves it (`ViewerOpeningProbe`).
             case viewerOpening(name: String, milliseconds: Int)
+            /// The mouse on the picture the active pane's Viewer shows alone, at `at`, a share of the picture as it is
+            /// drawn from its top left: "click" (`count` times), "drag" to `to`, or "menu", the menu a right-click
+            /// there would show, found and not shown, with what Live Text has selected and the text it found; `item`, the
+            /// title of one of its items, is chosen, as a click on it would.
+            case picture(action: String, at: CGPoint, to: CGPoint?, count: Int, item: String?)
 
             /// The step's name as written in the file.
             var kind: String {
@@ -121,6 +126,7 @@
                 case .pointerOffTree: "pointerOffTree"
                 case .treeState: "treeState"
                 case .viewerOpening: "viewerOpening"
+                case .picture: "picture"
                 }
             }
         }
@@ -325,6 +331,19 @@
                 return .treeState
             case "viewerOpening":
                 return .viewerOpening(name: try string("name"), milliseconds: Int(try number("ms")))
+            case "picture":
+                func point(_ key: String) throws -> CGPoint? {
+                    guard let value = step[key] else { return nil }
+                    guard let pair = value as? [Double], pair.count == 2 else { throw fail("\"\(key)\" is [x, y]") }
+                    return CGPoint(x: pair[0], y: pair[1])
+                }
+                let action = try string("action")
+                guard ["click", "drag", "menu"].contains(action) else { throw fail("unknown action \(action)") }
+                let item = step["item"] as? String
+                guard let at = try point("at") else { throw fail("missing \"at\"") }
+                let to = try point("to")
+                if action == "drag", to == nil { throw fail("a drag needs \"to\"") }
+                return .picture(action: action, at: at, to: to, count: try optionalInt("count") ?? 1, item: item)
             default:
                 throw ParseError(description: "step \(index): unknown step \"\(kind)\"")
             }

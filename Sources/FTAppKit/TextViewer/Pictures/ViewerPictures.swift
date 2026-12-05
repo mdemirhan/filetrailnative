@@ -14,7 +14,9 @@ final class ViewerPictures {
     let candidate: PictureSlot
     private let loader: PictureLoader
     /// Compare is on: the picture shown stays on the left as the select, and ← → step the candidate.
-    private(set) var isComparing = false
+    private(set) var isComparing = false {
+        didSet { if isComparing != oldValue { updateLiveTextApplies() } }
+    }
     /// The files made ready ahead.
     private(set) var ahead: [String] = []
     /// The select's whole as Make Select or Swap took it away, for the candidate stepped to next if that is its file
@@ -129,6 +131,16 @@ final class ViewerPictures {
             self.centerOnOwnFace(self.candidate)
         }
         main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
+        // Live Text: the picture shown alone, its text found tells the bars; a press elsewhere clears a selection of it,
+        // and Copy takes the text selected in place of the picture. Nothing in the bars hangs on the selection: Edit ▸
+        // Copy asks when its menu opens.
+        main.liveTextApplies = true
+        main.onTextFound = { [weak self] in self?.onChange() }
+        main.imageView.onPress = { [weak self] in self?.main.clearTextSelection() }
+        main.imageView.selectedText = { [weak self] in
+            guard let text = self?.main.panel.text, text.hasSelection else { return nil }
+            return text.selectedText
+        }
         keepsZoom(main)
         keepsZoom(candidate)
         // A window not on screen (a test's) has no pointer over it.
@@ -182,7 +194,14 @@ final class ViewerPictures {
         }
         // Make Select and Swap move a file from one side to the other: what each side found of its file goes with it.
         let handing = keepsCompare && isComparing && !again
-        if handing { findingsHanded = [main.found, candidate.found] }
+        // Live Text's text isn't handed over: Compare shows none, and its analyses would be held for nothing.
+        if handing {
+            findingsHanded = [main.found, candidate.found].map {
+                var each = $0
+                each.text = nil
+                return each
+            }
+        }
         main.show(
             path, modified: modified, rawFiles: settings.rawFiles, fit: fit, scale: scale, middle: middle, again: again)
         if handing { for findings in findingsHanded { main.takeHanded(findings) } }
@@ -686,6 +705,13 @@ final class ViewerPictures {
         // Several shown: their pictures zoom and turn together, the navigator, the warnings, focus peaking, the focus
         // point and the scores on each, J on every RAW; the histogram and the info are off.
         if command == .viewerSyncPictures { return showsTogether }
+        // Live Text is the picture's shown alone: never over several or in Compare, and only once it is drawn.
+        if command == .viewerLiveText {
+            return !showsSeveral && !isComparing && main.drawn != nil && !main.isAnimated
+                && PictureTextReader.isSupported
+        }
+        // The text shown has some in it (a picture with none shows nothing): no transcript is made to ask.
+        if command == .viewerCopyPictureText { return !showsSeveral && !isComparing && main.showsText }
         if showsSeveral {
             if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores]
                 .contains(command)
@@ -712,6 +738,35 @@ final class ViewerPictures {
         }
     }
 
+    /// Live Text applies to the picture shown alone only: not over several, nor in Compare.
+    private func updateLiveTextApplies() {
+        main.liveTextApplies = !isComparing && !showsSeveral
+    }
+
+    /// The text Live Text found in the picture shown alone, every line; nil while none shows.
+    var pictureText: String? { isComparing || showsSeveral ? nil : main.pictureText }
+
+    /// A selection of the text in the picture shown is cleared; true if there was one (Esc's first step).
+    func clearTextSelection() -> Bool { main.clearTextSelection() }
+
+    /// Whether text in the picture shown alone is selected: Copy copies it then, not the file.
+    var hasTextSelected: Bool { pictureText != nil && main.panel.text.hasSelection }
+
+    /// Told what Copy Text in Picture copied: its count of lines.
+    var onCopiedText: (Int) -> Void = { _ in }
+    /// Where Copy Text in Picture and Copy put what they copy: the clipboard; a test gives its own.
+    var pasteboard = NSPasteboard.general {
+        didSet { main.imageView.pasteboard = pasteboard }
+    }
+
+    /// Copy Text in Picture: every line Live Text found, as plain text.
+    private func copyPictureText() {
+        guard let text = pictureText else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        onCopiedText(text.split(whereSeparator: \.isNewline).count)
+    }
+
     /// What the status bar says of the focus point of the picture the bars tell of (the candidate in Compare, the lead
     /// among several): that its file records none, while Focus Point is on.
     var focusNote: String? { namedSlot?.focusNote }
@@ -732,6 +787,7 @@ final class ViewerPictures {
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
         case .viewerZoomToFocusPoint: zoomToSpot(.focus, by: 1)
+        case .viewerCopyPictureText: copyPictureText()
         case .viewerRawPreview: switchRaw()
         case .viewerRotateRight, .viewerRotateLeft: turn(right: command == .viewerRotateRight)
         default: break
@@ -820,7 +876,9 @@ final class ViewerPictures {
     /// The pictures' slots for items shown together, each with its own panel, made as more are needed and kept.
     private(set) var severalSlots: [PictureSlot] = []
     /// Several selected items show together in place of the file shown (the owner, 2026-12-05).
-    private(set) var showsSeveral = false
+    private(set) var showsSeveral = false {
+        didSet { if showsSeveral != oldValue { updateLiveTextApplies() } }
+    }
     /// The tiles of the items shown that aren't pictures, by their paths.
     private var tiles: [DiskPath: ItemTileView] = [:]
     /// "And N more…", made the first time more are selected than the places hold.

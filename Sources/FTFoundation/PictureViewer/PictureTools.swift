@@ -4,7 +4,7 @@ import Foundation
 /// A tool the viewer has for pictures. The bar shows each one's symbol while a picture is shown, where Show in Toolbar
 /// has it ticked; the Picture menu lists them all, dimmed where they don't apply.
 public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
-    case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, compare, sync, filmstrip
+    case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, liveText, compare, sync, filmstrip
 
     /// The name in the bar's tooltips and the Picture menu.
     public var label: String {
@@ -15,6 +15,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         case .focusPoint: "Focus Point"
         case .scores: "Scores"
         case .info: "Info over Picture"
+        case .liveText: "Live Text"
         case .compare: "Compare"
         case .sync: "Sync Pictures"
         case .filmstrip: "Filmstrip"
@@ -30,6 +31,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         case .focusPoint: "viewfinder"
         case .scores: "gauge.with.needle"
         case .info: "info.circle"
+        case .liveText: "text.viewfinder"
         case .compare: "rectangle.split.2x1"
         case .sync: "link"
         case .filmstrip: "film"
@@ -45,6 +47,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         case .focusPoint: .viewerFocusPoint
         case .scores: .viewerScores
         case .info: .viewerInfo
+        case .liveText: .viewerLiveText
         case .compare: .viewerCompare
         case .sync: .viewerSyncPictures
         case .filmstrip: .viewerFilmstrip
@@ -53,9 +56,9 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
 }
 
 /// Which of the tools that stay on are shown: the filmstrip and the navigator at first, the histogram, the exposure
-/// warnings, focus peaking, the focus point, the scores and the info over the picture not. Each pane has its own (`PaneViewSizes.pictureTools`), and the app's,
-/// kept with the viewer's settings, are those chosen last in any pane. Compare isn't kept: it is begun for a picture,
-/// and ends with it.
+/// warnings, focus peaking, the focus point, the scores, the info over the picture and Live Text not. Each pane has
+/// its own (`PaneViewSizes.pictureTools`), and the app's, kept with the viewer's settings, are those chosen last in any
+/// pane. Compare isn't kept: it is begun for a picture, and ends with it.
 public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var histogram = false
     public var exposureWarnings = false
@@ -65,6 +68,9 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     /// Scores: sharpness, faces and their eyes, and the picture's quality, of the pictures on screen (Q); off at first.
     public var scores = false
     public var info = false
+    /// Live Text: the text in the picture shown alone found on the Mac, to select and copy, its dates, addresses,
+    /// numbers and links to click (T); off at first, so a Mac that never turns it on never analyzes a picture.
+    public var liveText = false
     public var filmstrip = true
     /// The overview of the whole picture over a corner of it while it is zoomed past the pane, with the part shown
     /// marked: the Picture menu's Navigator, with a button in the bar where Show in Toolbar has it ticked.
@@ -76,11 +82,11 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, filmstrip, navigator, sync
+        case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, liveText, filmstrip, navigator, sync
     }
 
     /// Read back with each tool as saved, and one saved before it existed (Sync Pictures, Focus Point and Scores,
-    /// 2026-12-05) as it is at first:
+    /// 2026-12-05; Live Text, 2026-12-06) as it is at first:
     /// settings saved by an earlier version load whole.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -92,6 +98,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         focusPoint = try container.decodeIfPresent(Bool.self, forKey: .focusPoint) ?? defaults.focusPoint
         scores = try container.decodeIfPresent(Bool.self, forKey: .scores) ?? defaults.scores
         info = try container.decodeIfPresent(Bool.self, forKey: .info) ?? defaults.info
+        liveText = try container.decodeIfPresent(Bool.self, forKey: .liveText) ?? defaults.liveText
         filmstrip = try container.decodeIfPresent(Bool.self, forKey: .filmstrip) ?? defaults.filmstrip
         navigator = try container.decodeIfPresent(Bool.self, forKey: .navigator) ?? defaults.navigator
         sync = try container.decodeIfPresent(Bool.self, forKey: .sync) ?? defaults.sync
@@ -103,7 +110,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         [
             ("Filmstrip", \.filmstrip), ("Histogram", \.histogram), ("Exposure Warnings", \.exposureWarnings),
             ("Focus Peaking", \.focusPeaking), ("Focus Point", \.focusPoint), ("Scores", \.scores),
-            ("Info over Picture", \.info), ("Navigator", \.navigator),
+            ("Info over Picture", \.info), ("Live Text", \.liveText), ("Navigator", \.navigator),
             ("Sync Pictures", \.sync),
         ]
     }
@@ -117,6 +124,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             case .focusPoint: focusPoint
             case .scores: scores
             case .info: info
+            case .liveText: liveText
             case .filmstrip: filmstrip
             case .sync: sync
             case .compare: false
@@ -130,6 +138,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             case .focusPoint: focusPoint = newValue
             case .scores: scores = newValue
             case .info: info = newValue
+            case .liveText: liveText = newValue
             case .filmstrip: filmstrip = newValue
             case .sync: sync = newValue
             case .compare: break
@@ -142,8 +151,8 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public func changes(from before: PictureToolsShown, appliedTo app: PictureToolsShown) -> PictureToolsShown {
         var next = app
         for tool: WritableKeyPath<PictureToolsShown, Bool> in [
-            \.histogram, \.exposureWarnings, \.focusPeaking, \.focusPoint, \.scores, \.info, \.filmstrip, \.navigator,
-            \.sync,
+            \.histogram, \.exposureWarnings, \.focusPeaking, \.focusPoint, \.scores, \.info, \.liveText, \.filmstrip,
+            \.navigator, \.sync,
         ] where before[keyPath: tool] != self[keyPath: tool] {
             next[keyPath: tool] = self[keyPath: tool]
         }
@@ -155,6 +164,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         let on = [
             (filmstrip, "filmstrip"), (histogram, "histogram"), (exposureWarnings, "exposure warnings"),
             (focusPeaking, "focus peaking"), (focusPoint, "focus point"), (scores, "scores"), (info, "info"),
+            (liveText, "live text"),
             (navigator, "navigator"), (sync, "sync"),
         ].filter(\.0).map(\.1)
         return on.isEmpty ? "none" : on.joined(separator: ", ")

@@ -243,6 +243,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerFocusPoint
     case viewerScores
     case viewerInfo
+    case viewerLiveText
+    case viewerCopyPictureText
     case viewerNavigator
     case viewerCompare
     case viewerMakeSelect
@@ -881,6 +883,11 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerFocusPoint, label: "Focus Point", group: .viewer, defaults: ["A"]),
         ShortcutCommandDefinition(id: .viewerScores, label: "Scores", group: .viewer, defaults: ["Q"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
+        // T for text, a viewer key as H and E are; ⌘T (New Tab) is untouched (the owner, 2026-12-05).
+        ShortcutCommandDefinition(id: .viewerLiveText, label: "Live Text", group: .viewer, defaults: ["T"]),
+        // No key: none was asked for.
+        ShortcutCommandDefinition(
+            id: .viewerCopyPictureText, label: "Copy Text in Picture", group: .viewer, defaults: []),
         // No key: none was asked for.
         ShortcutCommandDefinition(id: .viewerNavigator, label: "Navigator", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerCompare, label: "Compare", group: .viewer, defaults: ["C"]),

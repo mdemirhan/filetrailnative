@@ -1326,11 +1326,16 @@ extension ExplorerWindowlessTests {
             let viewer = try open(real(harness, "p.jpg"), in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             func titles() -> [String] { menuTitles("textViewer.menu", in: viewer) }
-            let picture = menuTitles("textViewer.pictureMenu", in: viewer)
+            let picture = menuTitles("textViewer.pictureMenu", in: viewer).filter {
+                // Live Text's two are left out where this Mac reads no text in pictures.
+                PictureTextReader.isSupported || !["Live Text", "Copy Text in Picture"].contains($0)
+            }
+            let liveText = PictureTextReader.isSupported ? ["Live Text", "Copy Text in Picture"] : []
             #expect(
                 picture == [
-                    "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
-                    "Embedded JPEG", "Focus Point", "Zoom to Focus Point", "Scores", "Compare",
+                    "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture",
+                ] + liveText + [
+                    "Navigator", "Embedded JPEG", "Focus Point", "Zoom to Focus Point", "Scores", "Compare",
                     "Make Select", "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
                     "Rotate Left", "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
@@ -2273,6 +2278,436 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !two.isComparing && two.showsSeveral })
         }
 
+        // MARK: Live Text
+
+        /// A share of the picture as it is drawn now, turned and zoomed (`x` and `y` from its top left), as a point of
+        /// the text over it.
+        private func textPoint(_ slot: PictureSlot, _ x: CGFloat, _ y: CGFloat) -> NSPoint {
+            let text = slot.panel.text
+            let drawn = text.convert(slot.imageView.pictureRect, from: slot.imageView)
+            return NSPoint(x: drawn.minX + x * drawn.width, y: drawn.minY + y * drawn.height)
+        }
+
+        /// Counts the text looked for, and the turns it was looked for at, finding it as the app does.
+        private func countingReader(_ slot: PictureSlot) -> TextReaderCalls {
+            let calls = TextReaderCalls()
+            slot.textReader = { image, quarters in
+                calls.turns.append(quarters)
+                return await PictureTextReader.analyze(image, quarters: quarters)
+            }
+            return calls
+        }
+
+        // T turns Live Text on: the text of the picture shown is found on the Mac, once, and shown over it, the lines
+        // under the pointer taking presses and the rest of the picture not. Off, nothing shows and nothing is found;
+        // on again, what was found shows again without looking anew. A picture with no text shows none, and Copy Text
+        // in Picture is dimmed there.
+        @Test func liveTextFindsTheTextOfThePictureShownOnce() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .blue, to: harness.folder.appending("2.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let calls = countingReader(slot)
+            // Off at first: nothing is looked for, nothing shows.
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(calls.turns.isEmpty && slot.panel.text.isHidden)
+            #expect(viewer.pictureCommandApplies(.viewerLiveText))
+            #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
+            try press("t", 17, in: tab)
+            #expect(viewer.settings.pictureTools.liveText)
+            #expect(await waitUntil { slot.pictureText != nil })
+            let text = try #require(slot.pictureText)
+            #expect(text.contains("HARBOR STREET MARKET") && text.contains("OPEN EVERY SATURDAY"))
+            #expect(!slot.panel.text.isHidden && viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(viewer.pictureBar?.on.contains(.liveText) == true && viewer.pictureBar?.liveText == true)
+            // The first line, at the picture's top left, takes a press; its empty foot doesn't, and goes to the
+            // picture (the hit falls through to it).
+            #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)))
+            #expect(!slot.panel.text.takesPress(at: textPoint(slot, 0.8, 0.85)))
+            #expect(
+                slot.panel.text.hitTest(slot.panel.convert(textPoint(slot, 0.8, 0.85), from: slot.panel.text)) == nil)
+            // Off: nothing shows. On again: shown again, not looked for again.
+            try press("t", 17, in: tab)
+            #expect(slot.panel.text.isHidden && slot.pictureText == nil)
+            #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            #expect(calls.turns == [0])
+            // A picture with no text: looked at once, and nothing shows.
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { calls.turns.count == 2 && !slot.isReadingText })
+            #expect(slot.pictureText == nil && slot.panel.text.isHidden)
+            #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
+        }
+
+        // The text found follows the picture as it turns: found again for the turn it shows at, its first line, at
+        // the picture's top left upright, at the top right of the picture turned right; turned back, what was found
+        // upright shows again without looking anew.
+        @Test func liveTextTurnsWithThePicture() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let calls = countingReader(slot)
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            try press("r", 15, in: tab)
+            #expect(await waitUntil { slot.imageView.rotation.quarters == 1 })
+            #expect(await waitUntil { calls.turns == [0, 1] && slot.pictureText != nil })
+            // Upright, the first line runs along the top from the left; turned right it runs down the right side.
+            #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.88, 0.2)))
+            #expect(!slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.2)))
+            #expect(slot.pictureText?.contains("HARBOR STREET MARKET") == true)
+            try press("R", 15, .shift, in: tab)
+            #expect(await waitUntil { slot.imageView.rotation.quarters == 0 && slot.pictureText != nil })
+            #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)))
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(calls.turns == [0, 1])
+        }
+
+        // Live Text is the picture's shown alone: in Compare and over several its button is gone, its key and menu
+        // item don't apply, nothing shows and nothing is looked for; back on one picture, its text shows again.
+        @Test func liveTextIsOffInCompareAndOverSeveral() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET"], to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeTextJPEG(lines: ["NEXT MARKET"], to: harness.folder.appending("2.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let calls = countingReader(slot)
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            // Compare's candidate looks for none either.
+            viewer.pictures.candidate.textReader = { _, quarters in
+                calls.turns.append(10 + quarters)
+                return nil
+            }
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(
+                !viewer.pictureCommandApplies(.viewerLiveText) && !viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(viewer.pictureBar?.liveText == false && slot.panel.text.isHidden)
+            #expect(viewer.pictures.candidate.panel.text.isHidden)
+            // Esc ends Compare and shows the two together: still none.
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { viewer.showsSeveral })
+            #expect(!viewer.pictureCommandApplies(.viewerLiveText) && viewer.pictureBar?.liveText == false)
+            #expect(viewer.pictures.severalSlots.allSatisfy { $0.panel.text.isHidden })
+            for each in viewer.pictures.severalSlots {
+                each.textReader = { _, quarters in
+                    calls.turns.append(20 + quarters)
+                    return nil
+                }
+                each.updateLiveText()
+            }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(calls.turns == [0], "nothing is looked for in Compare or over several")
+            // One picture again: its text shows again (its picture drawn anew, found again).
+            tab.activePane.content.select(paths: [real(harness, "1.jpg")])
+            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == real(harness, "1.jpg") })
+            #expect(await waitUntil { slot.pictureText != nil && !slot.panel.text.isHidden })
+            #expect(viewer.pictureCommandApplies(.viewerLiveText))
+        }
+
+        // Copy Text in Picture copies every line found, as plain text, and says how many; Copy (⌘C) with no text
+        // selected copies the picture as it does without Live Text.
+        @Test func copyTextInPictureCopiesEveryLine() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY", "CALL AHEAD"],
+                    to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            viewer.pictures.pasteboard = board
+            var copied: [Int] = []
+            viewer.pictures.onCopiedText = { copied.append($0) }
+            #expect(!viewer.runPictureCommand(.viewerCopyPictureText))
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            #expect(viewer.runPictureCommand(.viewerCopyPictureText))
+            let text = try #require(board.string(forType: .string))
+            #expect(text == slot.pictureText)
+            #expect(text.split(separator: "\n").count == 3 && copied == [3])
+            // No text selected: ⌘C copies the file, as over any picture (the window's Copy, not the viewer's), and the
+            // canvas's own Copy, should it be sent there, the picture.
+            #expect(!slot.panel.text.hasSelection && !viewer.copiesWhatIsSelected)
+            NSApp.sendAction(#selector(NSText.copy(_:)), to: slot.imageView.keyboardView, from: nil)
+            #expect(board.canReadObject(forClasses: [NSImage.self]) && board.string(forType: .string) == nil)
+        }
+
+        // A RAW's text found in its embedded JPEG stays over it while the RAW rendered in its place is looked at, the
+        // two the same shape, so the outlines don't blink off and on; turned, the text of the turn before doesn't show
+        // meanwhile.
+        @Test func theEmbeddedJPEGsTextStaysWhileTheRawRenderedIsLookedAt() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "d.dng") {
+                try TestPictures.writeDNG(
+                    width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300,
+                    to: harness.folder.appending("d.dng"))
+            }
+            tab.updatePreferences { $0.textViewerSettings.rawFiles = .embeddedOnly }
+            let viewer = try open(real(harness, "d.dng"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil && slot.badge == .embedded })
+            // The text looked for is a picture of text's, whichever picture is drawn, held at the gate while it is shut.
+            let text = try #require(TestPictures.textPicture(lines: ["HARBOR STREET MARKET"]))
+            let gate = TextGate()
+            slot.textReader = { _, quarters in
+                await gate.pass()
+                return await PictureTextReader.analyze(text, quarters: quarters)
+            }
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            let embedded = try #require(slot.panel.text.analysis)
+            gate.isOpen = false
+            #expect(viewer.runPictureCommand(.viewerRawPreview))
+            #expect(await waitUntil { slot.badge == .raw && gate.looks == 2 })
+            #expect(slot.panel.text.analysis === embedded && !slot.panel.text.isHidden)
+            gate.isOpen = true
+            #expect(await waitUntil { slot.panel.text.analysis !== embedded && slot.pictureText != nil })
+            // Turned: none meanwhile, then the turn's own.
+            gate.isOpen = false
+            try press("r", 15, in: tab)
+            #expect(await waitUntil { slot.imageView.rotation.quarters == 1 && gate.looks == 3 })
+            #expect(slot.panel.text.analysis == nil && slot.panel.text.isHidden)
+            gate.isOpen = true
+            #expect(await waitUntil { slot.pictureText != nil })
+        }
+
+        // Text selected in the picture: ⌘C copies it (the viewer's Copy, not the window's file Copy), Esc clears it
+        // and goes back no further, the next Esc leaving the Viewer view; a press on the picture away from the text
+        // clears it too.
+        @Test func selectedTextIsCopiedAndClearedByEscOrAPress() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let text = slot.panel.text
+            #expect(await waitUntil { slot.drawn != nil })
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            viewer.pictures.pasteboard = board
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            text.selectLines([0])
+            #expect(text.hasSelection && text.selectedText.contains("HARBOR STREET MARKET"))
+            #expect(viewer.copiesWhatIsSelected && viewer.performEdit(.editCopy))
+            #expect(board.string(forType: .string)?.contains("HARBOR STREET MARKET") == true)
+            #expect(board.string(forType: .string)?.contains("SATURDAY") == false)
+            // The text view's own Copy, for the keyboard in the text: the selection too.
+            board.clearContents()
+            #expect(NSApp.sendAction(#selector(NSText.copy(_:)), to: text, from: nil))
+            #expect(board.string(forType: .string)?.contains("HARBOR STREET MARKET") == true)
+            // Esc: the selection only.
+            try press("\u{1b}", 53, in: tab)
+            #expect(!text.hasSelection && tab.activePane.viewer === viewer && !viewer.copiesWhatIsSelected)
+            // A press on the picture's empty foot reaches the picture, not the text (the window a test has takes no
+            // mouse events, so the picture's press is made as its canvas makes it), and clears the selection.
+            text.selectLines([1])
+            #expect(text.hasSelection, "\(text.text.debugDescription)")
+            let window = try #require(tab.window)
+            let drawn = slot.imageView.pictureRect
+            let foot = slot.imageView.convert(
+                NSPoint(x: drawn.minX + drawn.width * 0.8, y: drawn.minY + drawn.height * 0.9), to: nil)
+            let pressed = window.contentView?.superview?.hitTest(foot)
+            #expect(pressed.map { !$0.isDescendant(of: text) } == true)
+            #expect(pressed.map { $0.isDescendant(of: slot.imageView) } == true)
+            slot.imageView.onPress()
+            #expect(!text.hasSelection)
+            // The next Esc goes on: out of the Viewer view.
+            try press("\u{1b}", 53, in: tab)
+            #expect(await waitUntil { tab.activePane.viewer == nil || tab.activePane.viewer?.view.window == nil })
+        }
+
+        // With the keyboard in text a press selected, the Viewer's keys still act, and once the text goes (Live Text
+        // off, another file), the keyboard is the picture's again, not lost from the viewer.
+        @Test func theKeyboardComesBackFromTheTextAsItGoes() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeTextJPEG(lines: ["HARBOR STREET MARKET"], to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeTextJPEG(lines: ["NEXT MARKET"], to: harness.folder.appending("2.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let text = slot.panel.text
+            let window = try #require(tab.window)
+            #expect(await waitUntil { slot.drawn != nil })
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            // The keyboard in the overlay, as a press on its text leaves it.
+            let overlay = try #require(text.subviews.first)
+            window.makeFirstResponder(overlay)
+            #expect(viewer.keyboardInPictureText)
+            try press("t", 17, in: tab)
+            #expect(!viewer.settings.pictureTools.liveText && text.isHidden)
+            #expect(window.firstResponder === slot.imageView.keyboardView)
+            // On again, in the text again, and a step to the next file: the keyboard stays the viewer's.
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            window.makeFirstResponder(overlay)
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") })
+            #expect(window.firstResponder === slot.imageView.keyboardView)
+            try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "1.jpg") && slot.pictureText != nil })
+            // Space pages the picture zoomed in, with the keyboard in the text as on the picture.
+            #expect(viewer.zoom(to: 2))
+            slot.imageView.move(middle: CGPoint(x: 0.5, y: 0.2))
+            let top = slot.imageView.place.middle.y
+            window.makeFirstResponder(overlay)
+            #expect(viewer.keyboardInPictureText)
+            let space = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                    context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+            #expect(viewer.pagesKey(space), "Space taken by the viewer with the keyboard in the text")
+            #expect(
+                await waitUntil { abs(slot.imageView.place.middle.y - top) > 0.05 },
+                "\(top) \(slot.imageView.place.middle)")
+        }
+
+        // The same file read again (its sidecar's stars changed, say) keeps the text found and shown, a selection in
+        // it too, rather than blinking off and looking again; a scroll over the text moves the picture under it.
+        @Test func aReadAgainKeepsTheTextAndAScrollOverItMovesThePicture() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let text = slot.panel.text
+            #expect(await waitUntil { slot.drawn != nil })
+            let calls = countingReader(slot)
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            let shown = try #require(text.analysis)
+            text.selectLines([0])
+            let drawnBefore = try #require(slot.drawn?.image)
+            slot.readAgain()
+            #expect(text.analysis === shown && !text.isHidden && text.hasSelection)
+            #expect(await waitUntil { slot.isReadNow && slot.drawn?.image !== drawnBefore })
+            try await Task.sleep(for: .milliseconds(400))
+            // Read and drawn again: the same text, its selection too, not looked for anew.
+            #expect(text.analysis === shown && text.hasSelection && calls.turns == [0])
+            // Turned while it is read again: the text found upright doesn't lie across the picture turned.
+            let drawnSecond = try #require(slot.drawn?.image)
+            slot.readAgain()
+            try press("r", 15, in: tab)
+            #expect(slot.imageView.rotation.quarters == 1 && text.analysis == nil && text.isHidden)
+            try press("R", 15, .shift, in: tab)
+            // Read again again before the first was drawn: what was found is kept through both.
+            slot.readAgain()
+            #expect(await waitUntil { slot.isReadNow && slot.drawn?.image !== drawnSecond })
+            try await Task.sleep(for: .milliseconds(400))
+            // Upright again: what was found upright shows again, not looked for anew.
+            #expect(text.analysis === shown)
+            #expect(calls.turns == [0])
+            // Zoomed in, a scroll over the first line moves the picture.
+            #expect(viewer.zoom(to: 1))
+            slot.imageView.move(middle: CGPoint(x: 0.3, y: 0.12))
+            let before = slot.imageView.place.middle
+            let line = textPoint(slot, 0.3, 0.1)
+            let inWindow = text.convert(line, to: nil)
+            #expect(text.takesPress(at: line))
+            let scroll = try #require(
+                CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: -120, wheel2: 0, wheel3: 0))
+            scroll.location = CGPoint(x: inWindow.x, y: inWindow.y)
+            let event = try #require(NSEvent(cgEvent: scroll))
+            // To the view over the line, VisionKit's, as the window sends a scroll: it passes it on to the picture.
+            let window = try #require(tab.window)
+            let over = try #require(window.contentView?.superview?.hitTest(inWindow))
+            #expect(over.isDescendant(of: text))
+            over.scrollWheel(with: event)
+            #expect(await waitUntil { slot.imageView.place.middle != before })
+        }
+
+        // An animation (a GIF of several frames) has no Live Text: its text would be its first frame's over every
+        // frame. T beeps and the item is dimmed.
+        @Test func anAnimationHasNoLiveText() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "a.gif") {
+                try TestPictures.writeGIF(
+                    width: 200, height: 150, colors: [.red, .blue], to: harness.folder.appending("a.gif"))
+            }
+            let viewer = try open(real(harness, "a.gif"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            tab.updatePreferences { $0.textViewerSettings.pictureTools.liveText = true }
+            var settings = viewer.settings
+            settings.pictureTools.liveText = true
+            viewer.settings = settings
+            #expect(slot.isAnimated && !slot.showsLiveText)
+            #expect(!viewer.pictureCommandApplies(.viewerLiveText))
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(!slot.isReadingText && text(slot).isHidden)
+        }
+
+        private func text(_ slot: PictureSlot) -> PictureTextView { slot.panel.text }
+
+        // A step through pictures with Live Text on looks for the text of the one stopped on only, as Scores does.
+        @Test func aQuickStepFindsTextOnlyInThePictureStoppedOn() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "4.jpg") {
+                for name in ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] {
+                    try TestPictures.writeTextJPEG(lines: ["MARKET \(name)"], to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let calls = countingReader(slot)
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            for _ in 0..<3 { try press(arrow(NSRightArrowFunctionKey), 124, in: tab) }
+            #expect(await waitUntil { viewer.path == real(harness, "4.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { slot.pictureText?.contains("4") == true })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(calls.turns == [0, 0], "the pictures passed before the rest aren't looked at")
+        }
+
         /// A JPEG where its camera says it focused: EXIF's subject area, a box of 160 by 120 pixels around `middle`.
         private func writeFocused(_ url: URL, middle: (Int, Int)?) throws {
             var exif = TestPictures.Exif()
@@ -2637,6 +3072,23 @@ extension ExplorerWindowlessTests {
             #expect(slot.panel.scores.scores?.sharpness == 70)
         }
     }
+}
+
+/// Holds each look for text while it is shut, counting the looks.
+@MainActor
+private final class TextGate {
+    var isOpen = true
+    private(set) var looks = 0
+    func pass() async {
+        looks += 1
+        while !isOpen { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+}
+
+/// The turns the text of a picture was looked for at, in order.
+@MainActor
+private final class TextReaderCalls {
+    var turns: [Int] = []
 }
 
 /// The pictures a test's scorer was asked to score, in order.

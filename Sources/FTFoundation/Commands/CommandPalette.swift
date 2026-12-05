@@ -187,7 +187,7 @@ public enum CommandPalette {
             .viewerRawPreview,
             .viewerHistogram,
             .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores,
-            .viewerInfo, .viewerNavigator, .viewerCompare,
+            .viewerInfo, .viewerLiveText, .viewerCopyPictureText, .viewerNavigator, .viewerCompare,
             .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures, .viewerExtendSelectionRight,
             .viewerExtendSelectionLeft, .viewerFilmstrip, .viewerRotateRight,
             .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow,

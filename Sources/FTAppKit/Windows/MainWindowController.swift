@@ -145,6 +145,9 @@ final class ExplorerTabWindow: NSWindow {
         // Esc while Space's Viewer view is being made ready takes it back.
         if event.type == .keyDown, explorerTab?.escapeViewerOpening(event) == true { return }
         if event.type == .keyUp { explorerTab?.viewerKeyUp(event) }
+        // A force click or a three-finger tap over text Live Text found would bring up Look Up, which may ask Apple's
+        // servers: the app makes no network connections.
+        if PictureTextView.takesLookUp(event, in: self) { return }
         // A press anywhere in a file a pane shows (Quick Look's preview, its bar, its buttons) makes that pane the
         // active one, as a click in its list does: most of the viewer takes no keyboard of its own.
         if event.type == .leftMouseDown || event.type == .rightMouseDown,

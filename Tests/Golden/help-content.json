@@ -253,6 +253,11 @@
           },
           {
             "group": "photos",
+            "shortcut": "T",
+            "description": "Select and copy the text in the picture shown, and open its links"
+          },
+          {
+            "group": "photos",
             "shortcut": "C",
             "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
           },
@@ -1697,6 +1702,11 @@
             "group": "photos",
             "shortcut": "I",
             "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+          },
+          {
+            "group": "photos",
+            "shortcut": "T",
+            "description": "Select and copy the text in the picture shown, and open its links"
           },
           {
             "group": "photos",

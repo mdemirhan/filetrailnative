@@ -569,12 +569,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read or
-    /// a PDF with some of it selected, or in Quick Look's preview, which copies what its document has selected. Over a
-    /// picture, a movie or a sound, and text or a PDF with nothing selected, Copy copies the file, as Cut does; Copy
-    /// Image copies a picture's pixels.
+    /// a PDF with some of it selected, in a picture with some of its text selected (Live Text), or in Quick Look's
+    /// preview, which copies what its document has selected. Over a picture with none of its text selected, a movie or
+    /// a sound, and text or a PDF with nothing selected, Copy copies the file, as Cut does; Copy Image copies a
+    /// picture's pixels.
     var copiesWhatIsSelected: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
         if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
+        if responder.isDescendant(of: pictures.stage), pictures.hasTextSelected { return true }
         if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
             return pdfView.currentSelection?.string?.isEmpty == false
         }
@@ -588,6 +590,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if keyboardInReadText { return true }
         let parts: [NSView?] = [pdfViewIfMade, quickLook]
         return parts.contains { $0.map(responder.isDescendant(of:)) == true }
+    }
+
+    /// Whether the keyboard is in the text a press selected in the picture (Live Text).
+    var keyboardInPictureText: Bool {
+        (view.window?.firstResponder as? NSView)?.isDescendant(of: pictures.main.panel.text) == true
     }
 
     /// Whether the keyboard is in the text, or Markdown's Preview, being read, not edited: its own Select All and Copy
@@ -928,11 +935,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return true
     }
 
-    /// Esc. With the keyboard in the source's find bar it closes the bar only. In Edit it goes to Read, keeping the
-    /// keyboard; in Compare it ends Compare. Otherwise, one item shown or several, it leaves the Viewer view for the
-    /// view before it, the selection kept: several shown are no level of their own (the owner, 2026-12-05).
+    /// Esc. With the keyboard in the source's find bar it closes the bar only; with text selected in the picture (Live
+    /// Text) it clears the selection only. In Edit it goes to Read, keeping the keyboard; in Compare it ends Compare.
+    /// Otherwise, one item shown or several, it leaves the Viewer view for the view before it, the selection kept:
+    /// several shown are no level of their own (the owner, 2026-12-05).
     private func cancel() -> Bool {
         if closeTextFind() { return true }
+        // Text selected in the picture (Live Text): cleared first, and that is all.
+        if shownBody == .image, pictures.clearTextSelection() { return true }
         if pictures.isComparing {
             endCompare()
         } else if isEditing {
@@ -1845,6 +1855,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .space where flags.isEmpty && shownBody == .media:
             mediaView.togglePlaying()
             return true
+        // Space and ⇧Space move a picture a page, as its canvas does, with the keyboard in text a press selected in it
+        // (Live Text), which passes the keys on past the canvas.
+        case .space
+        where (flags.isEmpty || flags == .shift) && shownBody == .image && !pictures.showsSeveral
+            && keyboardInPictureText:
+            _ = zoomedPicture.scroll(pages: flags.isEmpty ? 1 : -1)
+            return true
         case .escape where flags.isEmpty:
             return cancel()
         default:
@@ -1871,8 +1888,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
         .viewerHistogram,
         .viewerExposureWarnings,
-        .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerNavigator,
-        .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
+        .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerLiveText,
+        .viewerCopyPictureText, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
         .viewerSyncPictures, .viewerExtendSelectionRight, .viewerExtendSelectionLeft, .viewerFilmstrip,
         .viewerRotateRight,
         .viewerRotateLeft,

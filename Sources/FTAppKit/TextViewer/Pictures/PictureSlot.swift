@@ -3,6 +3,7 @@
 import AppKit
 import FTFileSystem
 import FTFoundation
+@preconcurrency import VisionKit
 
 /// What the bar's badge says of a RAW shown.
 enum PictureBadge: Equatable {
@@ -212,6 +213,8 @@ final class PictureSlot {
             self?.updateNavigator()
             self?.panel.placeOverlay()
             self?.panel.pictureMoved()
+            // Turned: the text is found again as it shows now. Other moves leave it be; the panel places it.
+            if let self, self.imageView.rotation.quarters != self.liveTextTurn { self.updateLiveText() }
             // Fitted again: the subject zoomed to is outlined no more.
             if let self, self.imageView.fit != .none { self.subjectShown = nil }
             self?.onViewChange()
@@ -240,6 +243,7 @@ final class PictureSlot {
         restWork?.cancel()
         placeWork?.cancel()
         scoring?.task.cancel()
+        textReading?.task.cancel()
         if let path { loader.stopListening(path, token) }
         loader.forgetSlot(ObjectIdentifier(self))
     }
@@ -312,6 +316,13 @@ final class PictureSlot {
         // for another file, its faces, focus areas, subjects and scores are found again.
         // Read again again before the first was read: what was kept the first time is kept still.
         findingsKept = again && drawn != nil ? (findingsKept ?? found) : nil
+        // Another file: its text is found once it is drawn, and none shows meanwhile. The same read again keeps what
+        // shows, and takes back what was found where it is the same picture (`takeBackFindings`). The bars hear of it
+        // as of the rest of what showing another file changes, not from here, in the middle of it.
+        textReading?.task.cancel()
+        textReading = nil
+        textFound = nil
+        textTakenBack = nil
         faces = nil
         subjects = nil
         focusAreas = nil
@@ -320,6 +331,8 @@ final class PictureSlot {
         scoring = nil
         scores = nil
         if findingsKept == nil {
+            textShown = nil
+            panel.text.analysis = nil
             subjectShown = nil
             panel.marks.focus = []
             isSharper = false
@@ -1091,6 +1104,9 @@ final class PictureSlot {
         var focusAreas: [FocusArea]?
         var focusKnowsCamera: Bool
         var scores: PictureScores?
+        /// The text Live Text found, by turn, and the shape of the picture it was found in (width over height):
+        /// kept through a read again only.
+        var text: TextKept? = nil
         var modified: Date?
         var header: PictureHeader?
     }
@@ -1103,7 +1119,9 @@ final class PictureSlot {
     var found: Findings {
         Findings(
             path: path, faces: faces, subjects: subjects, focusAreas: focusAreas, focusKnowsCamera: focusKnowsCamera,
-            scores: scores, modified: versions.modified, header: header)
+            scores: scores,
+            text: textFound.map { TextKept(byTurn: $0.byTurn, shape: Self.shape(of: $0.image)) } ?? textTakenBack,
+            modified: versions.modified, header: header)
     }
 
     /// `handed`, what another slot found of the file this one now shows (Compare's Make Select and Swap, which move a
@@ -1139,6 +1157,7 @@ final class PictureSlot {
             kept.modified == versions.modified && kept.header?.pixelSize == header.pixelSize
             && kept.header?.sidecarTurn == header.sidecarTurn
         guard same else {
+            showText(nil)
             subjectShown = nil
             panel.marks.focus = []
             isSharper = false
@@ -1154,8 +1173,10 @@ final class PictureSlot {
             focusKnowsCamera = kept.focusKnowsCamera
         }
         if scores == nil { scores = kept.scores }
+        textTakenBack = kept.text
         showFocus()
         updateScores()
+        updateLiveText()
         onScores()
     }
 
@@ -1180,6 +1201,7 @@ final class PictureSlot {
     func shownAgain() {
         showFocus()
         updateScores()
+        updateLiveText()
     }
 
     /// `found` taken as the areas the file's camera focused on, as if its file had recorded them: a test seam, for
@@ -1435,6 +1457,151 @@ final class PictureSlot {
         panel.placeScores()
     }
 
+    // MARK: Live Text
+
+    /// Live Text can show over this slot's picture: the picture shown alone (`ViewerPictures`), not one of several or
+    /// one of Compare's two.
+    /// Set as Compare or several shown begin and end: the bars hear of it from them, once they are done.
+    var liveTextApplies = false {
+        didSet { if liveTextApplies != oldValue { updateLiveText(tellingBars: false) } }
+    }
+    /// Whether Live Text is on for the picture shown: turned on, shown alone, a still picture (an animation's text
+    /// would be its first frame's over every frame), on a Mac that reads text in pictures.
+    var showsLiveText: Bool {
+        tools.liveText && liveTextApplies && !isAnimated && PictureTextReader.isSupported
+    }
+    /// Whether the picture shown is an animation (a GIF of several frames): Live Text is off for it.
+    var isAnimated: Bool { (header?.frames ?? 1) > 1 }
+    /// Whether text Live Text found shows over the picture now.
+    var showsText: Bool { showsLiveText && panel.text.analysis != nil }
+    /// What was found of the picture before a read again of its file, taken back once the picture read is drawn.
+    private var textTakenBack: TextKept?
+
+    /// Text found, by turn, with the shape of the picture it was found in.
+    struct TextKept {
+        var byTurn: [Int: ImageAnalysis?]
+        var shape: CGFloat
+    }
+
+    /// A picture's width over its height.
+    private static func shape(of image: CGImage) -> CGFloat {
+        CGFloat(image.width) / CGFloat(max(1, image.height))
+    }
+    /// The turn the text was last looked at for: a view change at another is a turn.
+    private var liveTextTurn = 0
+    /// The text found in the picture drawn, by the turn it was found for: nil where none was found; kept while that
+    /// picture stays drawn, so turning back, or Live Text off and on, finds nothing again.
+    private var textFound: (image: CGImage, byTurn: [Int: ImageAnalysis?])?
+    /// The text being found, of the picture drawn and the turn it shows at.
+    private var textReading: (image: CGImage, quarters: Int, task: Task<Void, Never>)?
+    /// How the text in a picture drawn upright is found, for it turned so many quarters right: VisionKit's analyzer;
+    /// a test gives its own.
+    var textReader: @MainActor (CGImage, Int) async -> ImageAnalysis? = { image, quarters in
+        await PictureTextReader.analyze(image, quarters: quarters)
+    }
+    /// The text found, or let go: the bar's Copy Text in Picture is dimmed or not.
+    var onTextFound: () -> Void = {}
+    /// The text being found now, for a test.
+    var isReadingText: Bool { textReading != nil }
+
+    /// Every line of the text found in the picture shown, while Live Text shows it; nil while none shows (Live Text
+    /// off, being found, nothing found).
+    var pictureText: String? {
+        guard showsLiveText, panel.text.analysis != nil else { return nil }
+        let text = panel.text.text
+        return text.isEmpty ? nil : text
+    }
+
+    /// With Live Text on, the text of the picture drawn shows over it, found once for the turn it shows at, after a
+    /// rest so a step through pictures finds the text of none passed, and only while it is on screen and read as it is
+    /// now; off, nothing is found and nothing shows.
+    func updateLiveText(tellingBars: Bool = true) {
+        // What was found of a picture drawn no more is let go, Live Text on or off, so it holds no picture past its
+        // time.
+        if let found = textFound, found.image !== drawn?.image { textFound = nil }
+        // The same picture read again, drawn: what was found of it is that picture's now, Live Text on or off, so it
+        // is never taken for a picture drawn after it (the RAW rendered, J); only where that picture is the shape the
+        // text was found in, as a RAW's embedded JPEG drawn first may be another, and then it is looked at anew.
+        if isReadNow, let drawn, textFound == nil, let back = textTakenBack {
+            textTakenBack = nil
+            if abs(Self.shape(of: drawn.image) - back.shape) <= 0.01 { textFound = (drawn.image, back.byTurn) }
+        }
+        liveTextTurn = imageView.rotation.quarters
+        guard showsLiveText, let drawn, isOnScreen, isReadNow else {
+            textReading?.task.cancel()
+            textReading = nil
+            // Read again, the text of the picture as it was stays over it until the picture read is drawn: while what
+            // was found is kept, and once it is taken back as the same picture's; at the turn it was found for only,
+            // as turned meanwhile it would lie across the picture turned.
+            if showsLiveText, findingsKept != nil || textTakenBack != nil, isOnScreen,
+                textShown?.turn == imageView.rotation.quarters
+            {
+                return
+            }
+            showText(nil, tellingBars: tellingBars)
+            return
+        }
+        let image = drawn.image
+        let quarters = imageView.rotation.quarters
+        let shape = Self.shape(of: image)
+        if let found = textFound?.byTurn[quarters] {
+            // Back at a turn found before: a look for the turn left is let go.
+            textReading?.task.cancel()
+            textReading = nil
+            // A picture with no text shows nothing over it.
+            showText(
+                found.flatMap { $0.hasResults(for: .text) ? $0 : nil }, turn: quarters, shape: shape,
+                tellingBars: tellingBars)
+            return
+        }
+        // Not found yet for the picture drawn: the text found in the same file's picture drawn before it (its
+        // embedded JPEG before the RAW rendered, a smaller one before the screen's) stays meanwhile where that was the
+        // same shape at the same turn, so the outlines don't blink off and on; any other doesn't show over it.
+        if let shown = textShown, shown.turn != quarters || abs(shown.shape - shape) > 0.01 {
+            showText(nil, tellingBars: tellingBars)
+        }
+        if let reading = textReading, reading.image === image, reading.quarters == quarters { return }
+        textReading?.task.cancel()
+        let reader = textReader
+        let task = Task { [weak self] in
+            try? await Task.sleep(for: Self.scoringRest)
+            guard !Task.isCancelled else { return }
+            // Hidden during the rest (several shown over it) or turned off: looked for again once wanted.
+            guard let self, self.showsLiveText, self.isOnScreen else {
+                if let self, self.textReading?.image === image, self.textReading?.quarters == quarters {
+                    self.textReading = nil
+                }
+                return
+            }
+            let found = await reader(image, quarters)
+            guard !Task.isCancelled, let reading = self.textReading, reading.image === image,
+                reading.quarters == quarters
+            else { return }
+            self.textReading = nil
+            var byTurn = self.textFound?.image === image ? self.textFound?.byTurn ?? [:] : [:]
+            byTurn[quarters] = .some(found)
+            self.textFound = (image, byTurn)
+            self.updateLiveText()
+        }
+        textReading = (image, quarters, task)
+    }
+
+    /// The turn and the shape (width over height, as drawn upright) of the picture the text shown was found in.
+    private var textShown: (turn: Int, shape: CGFloat)?
+
+    /// `analysis` shown over the picture, found at `turn` in a picture of `shape`; nil shows none. The bars hear of a
+    /// change, but where the caller tells them itself once it is done.
+    private func showText(_ analysis: ImageAnalysis?, turn: Int = 0, shape: CGFloat = 0, tellingBars: Bool = true) {
+        textShown = analysis == nil ? nil : (turn, shape)
+        guard panel.text.analysis !== analysis else { return }
+        panel.text.analysis = analysis
+        if tellingBars { onTextFound() }
+    }
+
+    /// A selection of the text in the picture is cleared; true if there was one.
+    @discardableResult
+    func clearTextSelection() -> Bool { panel.text.clearSelection() }
+
     // MARK: The tools
 
     private func toolsChanged() {
@@ -1442,6 +1609,7 @@ final class PictureSlot {
         panel.info.isHidden = !tools.info || drawn == nil
         showFocus()
         updateScores()
+        updateLiveText()
         updateNavigator()
         showInfo()
         updatePeaking()

@@ -443,6 +443,12 @@ extension MainWindowController {
             settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
+        // Copy Text in Picture says what it took, as a copy of a file's contents does.
+        viewer.pictures.onCopiedText = { [weak self] lines in
+            _ = self?.notifications?.toasts.push(
+                .success, title: CopyContents.copiedTitle(.text),
+                message: "\(FormatLocale.count(lines)) \(lines == 1 ? "line" : "lines")")
+        }
         viewer.onClose = { [weak self, weak pane] in
             guard let self, let pane else { return }
             Task { await self.closeViewer(in: pane) }
