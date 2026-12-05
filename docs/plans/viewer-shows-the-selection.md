@@ -117,3 +117,10 @@ Each step ends with its own tests and a scoped `scripts/ci.sh`, and the last wit
 - **The Info panel shows the lead's**, as today; the selection's, as Finder's Get Info on several, was weighed and left.
 - **Esc with several shown goes back to the view before**, the selection kept, as with one: there is no level between.
 - **Compare as a pinned picture** (C pins the lead to the first place while the selection moves on) was raised and not taken up: Compare stays as it is, on the shared toggle, its candidate still stepping through the selected pictures where three or more are selected.
+- **Nothing selected shows an empty Viewer** (the owner, 2026-12-05: "this makes sense even more when you think about two panes and one is following the other"): the Viewer view with nothing selected says so ("No Selection", and that a click in the strip or → and ← choose a file), as every other view shows nothing selected.
+  - **⌘6 (View ▸ as Viewer) selects nothing**, as no other view's key changes the selection; replaced "As Viewer with nothing selected selects the first file".
+  - **A folder opened in the Viewer view starts with nothing selected**, as in every view; the folder's first file shown at once was weighed and left for this rule.
+  - **Space with nothing selected opens the Viewer view on that empty state** (the owner, 2026-12-05), rather than doing nothing.
+  - **Follow shows the empty state when the pane it follows has nothing selected**, rather than the last item it showed.
+  - **→ and ← with nothing selected select the first and the last file**, as a list's arrows do.
+
