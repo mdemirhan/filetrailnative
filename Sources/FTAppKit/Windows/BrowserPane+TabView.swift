@@ -66,7 +66,9 @@ extension BrowserPane {
     /// so a setting checked there keeps what the folder shows. The viewer's Read or Edit and picture tools are the
     /// pane's own, which a tab view keeps and gives back, whatever the folder's view keeps of the Viewer.
     var tabViewState: PaneState {
-        let settings = shownKeeps
+        var settings = shownKeeps
+        // The folder's Viewer closed for now: the view on screen, as a look's is.
+        if keptMode == .viewer, carriedMode != .viewer, !viewerIsPassing { settings.setView(carriedMode) }
         // A Viewer view following the other pane's selection; one on its own selection is the folder's, for a tab
         // view: the Viewer view chosen is the pane's view (`settings.view`), a passing look over another view is that
         // view, opening the Viewer over it (`viewerInPlace`), as a saved session brings it back.

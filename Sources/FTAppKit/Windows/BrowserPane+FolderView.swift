@@ -333,7 +333,7 @@ extension BrowserPane {
         // A passing look at the Viewer view is no view of the folder's: Remember View, Keep and a tab view saved meanwhile
         // keep the view under it (the owner, 2026-12-05: a passing look saves nothing).
         return FolderViewKeeps(
-            view: carriedMode, viewerClosesTo: viewAfterViewer, groupBy: shownGroupBy,
+            view: keptMode, viewerClosesTo: viewAfterViewer, groupBy: shownGroupBy,
             groupReversed: shownGroupReversed, sort: FolderViewSort(by: shownSortBy, direction: shownSortDirection),
             foldersFirst: shownFoldersFirst,
             columns: FolderViewColumns(

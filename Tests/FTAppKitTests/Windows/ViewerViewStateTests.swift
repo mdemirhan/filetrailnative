@@ -599,7 +599,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A folder whose view is the Viewer, closing to Preview Rows: coming back to it shows the Viewer, Close Viewer
-        // goes to Preview Rows (a change of the folder's view, unsaved), and ⌘6 back in is no change. The pane's own
+        // goes to Preview Rows (no change of the folder's view: it stays the Viewer), and ⌘6 back in is no change. The pane's own
         // view stays as it was.
         @Test func aFolderInTheViewerClosesToTheViewItKeeps() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -618,7 +618,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer })
             #expect(pane.viewBeforeViewer == .previewRows && pane.viewAfterViewer == .previewRows)
             #expect(await tab.closeViewer(in: pane))
-            #expect(pane.shownViewMode == .previewRows && pane.shownFolderView?.unsaved == [.view])
+            #expect(pane.shownViewMode == .previewRows && pane.shownFolderView?.hasUnsavedChanges == false)
             #expect(pane.viewMode == .icons)
             tab.perform(.viewAsViewer)
             #expect(pane.shownViewMode == .viewer)
@@ -627,6 +627,123 @@ extension ExplorerWindowlessTests {
             pane.setFolderViewValue(.view) { $0.setViewerClosesTo(.list) }
             pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: pane.viewerClosesTo(leaving: $0.view)) }
             #expect(pane.folderView?.shown.viewerClosesTo == .list)
+        }
+
+        /// How the folder's own Viewer is closed.
+        enum WayOut: String, CaseIterable, Sendable { case closeViewer, closeCommand, closeButton }
+        /// What is done once it is closed.
+        enum Then: String, CaseIterable, Sendable {
+            case commandSix, chooseView, viewChosenInOptions, save, revert, leaveAndReturn, saveTabView, saveSession,
+                look
+        }
+        struct Closed: CustomStringConvertible, Sendable {
+            let out: WayOut
+            let then: Then
+            var description: String { "\(out.rawValue), then \(then.rawValue)" }
+        }
+        nonisolated static let closedCases = WayOut.allCases.flatMap { out in
+            Then.allCases.map { Closed(out: out, then: $0) }
+        }
+
+        // The folder's own Viewer, closed by any way, shows the view it closes to with the folder's view still the
+        // Viewer: nothing to save. ⌘6 opens it again as it was; a view chosen is a change; leaving the folder and
+        // coming back opens it again; a tab view or a session saved meanwhile keeps what shows.
+        @Test(arguments: Self.closedCases)
+        func theFoldersViewerClosedIsNoChange(_ step: Closed) async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let root = real(harness)
+            pane.setFolderViewKeeps(.view, true)
+            pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: .previewRows) }
+            tab.perform(.updateFolderView)
+            await tab.navigate(to: real(harness, "Alpha"))
+            #expect(await waitUntil { !tab.isNavigating })
+            await tab.navigate(to: root)
+            #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer && pane.viewer != nil })
+            let saved = try #require(pane.shownFolderView?.saved)
+            func clean(_ note: String) {
+                #expect(pane.shownFolderView?.hasUnsavedChanges == false, "\(step): \(note)")
+                #expect(pane.content.contentShell.pathBarRow.folderViewMark?.changed == false, "\(step): \(note)")
+            }
+
+            switch step.out {
+            case .closeViewer: #expect(await tab.closeViewer(in: pane))
+            case .closeCommand: #expect(try #require(pane.viewer).runBarCommand(.closeViewer))
+            case .closeButton:
+                let close = try #require(
+                    SheetInput.control("textViewer.close", in: pane.content.container, as: NSButton.self))
+                close.performClick(nil)
+            }
+            #expect(await waitUntil { pane.shownViewMode == .previewRows }, "\(step)")
+            #expect(pane.content.mode == .previewRows && pane.viewer == nil)
+            clean("closed")
+            #expect(pane.shownKeeps.view == .viewer && pane.shownKeeps.viewerClosesTo == .previewRows)
+            #expect(pane.viewMode == .icons, "the pane's own view stays")
+            // Folder View Options says the folder's view: the Viewer.
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            let viewPopUp = SheetInput.control(
+                "folderViewPopover.view", in: popover.contentView, as: NSPopUpButton.self)
+            #expect(viewPopUp?.titleOfSelectedItem == "Viewer")
+
+            switch step.then {
+            case .commandSix:
+                tab.perform(.viewAsViewer)
+                #expect(pane.shownViewMode == .viewer && pane.viewAfterViewer == .previewRows)
+                clean("opened again")
+                #expect(await tab.closeViewer(in: pane))
+                #expect(pane.shownViewMode == .previewRows)
+                clean("closed again")
+            case .chooseView:
+                tab.perform(.viewAsIcons)
+                #expect(pane.shownViewMode == .icons && pane.shownFolderView?.unsaved == [.view])
+                // ⌘6 from Icons closes to Icons, where it came from: what it closes to is changed, unsaved.
+                tab.perform(.viewAsViewer)
+                #expect(pane.shownViewMode == .viewer && pane.viewAfterViewer == .icons)
+                #expect(pane.shownFolderView?.unsaved == [.view])
+                #expect(await tab.closeViewer(in: pane))
+                #expect(pane.shownViewMode == .icons && pane.shownFolderView?.unsaved == [.view])
+            case .viewChosenInOptions:
+                pane.setFolderViewValue(.view) { $0.setView(.icons) }
+                #expect(pane.shownViewMode == .icons && pane.shownFolderView?.unsaved == [.view])
+                // Reverted, the folder's view is the Viewer again, open.
+                tab.perform(.revertFolderView)
+                #expect(await waitUntil { pane.shownViewMode == .viewer })
+                clean("reverted")
+            case .save:
+                // Remember View keeps every setting as on screen: the folder's view, the Viewer closing to Preview Rows.
+                tab.perform(.rememberFolderView)
+                let kept = pane.folderViews.views.own(root)?.keeps
+                #expect(kept?.view == .viewer && kept?.viewerClosesTo == saved.viewerClosesTo)
+                #expect(pane.shownViewMode == .previewRows)
+                clean("remembered")
+            case .revert:
+                pane.setFolderViewKeeps(.sort, true)
+                #expect(pane.shownFolderView?.unsaved == [.sort])
+                tab.perform(.revertFolderView)
+                #expect(pane.shownViewMode == .previewRows)
+                clean("reverted")
+            case .leaveAndReturn:
+                await tab.navigate(to: real(harness, "Alpha"))
+                #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .icons })
+                await tab.navigate(to: root)
+                #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer })
+                #expect(pane.viewAfterViewer == .previewRows)
+                clean("back")
+            case .saveTabView:
+                #expect(pane.tabViewState.settings.view == .previewRows, "what shows, as over a look")
+            case .saveSession:
+                let session = tab.savedPane(pane)
+                #expect(session.viewer == nil && session.viewMode == .icons && session.path == root)
+            case .look:
+                pane.content.select(paths: [real(harness, "p1.jpg")])
+                #expect(tab.viewFile())
+                #expect(pane.viewerIsPassing && pane.viewUnderLook == .previewRows)
+                #expect(await tab.closeViewer(in: pane))
+                #expect(pane.shownViewMode == .previewRows && !pane.viewerIsPassing)
+                clean("after the look")
+            }
         }
 
         // ⌘6 over a passing look, in a folder whose view keeps the view, makes the Viewer the folder's view closing to

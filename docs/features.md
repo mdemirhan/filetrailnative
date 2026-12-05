@@ -214,7 +214,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
 - **Continuous sizing**: adjust icon size, Compact List column width, or preview scale per pane with the status bar slider or `⌘+`, `⌘−`, and `⌘0`.
 - **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, and each view's own options, each kept on its own (the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's background, sidecars, Read or Edit and picture tools) — for itself or for all subfolders inside it — without writing hidden files into your folders.
-  Each view's options show a view at a time under its icon, with a check on each view the folder keeps; a folder that opens in the Viewer says which view it closes to.
+  Each view's options show a view at a time under its icon, with a check on each view the folder keeps; a folder that opens in the Viewer says which view it closes to, and closing its Viewer is no change to save; ⌘6 from another view closes back to that view.
   Edits preview immediately and save only when you choose Save (or Layout ▸ Update Folder View).
   A small status-bar icon indicates when a folder has a custom view and opens its options;
   Layout ▸ Manage Folder Views… lists, opens, and clears saved folder views.
