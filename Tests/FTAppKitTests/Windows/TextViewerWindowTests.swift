@@ -586,7 +586,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isDirty)
             tab.focusPane(try #require(tab.otherPane))
             #expect(window.performKeyEquivalent(with: save))
-            #expect(!viewer.isDirty)
+            #expect(await waitUntil { !viewer.isDirty })
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "// top\nlet a = 1\n")
             let saved = try #require(tab.openTab.secondPane?.viewer)
             #expect(saved.follows && saved.path == a && saved.editing)
@@ -690,7 +690,7 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(true, chosen: true)
             tab.focusPane(try #require(tab.otherPane))
             window.makeFirstResponder(viewer.textView)
-            #expect(!viewer.isDirty)
+            #expect(await waitUntil { !viewer.isDirty })
             #expect(window.performKeyEquivalent(with: save))
             #expect(beeps == 0)
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "let a = 1\n")
@@ -725,7 +725,7 @@ extension ExplorerWindowlessTests {
             viewer.textView.breakUndoCoalescing()
             tab.perform(.undo)
             #expect(viewer.textView.string == "let a = 1\n")
-            #expect(!viewer.isDirty)
+            #expect(await waitUntil { !viewer.isDirty })
 
             viewer.textView.cancelOperation(nil)
             #expect(!viewer.isEditing)
@@ -1162,6 +1162,50 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isEditing)
         }
 
+        // Esc held down in the viewer does what its press did and no more: in the find bar over text with edits, the bar
+        // closes, and its repeats leave Edit, the viewer and the edits as they are, asking nothing. Pressed again, it is
+        // the viewer's.
+        @Test func aHeldEscDoesWhatItsPressDid() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            select(real(harness, "a.swift"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            tab.focusPane(pane)
+            let window = try #require(tab.window)
+            func escape(repeated: Bool) throws -> NSEvent {
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+                        charactersIgnoringModifiers: "\u{1B}", isARepeat: repeated, keyCode: 53))
+            }
+
+            viewer.setEditing(true)
+            viewer.textView.insertText("b", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+            viewer.showFind()
+            window.sendEvent(try escape(repeated: false))
+            for _ in 0..<3 { window.sendEvent(try escape(repeated: true)) }
+            #expect(!viewer.scrollView.isFindBarVisible)
+            #expect(viewer.isEditing && viewer.isDirty)
+            #expect(pane.viewer === viewer)
+            #expect(window.firstResponder === viewer.textView)
+            #expect(DialogScrim.front(in: window) == nil)
+
+            // In Edit with the bar shut, the press goes to Read and its repeats leave the viewer open.
+            window.sendEvent(try escape(repeated: false))
+            for _ in 0..<3 { window.sendEvent(try escape(repeated: true)) }
+            #expect(!viewer.isEditing && viewer.isDirty)
+            #expect(pane.viewer === viewer)
+            #expect(DialogScrim.front(in: window) == nil)
+            viewer.revertToSaved()
+            #expect(await waitUntil { !viewer.isDirty })
+        }
+
         // A match gone to with Return, then Esc in the find bar: the match stays selected and on screen, in the theme's
         // color of a match until the selection moves, so where the text was left shows.
         @Test func escAfterAMatchLeavesItSelectedInTheMatchColor() async throws {
@@ -1533,7 +1577,7 @@ extension ExplorerWindowlessTests {
             _ = try press("s", 1, [.command])
             #expect(viewer.isDirty)
             #expect(try press("S", 1, [.command, .shift]))
-            #expect(!viewer.isDirty)
+            #expect(await waitUntil { !viewer.isDirty })
         }
 
         // Save File given a letter on its own: text being edited types the letter, as it does every viewer command's
@@ -1568,7 +1612,7 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(false)
             #expect(viewer.isDirty)
             try press("s", 1)
-            #expect(!viewer.isDirty)
+            #expect(await waitUntil { !viewer.isDirty })
             #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "slet a = 1\n")
             tab.updatePreferences { $0.shortcutOverrides = ["saveViewerFile": ["Cmd+Shift+S"]] }
             #expect(viewer.keyLabel(.saveViewerFile) == "⇧⌘S")

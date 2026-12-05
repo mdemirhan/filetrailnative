@@ -139,8 +139,8 @@ final class ExplorerTabWindow: NSWindow {
         if WindowEventRouting.intercept(event, in: self) { return }
         if WindowOverlayView.existing(in: self)?.forward(event) == true { return }
         // Esc in the find bar over a viewer's source closes the bar only, before the bar itself takes it: a plain Esc
-        // never reaches `performKeyEquivalent`.
-        if event.type == .keyDown, explorerTab?.viewerFindEscape(event) == true { return }
+        // never reaches `performKeyEquivalent`. Held down in a viewer, its repeats do nothing more.
+        if event.type == .keyDown, explorerTab?.viewerEscape(event) == true { return }
         if event.type == .keyDown, explorerTab?.viewerPagesKey(event) == true { return }
         if event.type == .keyUp { explorerTab?.viewerKeyUp(event) }
         // A press anywhere in a file a pane shows (Quick Look's preview, its bar, its buttons) makes that pane the

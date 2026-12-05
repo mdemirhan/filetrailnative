@@ -836,15 +836,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return false
     }
 
-    /// Esc with the keyboard in the find bar over the source, in Read or Edit: the bar closes and the keyboard goes back
-    /// to the text, and that is all; the next Esc is the viewer's. The window takes it as it arrives, before the bar, the
-    /// text or the viewer can make more of it (`ExplorerTabWindow.sendEvent`): a plain Esc is never offered as a key
-    /// equivalent. False for any other key, and with the keyboard elsewhere.
-    func closeTextFindOnEscape(_ event: NSEvent) -> Bool {
+    /// Esc, which the window takes as it arrives, before the bar, the text or the viewer can make more of it
+    /// (`ExplorerTabWindow.sendEvent`): a plain Esc is never offered as a key equivalent. With the keyboard in the find
+    /// bar over the source, in Read or Edit, the bar closes and the keyboard goes back to the text, and that is all; the
+    /// next Esc is the viewer's. Held down with the keyboard anywhere in the viewer, it does what its press did and no
+    /// more: each repeat would step back again, to Read, then out of the viewer, asking about the edits. False for any
+    /// other key, and with the keyboard elsewhere.
+    func escapeKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         guard event.type == .keyDown, flags.isEmpty, event.charactersIgnoringModifiers == "\u{1B}" else {
             return false
         }
+        if event.isARepeat { return hasKeyboard }
         return closeTextFind()
     }
 
