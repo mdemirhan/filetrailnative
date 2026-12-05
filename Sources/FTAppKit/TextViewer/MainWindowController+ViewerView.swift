@@ -869,8 +869,8 @@ extension MainWindowController {
         return true
     }
 
-    /// S and ⇧S: Make Select makes the candidate the select and the picture after it the candidate (the one before it
-    /// from the last), the old select leaving Compare, which ends on the new select where no other picture is left;
+    /// S and ⇧S: Make Select makes the candidate the select and the picture after it the candidate, the old select
+    /// leaving Compare, which ends on the new select, then selected alone, where no picture is after it;
     /// Swap changes the two round. The candidate leads the selection; stepping among the folder's pictures, the
     /// selection is the two.
     func moveCompare(_ move: CompareMove, in pane: BrowserPane) {
@@ -885,10 +885,12 @@ extension MainWindowController {
             return NSSound.beep()
         }
         guard let next = moved.candidate else {
+            // The select alone, stepping among the selection too: kept, the selection would be the one Compare led
+            // already, the candidate leading, and so no change, leaving one picture shown and the strip unchanged
+            // while every picture stepped through stays selected.
             viewer.endCompareQuietly()
             viewer.show(moved.select, focus: true)
-            content.selectionChanged(
-                among ? Self.leading(content.selection, with: moved.select) : .single(moved.select))
+            content.selectionChanged(.single(moved.select))
             return
         }
         viewer.showComparing(select: moved.select, candidate: next)

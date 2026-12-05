@@ -28,15 +28,27 @@ struct CompareMoveTests {
         #expect(moved.select == "/s/2.jpg" && moved.candidate == "/s/4.jpg")
     }
 
-    // From the last picture, the one before it, passing over the old select there too.
-    @Test func fromTheLastTheCandidateIsThePictureBefore() throws {
-        let moved = try #require(makeSelect("/s/1.jpg", "/s/5.jpg"))
-        #expect(moved.select == "/s/5.jpg" && moved.candidate == "/s/4.jpg")
-        let past = try #require(makeSelect("/s/4.jpg", "/s/5.jpg"))
-        #expect(past.select == "/s/5.jpg" && past.candidate == "/s/3.jpg")
-        // After it only the old select: the one before the new select.
+    // With no picture after the new select, Compare ends on it: those before it were passed over on the way.
+    @Test func fromTheLastCompareEnds() throws {
+        let moved = try #require(makeSelect("/s/4.jpg", "/s/5.jpg"))
+        #expect(moved.select == "/s/5.jpg" && moved.candidate == nil)
+        // After it only the old select: Compare ends too.
         let tail = try #require(makeSelect("/s/5.jpg", "/s/4.jpg"))
-        #expect(tail.select == "/s/4.jpg" && tail.candidate == "/s/3.jpg")
+        #expect(tail.select == "/s/4.jpg" && tail.candidate == nil)
+    }
+
+    // S again and again walks the pictures once, to the last, and ends there: none comes back.
+    @Test func makeSelectAgainAndAgainEndsAtTheLast() throws {
+        var select = "/s/1.jpg"
+        var candidate: String? = "/s/2.jpg"
+        var selects: [String] = []
+        while let shown = candidate {
+            let moved = try #require(makeSelect(select, shown))
+            (select, candidate) = moved
+            selects.append(select)
+            try #require(selects.count <= pictures.count)
+        }
+        #expect(selects == ["/s/2.jpg", "/s/3.jpg", "/s/4.jpg", "/s/5.jpg"])
     }
 
     // With no other picture left, the candidate is nil: Compare ends on the new select.

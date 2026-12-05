@@ -476,7 +476,7 @@ extension ExplorerWindowlessTests {
 
         // S makes the candidate the select and the picture after it the candidate, the old select leaving Compare;
         // ⇧S swaps the two. The selection is the two, the candidate leading, and the turn, zoom and place go on as they
-        // were. From the last picture the candidate is the one before; with no other left Compare ends.
+        // were. With no picture after the new select, Compare ends on it.
         @Test func makeSelectAndSwapMoveComparesPictures() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -528,19 +528,16 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { main.path == viewer.path && main.drawn != nil && candidate.drawn != nil })
             #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
 
-            // The candidate stepped to the last picture: S takes the one before it, past the old select.
+            // The candidate stepped to the last picture: S makes it the select, and with no picture after it Compare
+            // ends there, the pictures before it not taken again.
             try arrow(right: true, in: tab)
             #expect(await waitUntil { name(viewer.comparePath) == "4.jpg" })
             try press("s", 1, in: tab)
-            #expect(name(viewer.path) == "4.jpg" && name(viewer.comparePath) == "2.jpg")
+            #expect(!viewer.isComparing && name(viewer.path) == "4.jpg")
+            #expect(tab.activePane.content.selection.paths == [real(harness, "4.jpg")])
 
             // No file is a step of Back: the history is the folder's.
             #expect(tab.activePane.navigationHistory.current.map { samePath($0, real(harness, "4.jpg")) } != true)
-
-            // Escape ends Compare with the candidate alone, the two still selected.
-            try press("\u{1b}", 53, in: tab)
-            #expect(await waitUntil { !viewer.isComparing && viewer.path == real(harness, "2.jpg") })
-            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg"), real(harness, "4.jpg")])
         }
 
         // A link made the select by S: its original, found as the file is read, goes on as the select, Compare kept.
@@ -2043,8 +2040,9 @@ extension ExplorerWindowlessTests {
         @Test func compareGoesOnCountingAsTheCandidateSteps() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
-            let tab = try await tab(harness, last: "3.jpg") {
-                for name in ["1.jpg", "2.jpg", "3.jpg"] {
+            // A fourth picture, for Make Select to step on to: from the last, Compare ends.
+            let tab = try await tab(harness, last: "4.jpg") {
+                for name in ["1.jpg", "2.jpg", "3.jpg", "4.jpg"] {
                     try TestPictures.writeJPEG(
                         width: 1600, height: 1200, color: .blue, to: harness.folder.appending(name))
                 }
@@ -2070,7 +2068,7 @@ extension ExplorerWindowlessTests {
             // The candidate made the select: ⌥⇧Z goes back to the second face of the new select, as the count says.
             try press("s", 1, in: tab)
             #expect(await waitUntil { pictures.main.path == viewer.path && pictures.main.drawn != nil })
-            #expect(viewer.path == real(harness, "3.jpg") && pictures.faceRank == 2)
+            #expect(viewer.isComparing && viewer.path == real(harness, "3.jpg") && pictures.faceRank == 2)
             try press("Z", 6, [.shift, .option], in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
         }

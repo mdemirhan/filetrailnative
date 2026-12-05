@@ -99,7 +99,7 @@ Each line of features.md and the decisions in `decisions/views.md`, `decisions/n
 
 **Why**: in a burst of six where the fourth beats the select, Compare must be ended, the fourth shown and Compare begun again. Lightroom's Compare has Make Select and Swap for this.
 
-- **Make Select (S)**: the candidate becomes the select, on the left, and the candidate moves to the picture after it; at the last picture, the one before it. The old select leaves Compare, as in Lightroom. With no other picture left, Compare ends on the new select.
+- **Make Select (S)**: the candidate becomes the select, on the left, and the candidate moves to the picture after it. The old select leaves Compare, as in Lightroom. With no picture after it, Compare ends on the new select (the owner, 2026-12-05; at first, the picture before it, which S pressed again went round the last three).
 - **Swap (⇧S)**: the select and the candidate change sides; stepping goes on from the new candidate.
 - Zoom, place and rotation stay as they were, linked, so the same part of the new pair shows.
 - The list selects the candidate, as now, so the tag keys and ⌘⌫ act on it.

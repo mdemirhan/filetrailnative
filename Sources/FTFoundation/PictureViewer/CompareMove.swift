@@ -12,10 +12,10 @@ public enum CompareMove: Sendable, Equatable {
     /// (the folder's, after the filter bar, or those of a selection stepped through); `same` tells whether two paths
     /// are one file.
     ///
-    /// Make Select gives the candidate the picture after the new select, or, with none after it, the one before it,
-    /// passing over the old select, which leaves; the candidate is nil where no other picture is left, and Compare
-    /// ends on the new select. Nil where the candidate isn't among `pictures` (gone from the list), as there is
-    /// nothing to step from.
+    /// Make Select gives the candidate the picture after the new select, passing over the old select, which leaves;
+    /// the candidate is nil where no picture is after it, and Compare ends on the new select, rather than turning back
+    /// to a picture before it, which S pressed again would step forward from into the last pictures again. Nil where
+    /// the candidate isn't among `pictures` (gone from the list), as there is nothing to step from.
     public func apply(
         select: String, candidate: String, pictures: [String], same: (String, String) -> Bool
     ) -> (select: String, candidate: String?)? {
@@ -24,10 +24,7 @@ public enum CompareMove: Sendable, Equatable {
             return (candidate, select)
         case .makeSelect:
             guard let index = pictures.firstIndex(where: { same($0, candidate) }) else { return nil }
-            func usable(_ path: String) -> Bool { !same(path, select) && !same(path, candidate) }
-            let after = pictures[(index + 1)...].first(where: usable)
-            let before = pictures[..<index].last(where: usable)
-            return (candidate, after ?? before)
+            return (candidate, pictures[(index + 1)...].first(where: { !same($0, select) }))
         }
     }
 }
