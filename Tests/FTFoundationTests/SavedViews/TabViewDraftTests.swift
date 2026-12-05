@@ -194,8 +194,11 @@ struct TabViewDraftTests {
         draft.left.set(follows: false)
         draft.left.keep(.icons, true)
         draft.left.keepsSearchResults = true
+        draft.left.keepsFilters = true
+        draft.right.keepsFilters = true
         draft.reset()
         #expect(draft.keeps.isEmpty)
+        #expect(!draft.left.keepsFilters && !draft.right.keepsFilters)
     }
 
     @Test func whatAKeepsSaysOfItself() {

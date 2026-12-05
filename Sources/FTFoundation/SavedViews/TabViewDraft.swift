@@ -323,6 +323,7 @@ public struct TabViewDraft: Equatable, Sendable {
             pane.keepsFolder = false
             pane.kept = []
             pane.keepsSearchResults = false
+            pane.keepsFilters = false
             self[group] = pane
         }
     }
