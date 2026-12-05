@@ -495,9 +495,12 @@
             guard popup.isEnabled else { return Outcome(.failed, "\(ref) is dimmed") }
             // A menu made as it opens (the filter bar's) is made first, as opening it would.
             if let menu = popup.menu { menu.delegate?.menuNeedsUpdate?(menu) }
-            guard let index = popup.itemTitles.firstIndex(of: item) else {
+            // A pull-down's first item is its title, never chosen.
+            let titles = popup.pullsDown ? Array(popup.itemTitles.dropFirst()) : popup.itemTitles
+            guard let found = titles.firstIndex(of: item) else {
                 return Outcome(.failed, "no \u{201C}\(item)\u{201D} in \(popup.itemTitles)")
             }
+            let index = popup.pullsDown ? found + 1 : found
             // An item with an action of its own (a pull-down's) runs it, as a click on it does. The pop-up's cell gives
             // every item of a pop-up menu its own action, which only works while the menu is open: those are chosen
             // as the pop-up's.

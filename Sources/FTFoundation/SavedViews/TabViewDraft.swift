@@ -236,9 +236,9 @@ public struct TabViewDraft: Equatable, Sendable {
             panes = tab.panes.count
             forgetsSecondPane = false
             // A pane in the Viewer starts in it, closing to the view under it, and keeps the Viewer's as it is now,
-            // whether it follows the other pane too.
+            // whether it follows the other pane too: a look, a Viewer that follows, and one chosen as the view alike.
             let viewOnly = { (state: PaneState) in
-                let opens = state.viewer != nil || state.viewerInPlace
+                let opens = state.viewer != nil || state.viewerInPlace || state.settings.view == .viewer
                 return PaneKeeps(
                     view: FolderViewKeeps(view: state.settings.view, viewerClosesTo: state.settings.viewerClosesTo),
                     opensViewer: opens, viewerFollows: opens ? state.viewer?.follows == true : nil)

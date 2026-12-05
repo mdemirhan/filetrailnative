@@ -23,6 +23,7 @@ public enum PaneViewResolution {
 
     /// Whether the folder's view (with what is changed of it on screen) decides `setting`.
     public static func folderViewDecides(_ setting: FolderViewSetting, onScreen: FolderViewOnScreen?) -> Bool {
-        source(of: setting, onScreen: onScreen) != .pane
+        // As `source` says, without working out what is unsaved: called for every setting a view shows.
+        onScreen?.shown.keeps(setting) == true
     }
 }

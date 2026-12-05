@@ -33,7 +33,7 @@ final class ViewOptionsRow: NSView {
             image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage(),
             target: nil, action: nil)
         titleStack = NSStackView(views: [checkbox])
-        header = ViewOptionsHeader()
+        header = ViewOptionsHeader(frame: .zero)
         self.lines = NSStackView(views: lines)
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
@@ -155,20 +155,30 @@ final class ViewOptionsRow: NSView {
     private func toggle() { onOpen(!isOpen) }
 }
 
-/// A view-options row's header: a click on it, but on the controls that take their own, opens or closes the row.
+/// A view-options row's header: a click on it, but on the controls that take their own, opens or closes the row. The
+/// click is a gesture's, so the summary and the dot keep their tooltips.
 @MainActor
-private final class ViewOptionsHeader: NSView {
+private final class ViewOptionsHeader: NSView, NSGestureRecognizerDelegate {
     var passesThrough: [NSView] = []
     var clicked: () -> Void = {}
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let hit = super.hitTest(point) else { return nil }
-        // The checkbox and the chevron take their own clicks; anything else on the row is the row's.
-        return passesThrough.contains { hit === $0 || hit.isDescendant(of: $0) } ? hit : self
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        let click = NSClickGestureRecognizer(target: self, action: #selector(rowClicked))
+        click.delegate = self
+        addGestureRecognizer(click)
     }
 
-    override func mouseDown(with event: NSEvent) {
-        clicked()
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    @objc private func rowClicked() { clicked() }
+
+    /// The checkbox and the chevron take their own clicks.
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent)
+        -> Bool
+    {
+        let point = convert(event.locationInWindow, from: nil)
+        return !passesThrough.contains { $0.frame.contains($0.superview.map { convert(point, to: $0) } ?? point) }
     }
 }
 
@@ -219,6 +229,7 @@ enum ViewOptionsControls {
             toggle(tools[index].tool)
         }
         pullDown.setAccessibilityIdentifier(id)
+        pullDown.setAccessibilityLabel("Picture Tools")
         pullDown.translatesAutoresizingMaskIntoConstraints = false
         pullDown.widthAnchor.constraint(equalToConstant: width).isActive = true
         return pullDown

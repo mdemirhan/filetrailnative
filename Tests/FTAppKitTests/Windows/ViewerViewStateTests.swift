@@ -599,6 +599,37 @@ extension ExplorerWindowlessTests {
             #expect(after?.histogram == true && after?.navigator == true && after?.filmstrip == false)
         }
 
+        // A folder whose view is the Viewer, closing to Preview Rows: coming back to it shows the Viewer, Close Viewer
+        // goes to Preview Rows (a change of the folder's view, unsaved), and ⌘6 back in is no change. The pane's own
+        // view stays as it was.
+        @Test func aFolderInTheViewerClosesToTheViewItKeeps() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.setFolderViewKeeps(.view, true)
+            pane.setFolderViewValue(.view) { $0.setView(.viewer) }
+            pane.setFolderViewValue(.view) { $0.setViewerClosesTo(.previewRows) }
+            tab.perform(.updateFolderView)
+            #expect(pane.folderViews.views.own(real(harness))?.keeps.viewerClosesTo == .previewRows)
+            await tab.navigate(to: real(harness, "Alpha"))
+            #expect(await waitUntil { !tab.isNavigating })
+            #expect(pane.shownViewMode == .icons && pane.viewMode == .icons)
+            await tab.navigate(to: real(harness))
+            #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer })
+            #expect(pane.viewBeforeViewer == .previewRows && pane.viewAfterViewer == .previewRows)
+            #expect(await tab.closeViewer(in: pane))
+            #expect(pane.shownViewMode == .previewRows && pane.shownFolderView?.unsaved == [.view])
+            #expect(pane.viewMode == .icons)
+            tab.perform(.viewAsViewer)
+            #expect(pane.shownViewMode == .viewer)
+            #expect(pane.shownFolderView?.hasUnsavedChanges == false)
+            // Another Closes To on screen stays as the Viewer is chosen again.
+            pane.setFolderViewValue(.view) { $0.setViewerClosesTo(.list) }
+            pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: pane.viewerClosesTo(leaving: $0.view)) }
+            #expect(pane.folderView?.shown.viewerClosesTo == .list)
+        }
+
         // A name typed in the list shows in the Viewer view's filter bar as an item, nothing typed into it: no Fuzzy and
         // Contains, an ✕ that takes it off; Add Name to Filters keeps it as one of the bar's filters.
         @Test func aNameTypedShowsInTheViewersBar() async throws {

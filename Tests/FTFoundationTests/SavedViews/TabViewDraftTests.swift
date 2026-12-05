@@ -78,7 +78,8 @@ struct TabViewDraftTests {
         state.panes[0].settings.setView(.viewer, closingTo: .previewGrid)
         let draft = TabViewDraft(tab: state, columnWidth: 1009)
         #expect(draft.active.values.view == .viewer && draft.active.values.viewerClosesTo == .previewGrid)
-        #expect(draft.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .previewGrid), opensViewer: true))
+        // On its own selection, kept so: applied, it doesn't start following the other pane.
+        #expect(draft.keeps.pane == Self.viewerKept(follows: false, editing: false, view: .previewGrid, opens: true))
         let earlier = TabView(
             id: "e", name: "E", keeps: TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(view: .viewer))))
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: earlier)

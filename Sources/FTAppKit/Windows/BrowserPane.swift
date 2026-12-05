@@ -326,11 +326,13 @@ final class BrowserPane {
         }
         return viewBeforeViewer.flatMap { $0 == .viewer ? nil : $0 } ?? FolderViewKeeps.viewerClosesToFirst
     }
-    /// The view the Viewer closes to as the folder's view is changed to it, from `leaving`: the one saved with it, where
-    /// the folder's view saved is the Viewer, so choosing the Viewer again is no change; else the view left.
+    /// The view the Viewer closes to as the folder's view is changed to it, from `leaving`: none, to keep the one on
+    /// screen, where the view on screen is the Viewer already; the one saved with it, where the folder's view saved is
+    /// the Viewer, so choosing the Viewer again is no change; else the view left.
     func viewerClosesTo(leaving: ExplorerViewMode?) -> ExplorerViewMode? {
-        guard let saved = folderView?.saved, saved.view == .viewer else { return leaving }
-        return saved.viewerClosesTo
+        guard let view = folderView, view.shown.view != .viewer else { return nil }
+        guard view.saved.view == .viewer else { return leaving }
+        return view.saved.viewerClosesTo
     }
     /// What a passing look is over: the results' view while they show, else the view the pane carries.
     var viewUnderLook: ExplorerViewMode { searchStore?.showsResults == true ? searchViewMode : carriedMode }

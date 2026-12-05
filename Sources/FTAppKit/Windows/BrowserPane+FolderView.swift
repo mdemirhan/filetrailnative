@@ -614,7 +614,12 @@ extension BrowserPane {
         let current = shownKeeps
         changeOnScreen { view in
             for setting in settings {
-                if keeps { view.shown.take(setting, from: current) } else { view.shown.forget(setting) }
+                // One kept already keeps its value: checking the box over them keeps the others.
+                if !keeps {
+                    view.shown.forget(setting)
+                } else if !view.shown.keeps(setting) {
+                    view.shown.take(setting, from: current)
+                }
             }
         }
     }
@@ -660,7 +665,7 @@ enum FolderViewText {
     }
 
     /// A setting's value, as the rows' summaries and the tooltips say it: "Viewer, closes to Icons", "Date Modified,
-    /// descending", "160 pt · name below · neutral grey background · sidecars folded". Empty where it isn't kept.
+    /// descending", "160 pt · name below · on Neutral Grey · sidecars folded". Empty where it isn't kept.
     static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps) -> String {
         switch setting {
         case .view:

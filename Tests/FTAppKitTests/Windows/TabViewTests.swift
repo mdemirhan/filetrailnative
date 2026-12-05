@@ -408,10 +408,10 @@ extension ExplorerWindowlessTests {
             TabView(id: id, name: "View \(id)", keeps: keeps)
         }
 
-        // A pane of two can open the viewer: the sheet's Opens the Viewer applies in either of two panes only, and
+        // A pane can start in the Viewer (Starts In ▸ Viewer, with the view it closes to), in either of two panes, and
         // the tab view applied opens the viewer beside the other's list, showing what it selects, as the pane's Read
-        // or Edit now says, the keyboard left in the list. Saved again from the tab, that pane opens the viewer; a tab
-        // view giving the pane a view of a folder and no viewer closes it.
+        // or Edit now says, the keyboard left in the list. Saved again from the tab, that pane starts in the Viewer; a
+        // tab view giving the pane a view of a folder and no viewer closes it.
         @Test func aTabViewOpensTheViewerBesideTheOtherPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
