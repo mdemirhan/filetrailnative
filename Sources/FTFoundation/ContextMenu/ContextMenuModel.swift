@@ -1,9 +1,9 @@
 import Foundation
 
-/// Which menu: "background" is the empty space of the file list, whose menu acts on the folder on screen; "viewer" is
-/// a file a pane shows on its own (the app's Viewer view gives the list's menus instead).
+/// Which menu: "background" is the empty space of the file list, whose menu acts on the folder on screen. The Viewer
+/// view gives the list's menus, for what is clicked.
 public enum ContextMenuSurface: String, Sendable, CaseIterable, Codable {
-    case content, search, treeFolder, favorite, trash, background, viewer
+    case content, search, treeFolder, favorite, trash, background
 }
 
 /// Whether the menu is for the items under the pointer or for the folder on screen.
@@ -46,8 +46,6 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     /// What is right-clicked, all on the clipboard with one intent, is pasted with the other from now on.
     case switchClipboardMode
     case removeFromClipboard
-    /// The picture the viewer shows, turned a quarter on screen only, as R and ⇧R turn it.
-    case rotateLeft, rotateRight
 
     /// The items that open a submenu rather than act.
     public var isSubmenu: Bool {
@@ -269,27 +267,6 @@ public enum ContextMenuItems {
                 item(.terminal, "Open in Terminal", .terminal), item(.showInFinder, "Show in Finder", .showInFinder),
                 line("separator-apps"),
                 item(.trash, "Move to Trash", .trash, destructive: true),
-            ]
-        case .viewer:
-            // The file a pane shows (the owner, 2026-11-30): the list's items for what is done to the file itself,
-            // and the picture's turns; the zoom and the viewer's tools stay in its Picture menu and ⋯. Open first, as
-            // ⌘O opens the file shown, and as a card's button does.
-            return [
-                item(.open, "Open", .openFile),
-                item(.openWith, "Open With", .openWith, submenu: true),
-                item(.revealInFolder, "Reveal in Folder", .revealInFolder), line("separator-viewer-open"),
-                item(.copy, "Copy", .copy),
-                // For one image or text file (hidden by the caller otherwise).
-                item(.copyContents, options.copyContentsLabel ?? CopyContents.commandLabel, .copyContents),
-                item(.copyPath, "Copy Path", .copyPath), line("separator-viewer-clipboard"),
-                // Under the row of tag colors, which the menu puts before it; not for a file in the Trash.
-                item(.tags, "Tags…", .tags), line("separator-viewer-tags"),
-                item(.rename, "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
-                item(.trash, "Move to Trash", .trash, destructive: true), line("separator-viewer-change"),
-                // For a picture (hidden by the caller otherwise).
-                item(.rotateLeft, "Rotate Left", .rotateLeft), item(.rotateRight, "Rotate Right", .rotateRight),
-                line("separator-viewer-rotate"),
-                item(.share, "Share…", .share), item(.showInfo, "Get Info", .showInfo),
             ]
         }
     }

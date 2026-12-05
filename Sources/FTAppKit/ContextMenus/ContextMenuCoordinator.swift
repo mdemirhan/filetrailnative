@@ -292,7 +292,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 item("Show This Folder", .showFolderInOtherPane, !folder.isEmpty),
                 item("Go to Its Folder", .goToOtherPaneFolder, !otherFolder.isEmpty && otherFolder != folder),
             ]
-        case .treeFolder, .favorite, .viewer:
+        case .treeFolder, .favorite:
             return []
         case .content, .search, .trash:
             // One folder shows there; one item the viewer shows (a file, an app, an alias) shows there in the Viewer
@@ -511,10 +511,6 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             if let file = subject.targetPath ?? subject.paths.first { tab.revealFileShown(file) }
         case .revealInFolder:
             if let first = subject.paths.first { revealSearchResult(first) }
-        case .rotateLeft:
-            tab.activePane.viewer?.runPictureCommand(.viewerRotateLeft)
-        case .rotateRight:
-            tab.activePane.viewer?.runPictureCommand(.viewerRotateRight)
         case .showOriginal:
             // From the Viewer view, as File ▸ Show Original and the card's button: the view before, then the original.
             guard let first = subject.paths.first else { break }
@@ -530,8 +526,6 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .tags:
             tab.editTags(subject.paths)
         case .open:
-            // The file a pane shows opens as ⌘O opens it there.
-            if subject.surface == .viewer, let path = subject.paths.first { return tab.openFileShown(path) }
             holdingTheTab { [self] in await openPaths(subject) }
         case .quickLook:
             if let first = subject.paths.first { tab.quickLook(path: first) }

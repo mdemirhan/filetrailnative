@@ -248,30 +248,6 @@
         {"type": "separator", "key": "separator-background-trash"},
         {"id": "emptyTrash", "label": "Empty Trash…", "icon": "emptyTrash", "destructive": true}
       ]
-    },
-    "viewer": {
-      "input": {"kind": "items", "surface": "viewer", "options": {}},
-      "output": [
-        {"id": "open", "label": "Open", "icon": "openFile"},
-        {"id": "openWith", "label": "Open With", "icon": "openWith", "hasSubmenu": true},
-        {"id": "revealInFolder", "label": "Reveal in Folder", "icon": "revealInFolder"},
-        {"type": "separator", "key": "separator-viewer-open"},
-        {"id": "copy", "label": "Copy", "icon": "copy"},
-        {"id": "copyContents", "label": "Copy Contents", "icon": "copyContents"},
-        {"id": "copyPath", "label": "Copy Path", "icon": "copyPath"},
-        {"type": "separator", "key": "separator-viewer-clipboard"},
-        {"id": "tags", "label": "Tags…", "icon": "tags"},
-        {"type": "separator", "key": "separator-viewer-tags"},
-        {"id": "rename", "label": "Rename", "icon": "rename"},
-        {"id": "duplicate", "label": "Duplicate", "icon": "duplicate"},
-        {"id": "trash", "label": "Move to Trash", "icon": "trash", "destructive": true},
-        {"type": "separator", "key": "separator-viewer-change"},
-        {"id": "rotateLeft", "label": "Rotate Left", "icon": "rotateLeft"},
-        {"id": "rotateRight", "label": "Rotate Right", "icon": "rotateRight"},
-        {"type": "separator", "key": "separator-viewer-rotate"},
-        {"id": "share", "label": "Share…", "icon": "share"},
-        {"id": "showInfo", "label": "Get Info", "icon": "showInfo"}
-      ]
     }
   },
   "cases": [

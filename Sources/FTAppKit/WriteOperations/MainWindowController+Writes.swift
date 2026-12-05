@@ -364,7 +364,7 @@ extension MainWindowController {
     }
 
     /// Duplicate from the context menu: a tree folder's copy goes next to it and is selected in the tree; a search
-    /// result's and the file a pane shows go next to it; anything else's into the folder on screen.
+    /// result's goes next to it; anything else's into the folder on screen.
     private func duplicateFromMenu(_ subject: ContextMenuSubject, _ actions: WindowWriteActions) {
         let paths = subject.paths
         let inTree = subject.surface == .treeFolder
@@ -372,7 +372,7 @@ extension MainWindowController {
         switch subject.surface {
         case .treeFolder:
             destination = paths.first.flatMap { TreePaths.parent(of: $0) } ?? shownFolderPath
-        case .search, .viewer:
+        case .search:
             destination = ContextMenuRules.duplicateFolder(of: paths)
         default:
             destination = shownFolderPath

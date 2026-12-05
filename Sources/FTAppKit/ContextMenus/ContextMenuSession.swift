@@ -127,11 +127,9 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
             if case .action(id: .tags, _, _, _, _) = $0 { return true }
             return false
         }
-        // A color chosen is a file operation: while another runs, the row is left out with Tags…. The file a pane
-        // shows has them with Tags…, which isn't there for one in the Trash.
+        // A color chosen is a file operation: while another runs, the row is left out with Tags….
         let offersTagColors =
-            (subject.surface == .content || subject.surface == .search
-                || (subject.surface == .viewer && offersTagsItem)) && !request.world.writeLocked
+            (subject.surface == .content || subject.surface == .search) && !request.world.writeLocked
         for item in items {
             switch item {
             case .separator(let key):

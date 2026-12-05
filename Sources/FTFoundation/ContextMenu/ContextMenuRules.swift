@@ -250,10 +250,9 @@ public enum ContextMenuRules {
         {
             hidden.insert(.share)
         }
-        // Tags… is for the items of a folder or of search results, or the file a pane shows, as the row of colors above
-        // it, not the Trash's.
+        // Tags… is for the items of a folder or of search results, as the row of colors above it, not the Trash's.
         if subject.scope != .selection || subject.paths.isEmpty
-            || !(surface == .content || surface == .search || surface == .viewer)
+            || !(surface == .content || surface == .search)
             || subject.paths.contains(where: { Paths.isInsideTrash($0, homePath: world.homePath) })
         {
             hidden.insert(.tags)
@@ -347,10 +346,6 @@ public enum ContextMenuRules {
                 hidden.insert(.makeAlias)
                 hidden.insert(.compress)
             }
-        case .viewer:
-            // A file shown from the Trash is only taken out of it or deleted for good, as in the Trash's list.
-            if subject.paths.contains(where: inTrash) { hidden.formUnion(trashHiddenActions) }
-            return hidden
         case .content:
             break
         }
@@ -408,7 +403,7 @@ public enum ContextMenuRules {
                 let entry = subject.entries.first, entry.kind.isDirectoryLike
             else { return nil }
             destination = entry.path
-        case .search, .trash, .background, .viewer:
+        case .search, .trash, .background:
             destination = nil
         }
         guard let destination, !destination.isEmpty, !Paths.isInsideTrash(destination, homePath: world.homePath)
