@@ -117,4 +117,7 @@ final class ViewerDropView: NSView {
 struct KeptViewer {
     let pane: ViewerFolderPane
     weak var owner: MainWindowController?
+    /// A Viewer view has taken it up: made ahead and never used, it goes when its tab goes behind another
+    /// (`MainWindowController.letGoOfUnusedViewers`).
+    var takenUp = false
 }

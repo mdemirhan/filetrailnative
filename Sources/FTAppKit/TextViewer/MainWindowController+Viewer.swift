@@ -437,7 +437,8 @@ extension MainWindowController {
 
     // MARK: Making and closing
 
-    /// The Viewer view's viewer of `pane`, made by the view itself (`makeViewerPane`).
+    /// The Viewer view's viewer of `pane`, wired: made once for the pane (`buildViewerPane`), and the pane's once the
+    /// Viewer view takes it up (`takeUp`).
     func makeViewer(in pane: BrowserPane) -> TextViewerController {
         let viewer = TextViewerController(
             settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
@@ -462,10 +463,12 @@ extension MainWindowController {
         viewer.canFollow = { [weak self] in self?.showsTwoPanes == true }
         // A picture in full screen has the screen to itself, the window's toolbar hidden, only in a pane alone.
         viewer.hasScreenToItself = { [weak self] in self?.showsTwoPanes == false }
-        viewer.onStateChange = { [weak self] in
-            self?.commandsChangedSoon()
-            self?.viewersChanged()
-            self?.infoController?.viewerMayHaveChanged()
+        viewer.onStateChange = { [weak self, weak pane, weak viewer] in
+            // A viewer made ahead or put away, not the pane's: nothing of the window's follows it (a theme changed).
+            guard let self, let pane, let viewer, pane.viewer === viewer else { return }
+            self.commandsChangedSoon()
+            self.viewersChanged()
+            self.infoController?.viewerMayHaveChanged()
         }
         viewer.onSettingsChange = { [weak self, weak pane] settings in
             // The picture tools are the pane's, and the app's as chosen last, or the folder's view's where it keeps
@@ -660,7 +663,6 @@ extension MainWindowController {
             guard let self else { return nil }
             return self.windowShortcuts.display.label(id)
         }
-        takeUp(viewer, in: pane)
         return viewer
     }
 

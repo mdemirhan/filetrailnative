@@ -40,6 +40,14 @@ extension ExplorerWindowlessTests {
             return tab
         }
 
+        /// The window makes its active pane's viewer ahead, as one on screen does, waiting little between looks, at moments
+        /// as quiet as `quiet` says (the Mac's own idle time is whoever is at it).
+        private func makesAhead(_ tab: MainWindowController, quiet: @escaping () -> Bool = { true }) {
+            tab.prebuildsViewers = true
+            tab.prebuildDelay = .milliseconds(20)
+            tab.userIsIdle = quiet
+        }
+
         /// What the viewer shows the moment the Viewer view comes up.
         private struct Entered {
             var picture: Bool
@@ -215,6 +223,203 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerInView === viewer)
             #expect(viewer.shownBodyIsPicture && !viewer.isText)
             #expect(await waitUntil { viewer.showsPicture })
+        }
+
+        // The pane's viewer is made at a quiet moment after the window comes to the front, not taken up: the first
+        // Space shows the file in it, as in a viewer just made, and none is made again.
+        @Test func thePanesViewerIsMadeBeforeTheFirstSpace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            #expect(tab.keptViewerPane(of: pane) == nil)
+            makesAhead(tab)
+            tab.prebuildViewerSoon()
+            #expect(await waitUntil { tab.keptViewerPane(of: pane) != nil })
+            let made = try #require(tab.keptViewerPane(of: pane))
+            #expect(pane.viewer == nil && tab.viewerInView == nil && tab.shownViewMode == .icons, "made, not shown")
+            // Nothing of the pane changed: its status bar, the viewers the window keeps with the tab.
+            #expect(pane.content.contentShell.pathBarRow.fileStatus == nil)
+            #expect(tab.keptViewers.allSatisfy { $0 == nil })
+            #expect(made.viewer.path == nil && made.viewer.messageTitle != nil)
+            // Asked again once the wait is over, there is nothing to wait for.
+            #expect(await waitUntil { tab.viewerPrebuild == nil })
+            tab.prebuildViewerSoon()
+            #expect(tab.viewerPrebuild == nil)
+            #expect(tab.keptViewerPane(of: pane) === made)
+
+            pane.content.select(paths: [real(harness, "p2.jpg")])
+            #expect(tab.viewFile())
+            #expect(tab.viewerInView === made.viewer)
+            #expect(made.viewer.shownBodyIsPicture && made.viewer.messageTitle == nil)
+            #expect(await waitUntil { made.viewer.showsPicture })
+            #expect(made.viewer.path == real(harness, "p2.jpg"))
+        }
+
+        // Only the active pane has its viewer made ahead: the other pane, once it is the active one.
+        @Test func onlyTheActivePanesViewerIsMadeAhead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            makesAhead(tab)
+            tab.perform(.toggleTwoPanes)
+            #expect(await waitUntil { tab.panes.count == 2 })
+            let (first, second) = (tab.panes[0], tab.panes[1])
+            tab.activate(first)
+            tab.prebuildViewerSoon()
+            #expect(await waitUntil { tab.keptViewerPane(of: first) != nil })
+            #expect(await waitUntil { tab.viewerPrebuild == nil })
+            #expect(tab.keptViewerPane(of: second) == nil, "not the pane not worked in")
+            tab.activate(second)
+            #expect(await waitUntil { tab.keptViewerPane(of: second) != nil })
+        }
+
+        // The other pane made the active one while the wait runs: its own viewer is made, not the one first asked
+        // for; each pane's Viewer view comes up in its own viewer.
+        @Test func theActivePaneAtTheQuietMomentIsTheOneMadeFor() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            makesAhead(tab)
+            tab.perform(.toggleTwoPanes)
+            #expect(await waitUntil { tab.panes.count == 2 })
+            let (first, second) = (tab.panes[0], tab.panes[1])
+            tab.activate(first)
+            tab.prebuildViewerSoon()
+            #expect(tab.viewerPrebuild != nil)
+            tab.activate(second)
+            #expect(await waitUntil { tab.viewerPrebuild == nil })
+            #expect(tab.keptViewerPane(of: first) == nil)
+            let made = try #require(tab.keptViewerPane(of: second))
+            second.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(second.viewer === made.viewer)
+            tab.activate(first)
+            first.content.select(paths: [real(harness, "p2.jpg")])
+            #expect(tab.viewFile())
+            #expect(first.viewer != nil && first.viewer !== made.viewer)
+            #expect(await waitUntil { first.viewer?.showsPicture == true && second.viewer?.showsPicture == true })
+            #expect(first.viewer?.path == real(harness, "p2.jpg") && second.viewer?.path == real(harness, "p1.jpg"))
+        }
+
+        // A tab gone behind another lets go of the viewer it made ahead and never used; one used stays.
+        @Test func aTabBehindLetsGoOfAViewerItNeverUsed() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            makesAhead(tab)
+            let pane = tab.activePane
+            tab.prebuildViewerSoon()
+            #expect(await waitUntil { tab.keptViewerPane(of: pane) != nil })
+            tab.perform(.newTab)
+            let group = try #require(tab.group)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let other = try #require(group.tabs.first { $0 !== tab })
+            other.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: other.window))
+            #expect(tab.keptViewerPane(of: pane) == nil, "made ahead, never used")
+            #expect(tab.viewerPrebuild == nil)
+
+            // Used once, it stays with its pane behind another tab.
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            let used = try #require(tab.keptViewerPane(of: pane))
+            #expect(await tab.closeViewer(in: pane))
+            other.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: other.window))
+            #expect(tab.keptViewerPane(of: pane) === used)
+        }
+
+        // The active pane closed while the wait runs: the pane left, active now, has its own made, and the wait ends.
+        @Test func thePaneClosedDuringTheWaitGetsNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            var quiet = false
+            makesAhead(tab) { quiet }
+            tab.perform(.toggleTwoPanes)
+            #expect(await waitUntil { tab.panes.count == 2 })
+            let (first, second) = (tab.panes[0], tab.panes[1])
+            tab.activate(first)
+            tab.prebuildViewerSoon()
+            #expect(tab.viewerPrebuild != nil)
+            tab.perform(.closePane)
+            #expect(tab.panes.count == 1 && tab.panes[0] === second)
+            #expect(tab.keptViewerPane(of: first) == nil)
+            quiet = true
+            #expect(await waitUntil { tab.keptViewerPane(of: second) != nil })
+            #expect(await waitUntil { tab.viewerPrebuild == nil })
+        }
+
+        // Space while the wait runs: the Viewer view makes the pane's viewer itself, and the wait makes none again.
+        @Test func spaceDuringTheWaitMakesOneViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            var quiet = false
+            makesAhead(tab) { quiet }
+            let pane = tab.activePane
+            tab.prebuildViewerSoon()
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            let used = try #require(tab.keptViewerPane(of: pane))
+            #expect(pane.viewer === used.viewer)
+            quiet = true
+            #expect(await waitUntil { tab.viewerPrebuild == nil })
+            #expect(tab.keptViewerPane(of: pane) === used && pane.viewer === used.viewer)
+        }
+
+        // Never a quiet moment: the wait gives up, nothing made; the first Space makes the viewer.
+        @Test func theWaitGivesUpWithoutAQuietMoment() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            makesAhead(tab) { false }
+            tab.prebuildDelay = .milliseconds(5)
+            let pane = tab.activePane
+            tab.prebuildViewerSoon()
+            #expect(tab.viewerPrebuild != nil)
+            #expect(await waitUntil { tab.viewerPrebuild == nil })
+            #expect(tab.keptViewerPane(of: pane) == nil)
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(tab.keptViewerPane(of: pane) != nil && pane.viewer != nil)
+        }
+
+        // A look while a Viewer view is coming up makes nothing: the Viewer view comes up in the one viewer it makes.
+        @Test func aLookWhileTheViewerComesUpMakesNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            makesAhead(tab)
+            tab.holdsViewerOpening = true
+            tab.readViewerFile = { path in
+                try? await Task.sleep(for: .milliseconds(400))
+                return await ViewerFile.read(path)
+            }
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "t.txt")])
+            #expect(tab.viewFile())
+            #expect(pane.viewerOpening != nil)
+            tab.prebuildViewerSoon()
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(tab.keptViewerPane(of: pane) == nil, "nothing made while it comes up")
+            #expect(await waitUntil { pane.viewer != nil })
+            let used = try #require(tab.keptViewerPane(of: pane))
+            #expect(pane.viewer === used.viewer)
+        }
+
+        // A name being typed in the list holds it off: the viewer is made once the rename is over.
+        @Test func aRenameHoldsItOff() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            makesAhead(tab)
+            let pane = tab.activePane
+            #expect(pane.content.beginRename(path: real(harness, "t.txt")))
+            tab.prebuildViewerSoon()
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(tab.keptViewerPane(of: pane) == nil, "not while a name is typed")
+            pane.content.endRename()
+            #expect(await waitUntil { tab.keptViewerPane(of: pane) != nil })
         }
 
         // A file read past the time the view before is held is read once: the viewer waits for the read begun, rather
