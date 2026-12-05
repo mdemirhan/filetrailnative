@@ -173,7 +173,7 @@ final class WindowViewOptionsSheet: SavedViewSheet {
             identifierPrefix: "windowViewOptions", kind: "window view", names: saved.map(\.name), name: draft.name,
             placeholder: "Window view name")
         addHeaderWithName(symbol: "macwindow", title: "Window View Options", subtitle: subtitle)
-        add(body, after: 14)
+        add(body, after: Self.bodyGap)
         addSummary()
         setFooter(manageTitle: "All Window Views\u{2026}")
         refresh()

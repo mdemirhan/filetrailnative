@@ -639,6 +639,15 @@ extension BrowserPane {
             if endsLook { showFolderView() }
             return
         }
+        // A folder's Viewer kept without Read or Edit or the picture tools (saved before it kept them) goes on
+        // without them where the change is of something else: the pane's own stay, and a background changed back is
+        // no change.
+        if setting == .viewer, let kept = folderView?.shown.viewer, folderView?.shown.keeps(.viewer) == true {
+            if kept.editing == nil, keeps.viewer?.editing == current.viewer?.editing { keeps.viewer?.editing = nil }
+            if kept.pictureTools == nil, keeps.viewer?.pictureTools == current.viewer?.pictureTools {
+                keeps.viewer?.pictureTools = nil
+            }
+        }
         changeOnScreen { $0.shown.take(setting, from: keeps) }
     }
 
@@ -664,7 +673,7 @@ enum FolderViewText {
         return whose + keeps + (view.hasUnsavedChanges ? " · Unsaved changes" : "")
     }
 
-    /// A setting's value, as the rows' summaries and the tooltips say it: "Viewer, closes to Icons", "Date Modified,
+    /// A setting's value, as the tooltips of changed settings say what is saved: "Viewer, closes to Icons", "Date Modified,
     /// descending", "160 pt · name below · on Neutral Grey · sidecars folded". Empty where it isn't kept.
     static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps) -> String {
         switch setting {

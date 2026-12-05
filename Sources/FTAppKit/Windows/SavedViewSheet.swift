@@ -20,6 +20,9 @@ class SavedViewSheet: DialogPanelView {
     /// A sheet with a sidebar: its width, and the gap between it and the rows beside it.
     static let sidebarWidth = 176.0
     static let sidebarGap = 20.0
+    /// Between a sheet's sidebar and pages and the hairline over the summary: with a last row's own padding, about the
+    /// room under the hairline, as Folder View Options has over its buttons.
+    static let bodyGap = 6.0
     /// Room left under the sheet, above the window's bottom edge.
     static let bottomInset = 24.0
     var contentWidth: Double { Self.width - 2 * Self.margin }

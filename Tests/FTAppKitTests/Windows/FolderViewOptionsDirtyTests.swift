@@ -291,6 +291,36 @@ extension ExplorerWindowlessTests {
             option.changeBack(tab, pane)
         }
 
+        // A folder's Viewer kept before it kept Read or Edit and the picture tools: its background changed and changed
+        // back in Folder View Options is no change, and saved, it still leaves those two to the pane.
+        @Test func aViewerKeptWithoutReadOrEditStaysWithoutThem() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            let alpha = real(harness, "Alpha")
+            pane.folderViews.update(from: nil) {
+                $0.set(
+                    FolderView(
+                        path: alpha, keeps: FolderViewKeeps(viewer: ViewerKeeps(background: .window, sidecars: .fold))))
+            }
+            await tab.navigate(to: alpha)
+            #expect(await waitUntil { !tab.isNavigating })
+            #expect(pane.shownFolderView?.saved.viewer?.editing == nil)
+            pane.setFolderViewValue(.viewer) { $0.viewer?.background = .black }
+            #expect(pane.shownFolderView?.unsaved == [.viewer])
+            pane.setFolderViewValue(.viewer) { $0.viewer?.background = .window }
+            #expect(pane.shownFolderView?.hasUnsavedChanges == false)
+            // Read or Edit chosen there is kept.
+            pane.setFolderViewValue(.viewer) { $0.viewer?.editing = true }
+            #expect(pane.shownFolderView?.shown.viewer?.editing == true)
+            tab.perform(.revertFolderView)
+            pane.setFolderViewValue(.viewer) { $0.viewer?.background = .black }
+            tab.perform(.updateFolderView)
+            let kept = pane.folderViews.views.own(alpha)?.keeps.viewer
+            #expect(kept?.background == .black && kept?.editing == nil && kept?.pictureTools == nil)
+        }
+
         // Every option is listed, and each setting has at least one.
         @Test func everySettingHasItsOptionsChecked() {
             let settings = Set(Self.options.map(\.setting))

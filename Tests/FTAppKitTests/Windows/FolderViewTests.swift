@@ -1096,6 +1096,11 @@ extension ExplorerWindowlessTests {
                 try panel(popover).choose(setting)
                 let shown = try panel(popover)
                 #expect(SheetInput.controlsOutside(shown).isEmpty, "\(setting): \(SheetInput.controlsOutside(shown))")
+                // No line stretched over the room left by a view with fewer lines.
+                popover.contentView.layoutSubtreeIfNeeded()
+                for line in shown.linesForTesting {
+                    #expect(abs(line.frame.height - ceil(line.fittingSize.height)) <= 1, "\(setting): \(line.frame)")
+                }
             }
             // Chosen by its icon: it stays as the view changes.
             try panel(popover).choose(.previewGrid)
@@ -1103,6 +1108,63 @@ extension ExplorerWindowlessTests {
             popover.refresh()
             #expect(try panel(popover).shown == .previewGrid)
             await harness.close()
+        }
+
+        // A control the keyboard is on is on its new self after the popover is made again: a view's icon, a checkbox.
+        @Test func theKeyboardStaysOnItsControlAsThePopoverIsMadeAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.rememberFolderView)
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            // A window of its own, never shown, as the popover's.
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            window.contentView = popover.contentView
+            for id in [
+                "folderViewPopover.show.previewRows", "folderViewPopover.keepView", "folderViewPopover.keep.view",
+            ] {
+                guard let control = SheetInput.control(id, in: popover.contentView, as: NSControl.self) else {
+                    Issue.record("no \(id)")
+                    continue
+                }
+                window.makeFirstResponder(control)
+                control.performClick(nil)
+                // As the window does on every change of the pane's folder view.
+                popover.refresh()
+                let now = try #require(window.firstResponder as? NSControl, "\(id)")
+                #expect(now.accessibilityIdentifier() == id)
+                #expect(now !== control, "\(id): made again")
+            }
+        }
+
+        // A view's check and dot are drawn over its icon only: a click there is the icon's.
+        @Test func aClickOnAViewsBadgesIsItsIcons() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.rememberFolderView)
+            pane.setFolderViewKeeps(.previewGrid, true)
+            let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
+            popover.contentView.layoutSubtreeIfNeeded()
+            let shown = try panel(popover)
+            let icon = try #require(
+                SheetInput.control("folderViewPopover.show.previewGrid", in: popover.contentView, as: NSButton.self))
+            let badges = shown.badgesForTesting(.previewGrid)
+            #expect(badges.count == 2 && badges.contains { !$0.isHidden })
+            // The icon's cell in the bar, asked as a click over it asks.
+            let cell = try #require(icon.superview)
+            let bar = try #require(cell.superview)
+            for badge in badges {
+                let point = badge.convert(NSPoint(x: badge.bounds.midX, y: badge.bounds.midY), to: bar)
+                #expect(cell.hitTest(point) === icon)
+            }
         }
 
         // "Each View's Options" checked keeps the views not kept yet, with their values on screen, and leaves one kept

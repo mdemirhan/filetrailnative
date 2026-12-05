@@ -41,6 +41,9 @@ final class ViewOptionsPanel: NSView {
         bar.orientation = .horizontal
         bar.distribution = .fillEqually
         bar.spacing = 0
+        bar.setAccessibilityElement(true)
+        bar.setAccessibilityRole(.radioGroup)
+        bar.setAccessibilityLabel("Views")
         for setting in FolderViewSetting.eachView {
             let tab = ViewOptionsTab(setting, id: "\(id).show.\(setting.rawValue)") { [weak self] in
                 self?.onChoose(setting)
@@ -78,7 +81,7 @@ final class ViewOptionsPanel: NSView {
         column.alignment = .leading
         column.spacing = 0
         column.setCustomSpacing(4, after: line)
-        column.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 6, right: 0)
+        column.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 0, right: 0)
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
         for view in [bar, line, keepRow, linesRoom] {
@@ -101,6 +104,11 @@ final class ViewOptionsPanel: NSView {
             lines.topAnchor.constraint(equalTo: linesRoom.topAnchor),
             lines.bottomAnchor.constraint(lessThanOrEqualTo: linesRoom.bottomAnchor),
         ])
+        // Held to its lines' own heights, a view with fewer lines than the room leaves the room's foot empty rather
+        // than stretching one of them.
+        let hug = lines.heightAnchor.constraint(equalToConstant: 0)
+        hug.priority = .defaultLow
+        hug.isActive = true
         let room = linesRoom.heightAnchor.constraint(equalToConstant: linesHeight)
         room.priority = .defaultHigh
         room.isActive = true
@@ -140,6 +148,12 @@ final class ViewOptionsPanel: NSView {
             self.mark = nil
         }
         guard lines.arrangedSubviews != shownLines else { return }
+        // A size being typed in the lines going out of sight is ended first, whatever shows another view's: its field
+        // takes what is typed, and stops taking keys it no longer shows. The keyboard stays where it is otherwise, on
+        // an icon of the bar among them.
+        if let responder = window?.firstResponder as? NSView, responder.isDescendant(of: lines) {
+            window?.makeFirstResponder(nil)
+        }
         for view in lines.arrangedSubviews { view.removeFromSuperview() }
         for view in shownLines {
             lines.addArrangedSubview(view)
@@ -158,20 +172,26 @@ final class ViewOptionsPanel: NSView {
         var keptMarksForTesting: Set<FolderViewSetting> { Set(tabs.filter(\.value.showsKept).keys) }
         var changedMarksForTesting: Set<FolderViewSetting> { Set(tabs.filter(\.value.showsChanged).keys) }
         var showsChangedMark: Bool { mark != nil }
+        var linesForTesting: [NSView] { lines.arrangedSubviews }
+        /// The check and the dot over a view's icon.
+        func badgesForTesting(_ setting: FolderViewSetting) -> [NSView] { tabs[setting]?.badges ?? [] }
         var keepNoteForTesting: String { keepNote.stringValue }
         /// A view's icon clicked, as a person clicks it.
         func choose(_ setting: FolderViewSetting) { tabs[setting]?.button.performClick(nil) }
     #endif
 }
 
-/// A view's icon in a view-options panel's bar: accent while its options show, with a check while they are kept and an
-/// orange dot while they are changed and not saved.
+/// A view's icon in a view-options panel's bar: accent on a rounded fill while its options show, as a segmented
+/// control's chosen segment, with a check while they are kept and an orange dot while they are changed and not saved;
+/// to VoiceOver, one of the bar's radio buttons, saying whether it is kept and changed.
 @MainActor
 private final class ViewOptionsTab: NSView {
     let button: ClosureButton
     private let setting: FolderViewSetting
-    private let check = NSImageView()
-    private let dot = NSImageView()
+    private let check = BadgeImage()
+    private let dot = BadgeImage()
+    private let fill = NSBox()
+    var badges: [NSView] { [check, dot] }
     private(set) var showsKept = false
     private(set) var showsChanged = false
 
@@ -187,7 +207,11 @@ private final class ViewOptionsTab: NSView {
         button.bezelStyle = .regularSquare
         button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         button.setAccessibilityIdentifier(id)
-        button.setAccessibilityLabel(mode.menuName)
+        button.setAccessibilityRole(.radioButton)
+        fill.boxType = .custom
+        fill.borderWidth = 0
+        fill.cornerRadius = 6
+        fill.fillColor = .quaternaryLabelColor
         check.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
         check.symbolConfiguration =
             NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
@@ -195,7 +219,10 @@ private final class ViewOptionsTab: NSView {
         dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
         dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
         dot.contentTintColor = .systemOrange
-        for view in [button, check, dot] {
+        // The button says what they mark.
+        check.setAccessibilityElement(false)
+        dot.setAccessibilityElement(false)
+        for view in [fill, button, check, dot] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -204,6 +231,10 @@ private final class ViewOptionsTab: NSView {
             button.centerYAnchor.constraint(equalTo: centerYAnchor),
             button.widthAnchor.constraint(equalToConstant: 32),
             button.heightAnchor.constraint(equalToConstant: 26),
+            fill.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            fill.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+            fill.widthAnchor.constraint(equalToConstant: 40),
+            fill.heightAnchor.constraint(equalTo: button.heightAnchor),
             check.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 12),
             check.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: 7),
             dot.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 12),
@@ -217,6 +248,7 @@ private final class ViewOptionsTab: NSView {
     func show(selected: Bool, kept: Bool, changed: String?) {
         let tint: NSColor = selected ? .controlAccentColor : .secondaryLabelColor
         if button.contentTintColor != tint { button.contentTintColor = tint }
+        fill.isHidden = !selected
         showsKept = kept
         showsChanged = changed != nil
         check.isHidden = !kept
@@ -225,9 +257,15 @@ private final class ViewOptionsTab: NSView {
         let says = [kept ? "kept" : "not kept", changed.map { _ in "changed" }].compactMap { $0 }.joined(
             separator: ", ")
         button.toolTip = "\(name): \(says)" + (changed.map { " (\($0))" } ?? "")
-        button.setAccessibilityValue(says)
-        button.setAccessibilitySelected(selected)
+        button.setAccessibilityLabel("\(name), \(says)")
+        button.setAccessibilityValue(NSNumber(value: selected ? 1 : 0))
     }
+}
+
+/// A badge over a view's icon: drawn only, so a click or the pointer over it is the icon's.
+@MainActor
+private final class BadgeImage: NSImageView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// What Folder View Options and Tab View Options make alike.

@@ -3,10 +3,10 @@ import AppKit
 import FTFoundation
 
 /// The popover over the status bar's folder view symbol, laid out as macOS lays out its settings: a header with the
-/// folder's icon and name; the View, with the view the Viewer closes to beside it where it is the Viewer; the settings
-/// of every view, each a checkbox titled with its name and its control in a column that starts at the same place in
-/// every row; each view's own options, a row a view, one open at a time with its lines and the others saying what
-/// they keep; Apply to Subfolders; and the buttons. What is changed in it, as anything changed on screen, shows at
+/// folder's icon and name; then two columns, on the left the View, with the view the Viewer closes to beside it where
+/// it is the Viewer, the settings of every view, each a checkbox titled with its name and its control in a column that
+/// starts at the same place in every row, and Apply to Subfolders; on the right each view's own options, one view at
+/// a time, chosen by its icon (`ViewOptionsPanel`); and the buttons. What is changed in it, as anything changed on screen, shows at
 /// once and is kept with Save; Revert drops it, and so does leaving the folder. A changed setting has a dot by its
 /// name, and its tooltip says what is saved.
 @MainActor
@@ -46,7 +46,7 @@ final class FolderViewPopover {
     static let width = 2 * margin + leftWidth + columnGap + rightWidth
     static let rowHeight = 36.0
     static let settingRowHeight = 32.0
-    /// A line under a view's row, and the least room the settings scroll in.
+    /// A line of a view's options, and the least room the settings scroll in.
     static let lineHeight = 28.0
     static let leastRoom = 180.0
     /// Where every row's control starts, from the content's left edge (Tab View Options' too), and in the popover's
@@ -178,6 +178,11 @@ final class FolderViewPopover {
     /// The settings, made again as they are now, over the buttons; scrolled as they were where they scroll.
     private func makeContent() {
         let scrolled = scroll?.contentView.bounds.origin.y ?? 0
+        // The control the keyboard is on (Full Keyboard Access), to be on its new self after: a view's icon pressed
+        // with Space, a checkbox, a pop-up.
+        let focused = (root.window?.firstResponder as? NSControl).flatMap {
+            $0.isDescendant(of: root) ? $0.accessibilityIdentifier() : nil
+        }
         let takenOff = root.subviews
         for view in takenOff { view.removeFromSuperview() }
         if !takenOff.isEmpty {
@@ -223,13 +228,27 @@ final class FolderViewPopover {
             foot.topAnchor.constraint(equalTo: root.topAnchor, constant: bodyRoom),
         ])
         root.frame.size = NSSize(width: Self.width, height: height)
-        // A row opened or a value chosen leaves the settings where they were scrolled.
+        // A view's options chosen or a value chosen leaves the settings where they were scrolled.
         let top = min(scrolled, max(0, bodyHeight - bodyRoom))
         if top > 0 {
             scroll.contentView.scroll(to: NSPoint(x: 0, y: top))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
         self.scroll = scroll
+        if let focused, !focused.isEmpty, let window = root.window,
+            let control = Self.control(focused, in: root), control.canBecomeKeyView
+        {
+            window.makeFirstResponder(control)
+        }
+    }
+
+    /// The control under `root` named `id`.
+    private static func control(_ id: String, in root: NSView) -> NSControl? {
+        if let control = root as? NSControl, control.accessibilityIdentifier() == id { return control }
+        for child in root.subviews {
+            if let found = control(id, in: child) { return found }
+        }
+        return nil
     }
 
     /// A column of the popover's parts, its width the popover's, `insets` round them.
@@ -796,7 +815,7 @@ final class FolderViewPopover {
     static let previewCaptionWidth = 104.0
     static let previewPlaceWidth = 92.0
 
-    /// The lines under a preview view's row: its size, which can be typed, its captions (what, then where), the
+    /// A preview view's lines: its size, which can be typed, its captions (what, then where), the
     /// background behind its pictures and how it shows sidecars, in the order the toolbar's view menu and the status
     /// bar list them.
     private func previewLines(
@@ -864,7 +883,7 @@ final class FolderViewPopover {
         ]
     }
 
-    /// The lines under the Viewer's row: the background behind its pictures, how its strip shows sidecar files,
+    /// The Viewer's lines: the background behind its pictures, how its strip shows sidecar files,
     /// whether a text opens to be read or edited, and the picture tools shown. Follow is how two panes go together,
     /// not the folder's: a tab view keeps it.
     private func viewerLines(_ look: ViewerKeeps, pane: BrowserPane, kept: Bool) -> [NSView] {
@@ -909,8 +928,8 @@ final class FolderViewPopover {
         ]
     }
 
-    /// A line under a setting's row: its name lined up with the checkbox's title, dimmed with it while the setting
-    /// isn't kept, and its control in the controls' column.
+    /// A line of a view's options: its name lined up with the checkbox's title, dimmed with it while the view's
+    /// options aren't kept, and its control in the lines' controls' column.
     private func lineRow(_ title: String, _ control: NSView, kept: Bool) -> NSView {
         let name = label(title)
         if !kept { name.textColor = .disabledControlTextColor }
@@ -930,10 +949,6 @@ final class FolderViewPopover {
         stack.alignment = .leading
         stack.spacing = 1
         return stack
-    }
-
-    private func titled(_ name: NSTextField, _ detail: String) -> NSView {
-        titled(name as NSView, detail, room: contentWidth - 96)
     }
 }
 

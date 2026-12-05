@@ -6,8 +6,8 @@ import FTFoundation
 /// sidebar lists its parts (the tab, then each pane's Folder, View and Search Results, under the pane), and one part's
 /// rows show beside it. The sheet is as tall as its tallest part, so it keeps one height whichever is shown. Its rows
 /// are Folder View Options' (a checkbox titled with each setting and its control in a column that starts at the same
-/// place in every row; Starts In with the view the Viewer closes to beside it; each view's own options a row a view,
-/// opened to its lines). A value chosen is kept from then on.
+/// place in every row; Starts In with the view the Viewer closes to beside it; each view's own options one view at a
+/// time, chosen by its icon). A value chosen is kept from then on.
 ///
 /// Its controls are made once; `refresh` shows the draft in them. The pane parts' controls are one set, showing the
 /// pane chosen in the sidebar.
@@ -298,12 +298,9 @@ final class TabViewOptionsSheet: SavedViewSheet {
         chosenViews[group] ?? FolderViewSetting.options(of: draft[group].values.view ?? .details)
     }
 
-    /// A view's icon clicked: its options show. A size being typed in the view's options left is taken first, as its
-    /// field goes out of sight.
+    /// A view's icon clicked: its options show. A size being typed in the view's options left is ended by the panel
+    /// as its lines go out of sight.
     private func choose(_ setting: FolderViewSetting) {
-        if let editor = window?.firstResponder as? NSView, editor.isDescendant(of: viewPanel) {
-            window?.makeFirstResponder(nil)
-        }
         chosenViews[shownGroup] = setting
         refresh()
     }
@@ -511,7 +508,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             placeholder: "Tab view name")
         self.subtitle.stringValue = subtitle
         addHeaderWithName(symbol: "rectangle.split.2x1", title: "Tab View Options", subtitle: self.subtitle)
-        add(body, after: 14)
+        add(body, after: Self.bodyGap)
         addSummary()
         let reset = ClosureButton(title: "Reset") { [weak self] in self?.change { $0.reset() } }
         reset.bezelStyle = .push
@@ -546,6 +543,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         Task { @MainActor [weak self] in
             guard let self, await askToLoad(view.name) else { return }
             draft = load(view)
+            // Each pane's options start again on the view it starts in.
+            chosenViews = [:]
             refresh()
         }
     }
@@ -748,8 +747,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         firstRow.show(kept: pane.kept.contains(.foldersFirst))
     }
 
-    /// Each view's row: kept or not, open or closed with what it keeps, and its lines' controls, dimmed while it isn't
-    /// kept.
+    /// Each view's options: the view chosen (or the one the pane starts in) shown with its lines, which views are
+    /// kept, and every view's lines' controls, dimmed while it isn't kept.
     private func refreshEachView(_ pane: TabViewDraft.Pane) {
         let values = pane.values
         for size in Self.plainSizes {

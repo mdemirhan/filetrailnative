@@ -541,8 +541,42 @@ extension ExplorerWindowlessTests {
                 panel.choose(setting)
                 #expect(SheetInput.controlsOutside(panel).isEmpty, "\(setting): \(SheetInput.controlsOutside(panel))")
                 heights.insert(panel.fittingSize.height)
+                // No line stretched over the room left by a view with fewer lines.
+                sheet.layoutSubtreeIfNeeded()
+                for line in panel.linesForTesting {
+                    #expect(abs(line.frame.height - ceil(line.fittingSize.height)) <= 1, "\(setting): \(line.frame)")
+                }
             }
             #expect(heights.count == 1)
+            // The tallest view's last line ends the page, the sheet's gap above the hairline over the summary, as every
+            // sheet's pages do: no room is left under it.
+            panel.choose(.viewer)
+            sheet.layoutSubtreeIfNeeded()
+            let views = sheet.stack.arrangedSubviews
+            let body = try #require(views.firstIndex { $0 is SheetBody })
+            #expect(abs(sheet.stack.customSpacing(after: views[body]) - SavedViewSheet.bodyGap) < 0.5)
+            let last = try #require(panel.linesForTesting.last)
+            let lineRect = last.convert(last.bounds, to: sheet)
+            let bodyRect = views[body].convert(views[body].bounds, to: sheet)
+            let below = sheet.isFlipped ? bodyRect.maxY - lineRect.maxY : lineRect.minY - bodyRect.minY
+            #expect(abs(below) <= 1, "\(below)")
+        }
+
+        // A view's icon pressed with Space shows its options and leaves the keyboard on it, for the next Tab to go on
+        // from there.
+        @Test func spaceOnAViewsIconKeepsTheKeyboardOnIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: sheet).first)
+            let grid = try #require(SheetInput.control("tabViewOptions.show.previewGrid", in: sheet, as: NSButton.self))
+            let window = try #require(tab.window)
+            window.makeFirstResponder(grid)
+            try SheetInput.press(["Space"], in: tab.window)
+            #expect(panel.shown == .previewGrid)
+            #expect(window.firstResponder === grid)
         }
 
         // Another view's options chosen while a size is typed: the size typed is kept, and its field, out of sight, no
