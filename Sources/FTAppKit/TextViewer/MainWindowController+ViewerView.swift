@@ -581,7 +581,19 @@ extension MainWindowController {
             growViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: chosen))
             return
         case .extend:
-            growViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: chosen))
+            // Over pictures, to a picture: the pictures of the run, as ⇧→ and ⇧← make it.
+            let anchor = selection.anchorPath ?? selection.leadPath ?? chosen
+            let overPictures =
+                viewer.pictures.survey != nil || viewer.isComparing
+                || (viewerLead(of: pane).map { Self.isListedPicture($0, in: content) } == true
+                    && Self.isListedPicture(anchor, in: content))
+            guard overPictures, Self.isListedPicture(chosen, in: content) else {
+                growViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: chosen))
+                return
+            }
+            let run = Self.pictureRun(
+                from: anchor, to: chosen, keeping: Set(selection.paths.lazy.map(DiskPath.init)), in: content)
+            growViewerSelection(in: pane, to: ContentSelection(paths: run, anchorPath: anchor, leadPath: chosen))
             return
         case .plain:
             break
@@ -668,9 +680,10 @@ extension MainWindowController {
     }
 
     /// ⇧→ and ⇧←: the selection runs from its anchor to the next or previous file, as a list's ⇧ and an arrow do.
-    /// Over a picture, Compare's or Survey's, the run's far end moves by a picture, the files between in the run:
-    /// away from the anchor the next picture comes in, toward it the end's goes, as Survey grew and shrank before the
-    /// selection was its; what was selected apart from the run stays. False at an end, and in Survey at six pictures.
+    /// Over a picture, Compare's or Survey's, the run's far end moves by a picture, the other files between passed over
+    /// and not put in (`pictureRun`): away from the anchor the next picture comes in, toward it the end's goes, as
+    /// Survey grew and shrank before the selection was its; what was selected apart from the run stays. False at an
+    /// end, and in Survey at six pictures.
     @discardableResult
     func extendViewerSelection(forward: Bool, in pane: BrowserPane) -> Bool {
         guard let viewer = viewerOfView(in: pane) else { return false }
@@ -688,9 +701,9 @@ extension MainWindowController {
             guard let target = strip.file(from: place, by: way) else { return false }
             return growViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
         }
-        // The run is the anchor's: the unbroken stretch of selected items around it, out to its last picture after
-        // it, or else before it, from an anchor that isn't a picture too (a folder ⇧→ began on). A picture ⌘-clicked
-        // in apart from it isn't of it, and stays as it is.
+        // The run is the anchor's: the stretch around it whose pictures are all selected, the other files in it passed
+        // over whether selected or not, out to its last picture after it, or else before it, from an anchor that isn't
+        // a picture too (a folder ⇧→ began on). A picture ⌘-clicked in apart from it isn't of it, and stays as it is.
         let selected = Set(selection.paths.lazy.map(DiskPath.init))
         let anchor = selection.anchorPath.flatMap { selected.contains(DiskPath($0)) ? $0 : nil } ?? lead
         guard let anchorPlace = content.position(of: anchor) else { return false }
@@ -698,8 +711,11 @@ extension MainWindowController {
         func runEnd(by step: Int) -> Int? {
             var at = anchorPlace + step
             var end: Int?
-            while listed.indices.contains(at), selected.contains(DiskPath(listed[at])) {
-                if Self.isPictureEntry(content.entries[at]) { end = at }
+            while listed.indices.contains(at) {
+                if Self.isPictureEntry(content.entries[at]) {
+                    guard selected.contains(DiskPath(listed[at])) else { break }
+                    end = at
+                }
                 at += step
             }
             return end
@@ -731,10 +747,23 @@ extension MainWindowController {
         let run = Set(
             ContentSelection.rangePaths(entryPaths: listed, anchor: anchor, target: end).lazy.map(DiskPath.init))
         let apart = selection.paths.filter { !run.contains(DiskPath($0)) }
-        var next = ContentSelection(paths: [], anchorPath: anchor, leadPath: anchor).extended(
-            entryPaths: content.entryPaths, to: target)
-        next.paths = ContentSelection.merged(entryPaths: content.entryPaths, current: next.paths, next: apart)
-        return growViewerSelection(in: pane, to: next)
+        let grown = Self.pictureRun(from: anchor, to: target, keeping: selected, in: content)
+        return growViewerSelection(
+            in: pane,
+            to: ContentSelection(
+                paths: ContentSelection.merged(entryPaths: listed, current: grown, next: apart), anchorPath: anchor,
+                leadPath: target))
+    }
+
+    /// The run from `anchor` to `target` as the Viewer's gestures make it over pictures: its pictures, the anchor, and
+    /// what of it was selected already. The other files it passes over aren't put in, so the strip rings what Survey
+    /// shows (the owner, 2026-12-05: a run over pictures selected the files between, ringed with Survey's pictures).
+    static func pictureRun(
+        from anchor: String, to target: String, keeping selected: Set<DiskPath>, in content: ContentPaneController
+    ) -> [String] {
+        ContentSelection.rangePaths(entryPaths: content.entryPaths, anchor: anchor, target: target).filter {
+            samePath($0, anchor) || selected.contains(DiskPath($0)) || isListedPicture($0, in: content)
+        }
     }
 
     /// The selection grown or shrunk by the Viewer's own gestures, ⇧→ and ⇧← and a ⌘- or ⇧-click in the strip:

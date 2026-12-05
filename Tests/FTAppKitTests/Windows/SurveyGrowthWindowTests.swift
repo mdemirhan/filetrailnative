@@ -86,7 +86,8 @@ extension ExplorerWindowlessTests {
         }
 
         // ⇧→ from the picture shown runs the selection to the next picture, and Survey shows the pictures selected,
-        // the lead active; the text file between two pictures is in the run, not in Survey. At six pictures it beeps.
+        // the lead active; the text file between two pictures is passed over, not selected, so the strip rings what
+        // Survey shows. At six pictures it beeps.
         // ⇧← takes them back out, down to the picture it grew from, which shows alone again, selected.
         @Test func shiftArrowsGrowTheSelectionAndSurveyShowsIt() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -107,16 +108,18 @@ extension ExplorerWindowlessTests {
             #expect(viewer.filmstrip.current == places([pictures[1]], in: viewer).first)
             #expect(viewer.filmstrip.members == places([pictures[0]], in: viewer))
 
-            // The text file between 2.jpg and 3.jpg is in the run, and Survey passes it over.
+            // The text file between 2.jpg and 3.jpg is passed over: not selected, nor ringed in the strip.
             try shiftArrow(right: true, in: tab)
-            #expect(selected(tab) == [pictures[0], pictures[1], text, pictures[2]])
+            #expect(selected(tab) == Array(pictures[0...2]))
             #expect(viewer.pictures.survey?.paths == Array(pictures[0...2]))
+            #expect(viewer.filmstrip.members == places(Array(pictures[0...1]), in: viewer))
+            #expect(!viewer.filmstrip.members.contains(try #require(places([text], in: viewer).first)))
             try shiftArrow(right: true, times: 3, in: tab)
             #expect(viewer.pictures.survey?.paths == Array(pictures[0...5]) && viewer.surveyActivePath == pictures[5])
             // Six: no seventh, nothing changed.
             try shiftArrow(right: true, in: tab)
             #expect(viewer.pictures.survey?.paths == Array(pictures[0...5]))
-            #expect(selected(tab).count == 7)
+            #expect(selected(tab) == Array(pictures[0...5]))
 
             // Back the other way they go, the last added first.
             try shiftArrow(right: false, in: tab)
@@ -180,9 +183,9 @@ extension ExplorerWindowlessTests {
         }
 
         // In the filmstrip a ⌘-click adds an item to the selection, and from the picture shown Survey shows the
-        // pictures selected; a ⇧-click selects the run from the anchor; a ⌘-click on a file that isn't a picture
-        // selects it, Survey passing it over; a plain click on one of Survey's makes it the lead, and on another file
-        // selects that file alone, Survey over.
+        // pictures selected; a ⇧-click selects the run's pictures from the anchor, the other files passed over; a
+        // ⌘-click on a file that isn't a picture selects it, Survey passing it over; a plain click on one of Survey's
+        // makes it the lead, and on another file selects that file alone, Survey over.
         @Test func filmstripClicksChangeTheSelectionAndSurveyShowsIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -202,6 +205,11 @@ extension ExplorerWindowlessTests {
             strip.onChoose(try place(pictures[2]), .extend)
             #expect(selected(tab) == Array(pictures[2...4]))
             #expect(viewer.pictures.survey?.paths == Array(pictures[2...4]) && viewer.surveyActivePath == pictures[2])
+            // Past the text between 2.jpg and 3.jpg: its pictures, the text passed over, as ⇧→ passes it.
+            strip.onChoose(try place(pictures[0]), .extend)
+            #expect(selected(tab) == Array(pictures[0...4]))
+            strip.onChoose(try place(pictures[2]), .extend)
+            #expect(selected(tab) == Array(pictures[2...4]))
             strip.onChoose(try place(text), .toggle)
             #expect(selected(tab).contains(text) && viewer.pictures.survey?.paths.count == 3)
             #expect(tab.activePane.content.selection.leadPath == pictures[2], "the active picture still leads")
@@ -245,8 +253,7 @@ extension ExplorerWindowlessTests {
             strip.onChoose(try place(pictures[1]), .toggle)
             #expect(selected(tab) == [pictures[1], pictures[5]])
             try shiftArrow(right: true, in: tab)
-            let text = real(harness, "2b.txt")
-            #expect(selected(tab) == [pictures[1], text, pictures[2], pictures[5]])
+            #expect(selected(tab) == [pictures[1], pictures[2], pictures[5]], "the text between passed over")
         }
 
         // Return over a picture shown alone does nothing (the owner, 2026-12-04): no rename, no file opened, the picture
