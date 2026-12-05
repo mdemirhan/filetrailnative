@@ -280,24 +280,17 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
         // The file is read outside Swift's shared pool, as its disk may have stopped answering; Quick Look answers in
         // its own time. A file in iCloud only isn't read by ImageIO, which would download it: Quick Look has the
         // system's preview of it.
-        let (url, showsPicture, imagePixels) = await BlockingWork.run {
+        let (url, showsPicture, readsImage) = await BlockingWork.run {
             let url = DiskPath(path).fileURL()
-            let showsPicture = Self.showsPicture(url)
-            let readsPixels = showsPicture && !Self.isInCloudOnly(path)
-            return (url, showsPicture, readsPixels ? Self.imagePixels(url, side: side) : nil)
+            let (showsPicture, isImage) = Self.pictureKind(url)
+            return (url, showsPicture, isImage && !Self.isInCloudOnly(path))
         }
-        var image: CGImage?
-        if let pixels = imagePixels {
-            image = await Self.imagePicture(
-                side: side, pixels: pixels, limits: Self.pictureLimits,
-                request: { await Self.quickLookImage(url, side: $0, iconMode: false) },
-                decode: { await Self.decodes.run { Self.decodedImage(url, side: side) } })
-        }
-        if image == nil, !Task.isCancelled {
-            image = await Self.largestPicture(
-                side: side, limits: showsPicture ? Self.pictureLimits : Self.iconLimits
-            ) { await Self.quickLookImage(url, side: $0, iconMode: !showsPicture) }
-        }
+        let image = await Self.picture(
+            side: side, showsPicture: showsPicture, readsImage: readsImage,
+            limits: (pictures: Self.pictureLimits, icons: Self.iconLimits),
+            imagePixels: { await BlockingWork.run { Self.imagePixels(url, side: side) } },
+            request: { await Self.quickLookImage(url, side: $0, iconMode: $1) },
+            decode: { await Self.decodes.run { Self.decodedImage(url, side: side) } })
         guard let image, !Task.isCancelled, let kept = Self.eightBitImage(image) else { return nil }
         let opaque = Self.isOpaque(kept)
         return ThumbnailPicture(
@@ -355,6 +348,37 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
             try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: asked).cgImage
         } onCancel: {
             QLThumbnailGenerator.shared.cancel(asked)
+        }
+    }
+
+    /// The picture of a file in a square of `side`: an image's (`readsImage`) from Quick Look or ImageIO as
+    /// `imagePicture` chooses, and anything else's (a video, a sound, a document, an image in iCloud only), or an
+    /// image's ImageIO doesn't read (a drawing), the largest Quick Look gives (`largestPicture`), as a picture where
+    /// `showsPicture` and as an icon otherwise. `request` asks Quick Look at a
+    /// size, as an icon or not; `decode` reads the image by ImageIO.
+    ///
+    /// Up to `alwaysGivenSide` Quick Look refuses no picture for its size, so the image's pixels choose nothing there:
+    /// the file isn't opened for them (for a RAW that would have macOS's RAW decoder set it up, for every icon drawn).
+    /// It is asked of Quick Look, and refused, read by ImageIO; read by neither, it has no picture, as the search, which
+    /// asks nothing more at such a size, would find. Past it, its pixels are read (`imagePixels`) to choose.
+    static func picture(
+        side: Int, showsPicture: Bool, readsImage: Bool, limits: (pictures: QuickLookLimits, icons: QuickLookLimits),
+        imagePixels: () async -> Int?, request: (_ side: Int, _ iconMode: Bool) async -> CGImage?,
+        decode: () async -> CGImage?
+    ) async -> CGImage? {
+        if readsImage {
+            let small = side <= alwaysGivenSide
+            // As many as a square of `side`: never more than a picture never refused for its size.
+            if let pixels = small ? side * side : await imagePixels() {
+                let image = await imagePicture(
+                    side: side, pixels: pixels, limits: limits.pictures, request: { await request($0, false) },
+                    decode: decode)
+                if image != nil || small || Task.isCancelled { return image }
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        return await largestPicture(side: side, limits: showsPicture ? limits.pictures : limits.icons) {
+            await request($0, !showsPicture)
         }
     }
 
@@ -479,12 +503,17 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
 
     /// Whether the file is a picture or a video, whose preview is the content itself. A symlink counts as
     /// what it points to.
-    static func showsPicture(_ url: URL) -> Bool {
+    static func showsPicture(_ url: URL) -> Bool { pictureKind(url).showsPicture }
+
+    /// Whether the file is a picture or a video (`showsPicture`), and whether it is one ImageIO may read: an image,
+    /// or a file of no known type; a video or a sound isn't. A symlink counts as what it points to.
+    static func pictureKind(_ url: URL) -> (showsPicture: Bool, isImage: Bool) {
         let target = url.resolvingSymlinksInPath()
         guard let type = try? target.resourceValues(forKeys: [.contentTypeKey]).contentType else {
-            return true
+            return (true, true)
         }
-        return type.conforms(to: .image) || type.conforms(to: .audiovisualContent)
+        let isImage = type.conforms(to: .image)
+        return (isImage || type.conforms(to: .audiovisualContent), isImage)
     }
 
     /// The longer side of the copy `isOpaque` looks at.

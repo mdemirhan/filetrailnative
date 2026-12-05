@@ -277,6 +277,127 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         #expect(photo.asked.count == 2)
     }
 
+    /// What `QuickLookThumbnailRenderer.picture` asked of the file: Quick Look at which sizes (as an icon or not),
+    /// whether ImageIO read its pixels, and whether ImageIO decoded it.
+    private final class Asked: @unchecked Sendable {
+        var quickLook: [(side: Int, iconMode: Bool)] = []
+        var pixels = 0
+        var decodes = 0
+    }
+
+    /// `QuickLookThumbnailRenderer.picture` with Quick Look giving a picture where `gives` says, ImageIO reading
+    /// `pixels` and decoding `decoded`, each ask noted in `asked`.
+    private func picture(
+        side: Int, showsPicture: Bool = true, readsImage: Bool = true, pixels: Int? = 4000 * 3000,
+        decoded: CGImage? = nil, limits: (pictures: QuickLookLimits, icons: QuickLookLimits) = (.init(), .init()),
+        gives: @escaping (Int) -> Bool, _ asked: Asked
+    ) async -> CGImage? {
+        let photo = Budget(width: 4000, height: 3000, limit: .max)
+        return await QuickLookThumbnailRenderer.picture(
+            side: side, showsPicture: showsPicture, readsImage: readsImage, limits: limits,
+            imagePixels: {
+                asked.pixels += 1
+                return pixels
+            },
+            request: { side, iconMode in
+                asked.quickLook.append((side, iconMode))
+                return gives(side) ? photo.picture(side) : nil
+            },
+            decode: {
+                asked.decodes += 1
+                return decoded
+            })
+    }
+
+    // At an icon's size and up to one Quick Look never refuses for its size, an image isn't opened for its pixels,
+    // which would choose nothing there (a RAW's would have macOS's RAW decoder set it up for every icon): Quick Look
+    // is asked once, and gives.
+    @Test func atAnIconsSizeAnImageIsntOpenedForItsPixels() async throws {
+        for side in [16, 256, 512, QuickLookThumbnailRenderer.alwaysGivenSide] {
+            let asked = Asked()
+            let image = await picture(side: side, gives: { _ in true }, asked)
+            #expect(image?.width == side)
+            #expect(asked.pixels == 0 && asked.decodes == 0)
+            #expect(asked.quickLook.map(\.side) == [side] && asked.quickLook.allSatisfy { !$0.iconMode })
+        }
+    }
+
+    // At an icon's size, an image Quick Look refuses is read by ImageIO, and one neither reads (a video Quick Look
+    // has no frame of, a file that isn't what its name says) has no picture: Quick Look isn't asked again at a size it
+    // never refuses for its size.
+    @Test func atAnIconsSizeARefusedImageIsReadByImageIOOrHasNone() async throws {
+        let decoded = try #require(Budget(width: 4, height: 3, limit: .max).picture(4))
+        let read = Asked()
+        #expect(await picture(side: 256, decoded: decoded, gives: { _ in false }, read) === decoded)
+        #expect(read.quickLook.map(\.side) == [256] && read.decodes == 1 && read.pixels == 0)
+
+        let unread = Asked()
+        #expect(await picture(side: 256, decoded: nil, gives: { _ in false }, unread) == nil)
+        #expect(unread.quickLook.map(\.side) == [256] && unread.decodes == 1 && unread.pixels == 0)
+    }
+
+    // Past the size Quick Look never refuses, an image's pixels are read to choose between Quick Look and ImageIO, as
+    // ever; one ImageIO doesn't read (no pixels) has the largest picture Quick Look gives.
+    @Test func pastAnIconsSizeAnImagesPixelsChoose() async throws {
+        let side = 4096
+        let limits = (pictures: QuickLookLimits(), icons: QuickLookLimits())
+        let given = Asked()
+        #expect(await picture(side: side, limits: limits, gives: { _ in true }, given)?.width == side)
+        #expect(given.pixels == 1 && given.decodes == 0 && given.quickLook.map(\.side) == [side])
+        // What Quick Look gave is a picture's, not an icon's.
+        #expect(limits.pictures.given == 4096 * 3072 && limits.icons.given == 0)
+
+        // From the first size past it.
+        let first = Asked()
+        let firstSide = QuickLookThumbnailRenderer.alwaysGivenSide + 1
+        #expect(await picture(side: firstSide, gives: { _ in true }, first)?.width == firstSide)
+        #expect(first.pixels == 1 && first.quickLook.map(\.side) == [firstSide])
+
+        let decoded = try #require(Budget(width: 4, height: 3, limit: .max).picture(4))
+        let refused = Asked()
+        let limit = QuickLookThumbnailRenderer.alwaysGivenSide
+        #expect(await picture(side: side, decoded: decoded, gives: { $0 <= limit }, refused) === decoded)
+        #expect(refused.pixels == 1 && refused.decodes == 1 && refused.quickLook.map(\.side) == [side, limit])
+
+        // An image ImageIO reads the size of but can't decode, refused there, has the largest picture Quick Look gives.
+        let undecoded = Asked()
+        let searched = await picture(side: side, decoded: nil, gives: { $0 <= 2048 }, undecoded)
+        #expect(searched?.width ?? 0 >= 2048 - QuickLookThumbnailRenderer.searchStep)
+        #expect(undecoded.pixels == 1 && undecoded.decodes == 1 && undecoded.quickLook.count > 3)
+
+        let video = Asked()
+        let image = await picture(side: side, pixels: nil, gives: { $0 <= 2048 }, video)
+        #expect(image?.width ?? 0 >= 2048 - QuickLookThumbnailRenderer.searchStep)
+        #expect(video.pixels == 1 && video.decodes == 0)
+        #expect(video.quickLook.prefix(2).map(\.side) == [side, limit] && video.quickLook.allSatisfy { !$0.iconMode })
+    }
+
+    // A file ImageIO isn't to read (an image in iCloud only, which reading would download, a video, a sound) is never
+    // opened, at any size: Quick Look alone draws it. A file that isn't a picture is asked of Quick Look as an icon.
+    @Test func aFileImageIOIsntToReadIsLeftToQuickLook() async throws {
+        for side in [256, 4096] {
+            let cloud = Asked()
+            #expect(await picture(side: side, readsImage: false, gives: { _ in true }, cloud)?.width == side)
+            #expect(cloud.pixels == 0 && cloud.decodes == 0 && cloud.quickLook.map(\.side) == [side])
+            #expect(cloud.quickLook.allSatisfy { !$0.iconMode })
+
+            let document = Asked()
+            let limits = (pictures: QuickLookLimits(), icons: QuickLookLimits())
+            _ = await picture(
+                side: side, showsPicture: false, readsImage: false, limits: limits, gives: { _ in true }, document)
+            #expect(document.pixels == 0 && document.decodes == 0)
+            #expect(document.quickLook.map(\.side) == [side] && document.quickLook.allSatisfy(\.iconMode))
+            // What Quick Look gave is an icon's, which says nothing of the pictures' limit.
+            #expect(limits.icons.given > 0 && limits.pictures.given == 0)
+
+            // A video or a sound isn't one ImageIO reads: Quick Look alone draws it, as a picture.
+            let video = Asked()
+            #expect(await picture(side: side, readsImage: false, gives: { _ in false }, video) == nil)
+            #expect(video.pixels == 0 && video.decodes == 0 && video.quickLook.first?.side == side)
+            #expect(video.quickLook.allSatisfy { !$0.iconMode })
+        }
+    }
+
     /// An image of one color, 400 by 300 pixels, of `bits` a color (floating-point at 32), written to `file`.
     private static func writeDeepImage(
         _ file: URL, type: UTType, bits: Int, space: CGColorSpace, alpha: Bool = true
@@ -439,6 +560,11 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             // A symlink counts as what it points to.
             #expect(QuickLookThumbnailRenderer.showsPicture(link))
             #expect(!QuickLookThumbnailRenderer.showsPicture(directory.url))
+            // Of those, an image is one ImageIO may read; a video isn't, and is left to Quick Look.
+            #expect(QuickLookThumbnailRenderer.pictureKind(image) == (true, true))
+            #expect(QuickLookThumbnailRenderer.pictureKind(link) == (true, true))
+            #expect(QuickLookThumbnailRenderer.pictureKind(movie) == (true, false))
+            #expect(QuickLookThumbnailRenderer.pictureKind(text) == (false, false))
         }
     }
 
