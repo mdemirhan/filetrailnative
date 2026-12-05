@@ -116,7 +116,7 @@ extension ExplorerWindowlessTests {
             for command in [AppCommand.togglePreviewLayout, .previewCaptionName, .previewCaptionsUnder] {
                 #expect(tab.menuState.disabledCommands.contains(command))
             }
-            // The background is a preview view's: dimmed too, until a file shown borrows Preview Grid's.
+            // The background is a preview view's, or the Viewer's: dimmed in the other views too.
             #expect(tab.menuState.disabledCommands.contains(.pictureBackgroundBlack))
             await harness.close()
         }

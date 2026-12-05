@@ -548,7 +548,7 @@ extension MainWindowController {
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
             self.moveCompare(move, in: pane)
         }
-        // Survey's captions are the pane's preview view's (Preview Grid's from the other views), as its background is.
+        // Survey's captions are Preview Grid's, as the pane keeps them (the results' own over search results).
         viewer.surveyCaptions = { [weak pane] in
             let look = pane?.content.previewLook ?? PreviewLook(caption: .name)
             return (look.caption, look.captionPlace)
@@ -898,7 +898,7 @@ extension MainWindowController {
     private func restoreViewerView(_ saved: ViewerPreference, in pane: BrowserPane) {
         if pane.shownViewMode != .viewer {
             pane.viewBeforeViewer = saved.before ?? pane.shownViewMode
-            pane.showViewerPassing(borrowing: true)
+            pane.showViewerPassing()
         } else if let before = saved.before {
             pane.viewBeforeViewer = before
         }

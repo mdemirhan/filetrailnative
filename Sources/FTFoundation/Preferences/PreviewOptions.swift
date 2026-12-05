@@ -134,8 +134,7 @@ public enum PreviewCaptionPlace: String, Codable, CaseIterable, Sendable, Hashab
 public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
     public var caption: PreviewCaption
     public var captionPlace: PreviewCaptionPlace
-    /// What is behind the view's pictures, and behind the viewer's while the pane is in this view (or, in the other
-    /// views, Preview Grid's).
+    /// What is behind the view's pictures; the Viewer has its own (`AppPreferences.viewerBackground`).
     public var background: PictureBackground
 
     public init(

@@ -653,7 +653,7 @@ extension HelpContent {
                             label: "Background",
                             description:
                                 "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The Viewer has its "
-                                + "own; a look with Space over a preview view shows that view’s."
+                                + "own, a look with Space too."
                         ),
                         HelpRow(
                             label: "Marks",
@@ -1406,7 +1406,7 @@ extension HelpContent {
             group: .views, .command(.sidecarsAsFiles), "Show a picture’s sidecar files, such as its XMP, as items"),
         HelpShortcutItem(
             group: .views, .command(.sidecarsFolded),
-            "In the preview views, fold sidecar files into their pictures, which go with them"),
+            "In previews and the Viewer, fold sidecars into pictures, which go with them"),
         HelpShortcutItem(
             group: .search, .command(.toggleFilterBar),
             "Show or hide the filter bar: names, tags, category, date, extension"),

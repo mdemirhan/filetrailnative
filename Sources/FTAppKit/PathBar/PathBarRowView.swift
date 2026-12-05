@@ -15,7 +15,8 @@ final class PathBarRowView: NSView {
     private let backdrop = ContentBackdrop()
     let status = TextBoxField(labelWithString: "")
     /// While the Viewer view shows a file: the file's line, language and format in place of the folder's path,
-    /// its count and its size, the bar's room going to what is said of the file.
+    /// its count and its size, the bar's room going to what is said of the file, but for the folder view's symbol at
+    /// the right end, as in every view (the owner, 2026-12-05: a change made in the Viewer is the folder's view's).
     var fileStatus: String? {
         didSet {
             guard fileStatus != oldValue else { return }
@@ -27,7 +28,7 @@ final class PathBarRowView: NSView {
             sizeSlider.isHidden = showsFile || !showsSizeSlider || isEditing
             previewOptions.isHidden = showsFile || previewLook == nil || isEditing
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
-            folderViewButton.isHidden = showsFile || folderViewMark == nil || isEditing
+            folderViewButton.isHidden = folderViewMark == nil || isEditing
             fileStatusLabel.isHidden = !showsFile
             fileStatusLabel.stringValue = fileStatus ?? ""
             needsLayout = true
@@ -562,19 +563,28 @@ final class PathBarRowView: NSView {
         super.layout()
         let left = Self.paddingInline
         if fileStatus != nil {
-            // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file.
+            // Whatever showed them again meanwhile, the folder's path and its controls stay hidden under a file; the
+            // folder view's symbol keeps the right end.
             for view in [
-                pathBar, status, sizeSlider, sizeLabel, previewOptions, folderViewButton, editor,
+                pathBar, status, sizeSlider, sizeLabel, previewOptions, editor,
             ] + afterStatus
                 as [NSView]
             {
                 view.isHidden = true
             }
+            var right = bounds.width - left
+            folderViewButton.isHidden = folderViewMark == nil
+            if folderViewMark != nil {
+                right -= Self.folderViewWidth
+                folderViewButton.frame = NSRect(
+                    x: right, y: 1 + ((bounds.height - 1 - Self.folderViewWidth) / 2), width: Self.folderViewWidth,
+                    height: Self.folderViewWidth)
+                right -= InfoMetrics.pathRowGap
+            }
             fileStatusLabel.isHidden = false
             let height = lineBox(fileStatusLabel.font)
             fileStatusLabel.frame = NSRect(
-                x: left, y: 1 + ((bounds.height - 1 - height) / 2), width: max(0, bounds.width - left * 2),
-                height: height)
+                x: left, y: 1 + ((bounds.height - 1 - height) / 2), width: max(0, right - left), height: height)
             fileStatusLabel.textColor = ChromeColors.color(infoTheme.palette.textSecondary)
             backdrop.frame = NSRect(x: 0, y: 1, width: bounds.width, height: max(0, bounds.height - 1))
             needsDisplay = true

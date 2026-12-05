@@ -316,8 +316,8 @@ final class FolderViewPopover {
 
         let current = pane.shownKeeps
         let keeps = view?.shown ?? FolderViewKeeps()
-        // The folder's view: under a passing look, the view Esc goes back to, whose look a look over a preview view
-        // shows, and which Save keeps.
+        // The folder's view: under a passing look, the view Esc goes back to and Save keeps. The look itself shows the
+        // Viewer row's lines.
         let mode = pane.carriedMode
         var rows: [NSView] = []
         for setting in Self.settings(for: mode) {

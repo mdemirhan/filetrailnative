@@ -301,7 +301,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     }
 
     /// The Viewer's own look, kept together under its checkbox as a folder's view keeps it: the background behind its
-    /// pictures and how its strip shows sidecar files. A passing look over a preview view shows that view's.
+    /// pictures and how its strip shows sidecar files, a passing look's too.
     private lazy var viewerBackgroundPopUp = popUp(
         PictureBackground.allCases.map(\.title), label: "Viewer Background", id: "viewerBackground"
     ) { [weak self] index in

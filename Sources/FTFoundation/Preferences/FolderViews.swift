@@ -20,8 +20,8 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
 }
 
 /// The Viewer's own, which a folder's view and a tab view keep: the background behind its pictures and how its strip
-/// shows sidecar files, which a passing look over a preview view takes from that view instead; and, kept by a folder's
-/// view with them, Read or Edit and the picture tools. A tab view keeps those two on rows of its own
+/// shows sidecar files, a passing look's as well; and, kept by a folder's view with them, Read or Edit and the picture
+/// tools. A tab view keeps those two on rows of its own
 /// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`), and leaves them out here.
 public struct ViewerKeeps: Codable, Equatable, Sendable {
     public var background: PictureBackground

@@ -198,8 +198,6 @@ extension BrowserPane {
 
     /// The content shows the folder's view over what the pane carries: the view, the order, the columns and sizes.
     func showFolderView() {
-        // The look's source first, so the columns and the view that follow fold once.
-        syncViewerLook()
         content.setView(
             sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
             includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)
@@ -235,10 +233,6 @@ extension BrowserPane {
 
     /// What the status bar's symbol and the menus show of the folder's view changed.
     func folderViewChanged() {
-        // The view under a passing look may be another now, whose look the Viewer shows; a look that ended and left the
-        // Viewer on screen (chosen) is drawn as it now is.
-        syncViewerLook()
-        content.settleViewerLook()
         syncViewerSettings()
         let bar = content.contentShell.pathBarRow
         if searchStore?.showsResults == true || folderLetGo {

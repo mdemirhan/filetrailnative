@@ -250,9 +250,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
         }
 
-        // A passing look over a preview view shows that view's background and sidecar choice, and the commands change
-        // that view's; the Viewer chosen (⌘6) shows its own again, and a look over Icons too.
-        @Test func aPassingLookOverAPreviewViewShowsItsLook() async throws {
+        // A passing look shows the Viewer's own background and sidecar choice whatever view it is over, and the
+        // commands change the Viewer's: the preview view under it keeps its own, as Esc shows; ⌘6 shows the same.
+        @Test func aPassingLookShowsTheViewersOwnLook() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try "<x/>".write(to: harness.folder.appending("p1.xmp"), atomically: true, encoding: .utf8)
@@ -267,36 +267,68 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(pane.viewerIsPassing && pane.content.mode == .viewer)
-            #expect(pane.content.pictureBackground == .black && viewer.pictureBackground == .black)
-            #expect(pane.content.foldsSidecars && !pane.content.entryPaths.contains(real(harness, "p1.xmp")))
-            // Grey over the look is Preview Grid's; the Viewer's own stays as it was.
-            tab.perform(.pictureBackgroundNeutralGrey)
-            #expect(pane.content.columnState.previewLooks.grid.background == .neutralGrey)
-            #expect(viewer.pictureBackground == .neutralGrey && tab.preferences.viewerBackground == .window)
-            // Sidecar Files over the look is Preview Grid's too.
-            tab.perform(.sidecarsAsFiles)
+            // The Viewer's own: Window, and sidecars as files, not Preview Grid's black and folded.
+            #expect(pane.content.pictureBackground == .window && viewer.pictureBackground == .window)
             #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
-            #expect(pane.content.columnState.previewSidecars.grid == .files && tab.preferences.viewerSidecars == .files)
+            #expect(!pane.content.foldsSidecars)
+            // Grey over the look is the Viewer's; Preview Grid's stays black.
+            tab.perform(.pictureBackgroundNeutralGrey)
+            #expect(viewer.pictureBackground == .neutralGrey && tab.preferences.viewerBackground == .neutralGrey)
+            #expect(pane.content.columnState.previewLooks.grid.background == .black)
+            // Sidecar Files over the look is the Viewer's too.
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
-            #expect(pane.content.columnState.previewSidecars.grid == .fold)
-            // Esc: Preview Grid again, as it was left, folded on grey.
+            #expect(tab.preferences.viewerSidecars == .fold && pane.content.columnState.previewSidecars.grid == .fold)
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(tab.preferences.viewerSidecars == .files && pane.content.columnState.previewSidecars.grid == .fold)
+            // Esc: Preview Grid as it was left, black and folded.
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.mode == .previewGrid && pane.content.foldsSidecars)
-            #expect(pane.content.pictureBackground == .neutralGrey)
-            #expect(!pane.content.entryPaths.contains(real(harness, "p1.xmp")))
+            #expect(pane.content.pictureBackground == .black)
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            // ⌘6 chooses the Viewer: the same look as the look had.
             pane.content.select(paths: [real(harness, "p1.jpg")])
-            #expect(tab.viewFile())
-            // ⌘6 chooses the Viewer: its own look, Window and sidecars as files.
             tab.perform(.viewAsViewer)
-            #expect(!pane.viewerIsPassing && pane.content.pictureBackground == .window)
+            #expect(!pane.viewerIsPassing && pane.content.pictureBackground == .neutralGrey)
             #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
-            #expect(await tab.closeViewer(in: pane))
-            // A look over Icons, which has no look of its own to lend: the Viewer's.
-            tab.perform(.viewAsIcons)
+        }
+
+        // The status bar keeps the folder view's symbol at its right end while the Viewer shows a file, in a passing
+        // look as with ⌘6, with the dot once a change made in the Viewer is the folder's view's, unsaved.
+        @Test func theStatusBarShowsTheFolderViewInTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let bar = pane.content.contentShell.pathBarRow
+            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerKeeps(background: .window, sidecars: .files) }
+            tab.perform(.updateFolderView)
+            #expect(bar.folderViewMark?.changed == false)
+            tab.perform(.viewAsPreviewGrid)
             pane.content.select(paths: [real(harness, "p1.jpg")])
             #expect(tab.viewFile())
-            #expect(pane.viewerIsPassing && pane.content.pictureBackground == .window)
+            #expect(pane.viewerIsPassing)
+            #expect(await waitUntil { bar.fileStatus != nil })
+            bar.needsLayout = true
+            bar.layoutSubtreeIfNeeded()
+            #expect(!bar.folderViewButton.isHidden)
+            #expect(abs(bar.folderViewButton.frame.maxX - (bar.bounds.width - PathBarRowView.paddingInline)) < 0.5)
+            #expect(bar.pathBar.isHidden && bar.status.isHidden)
+            // The file's text has the rest of the bar, short of the symbol.
+            let text = try #require(bar.subviews.first { $0.accessibilityIdentifier() == "pathBarRow.fileStatus" })
+            #expect(!text.isHidden && text.frame.width > 0 && text.frame.maxX <= bar.folderViewButton.frame.minX)
+            // Black in the look is the folder's view's, unsaved: the dot.
+            tab.perform(.pictureBackgroundBlack)
+            #expect(pane.folderView?.shown.viewer?.background == .black)
+            #expect(bar.folderViewMark?.changed == true && !bar.folderViewButton.isHidden)
+            // ⌘6: the same.
+            tab.perform(.viewAsViewer)
+            #expect(!pane.viewerIsPassing && bar.fileStatus != nil)
+            bar.needsLayout = true
+            bar.layoutSubtreeIfNeeded()
+            #expect(!bar.folderViewButton.isHidden && bar.folderViewMark?.changed == true)
+            #expect(abs(bar.folderViewButton.frame.maxX - (bar.bounds.width - PathBarRowView.paddingInline)) < 0.5)
         }
 
         // A folder's view keeps the Viewer's background and sidecars whatever view it shows in: the Viewer shows them
@@ -411,8 +443,8 @@ extension ExplorerWindowlessTests {
         }
 
         // Folder View Options over a passing look shows the folder's view under it, which Save keeps and Esc goes back
-        // to: over Preview Grid, its size, captions, background and sidecars; and the Viewer's own lines, Read or Edit
-        // and Picture Tools among them.
+        // to: over Preview Grid, its size, captions, background and sidecars; and the Viewer row, whose lines are what
+        // the look shows.
         @Test func folderViewOptionsOverALookShowTheViewUnderIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

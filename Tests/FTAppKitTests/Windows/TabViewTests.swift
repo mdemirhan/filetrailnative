@@ -196,9 +196,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A tab view that opens the Viewer over Preview Grid shows the Look it keeps: the look it makes is the tab
-        // view's, not one begun with Space, which would show Preview Grid's.
-        @Test func aTabViewOpeningTheViewerOverAPreviewViewShowsItsLook() async throws {
+        // A tab view that opens the Viewer over Preview Grid shows the Look it keeps, which it gave the pane as the
+        // Viewer's own; Preview Grid keeps its own.
+        @Test func aTabViewOpeningTheViewerShowsTheLookItKeeps() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let pane = tab.activePane

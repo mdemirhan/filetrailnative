@@ -2390,16 +2390,15 @@ extension MainWindowController: ExplorerWindowHandle {
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            // The Viewer view's own; a passing look over a preview view changes that view's, below.
-            if content.usesViewerOwnLook {
+            // The Viewer view's own.
+            if content.mode == .viewer {
                 var look = content.previewLook
                 look.background = content.pictureBackground
                 PreviewLook.apply(command, to: &look)
                 content.viewerBackgroundChanged(look.background)
                 return
             }
-            // The preview view's own, kept with its captions: on screen, under a passing look, or Preview Grid's from
-            // the other views.
+            // The preview view's own, kept with its captions: on screen, or Preview Grid's from the other views.
             var look = content.previewLook
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)

@@ -34,6 +34,9 @@ final class AnchoredPopover {
     /// `above`: over the anchor rather than under it (one at the foot of the window, as the status bar's).
     func show(from anchor: NSView, in window: NSWindow, above: Bool = false) {
         guard window.isVisible else { return }
+        // The window's look, not the anchor's: the status bar under a picture on grey or black is dark in the light
+        // theme, and turns back as the background is changed in the popover.
+        popover.appearance = window.effectiveAppearance
         if anchor.window === window, !anchor.isHiddenOrHasHiddenAncestor {
             let under: NSRectEdge = anchor.isFlipped ? .maxY : .minY
             let over: NSRectEdge = anchor.isFlipped ? .minY : .maxY

@@ -17,6 +17,7 @@
         "theme": "dark",
         "accent": "#007aff",
         "viewMode": "icons",
+        "viewerBackground": "black",
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
