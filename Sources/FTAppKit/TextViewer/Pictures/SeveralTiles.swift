@@ -67,8 +67,21 @@ final class ItemTileView: NSView {
         image.image = icon
         guard wantsPreview, source == nil else { return }
         source = (kind, store)
+        previewSource = source
         ask(pixelSize)
     }
+
+    /// Its file changed on disk (another app saved it): its preview is checked against it and asked for again, the
+    /// one shown kept until the new one comes; one that had none may have one now.
+    func fileChanged() {
+        guard let made = previewSource, asked > 0 else { return }
+        source = made
+        made.store.markChanged([DiskPath(path)])
+        ask(asked)
+    }
+
+    /// What it draws now, for a test.
+    var picture: NSImage? { image.image }
 
     /// Its place was laid out to want a preview `pixelSize` across: one made smaller is asked for again at it, the one
     /// made before shown meanwhile, as a picture's place growing makes it again.
@@ -79,6 +92,8 @@ final class ItemTileView: NSView {
 
     /// Where its preview comes from; nil for an item with none.
     private var source: (kind: IconEntryKind, store: ThumbnailStore)?
+    /// Where its preview was first asked of, kept where none could be made, for when its file changes.
+    private var previewSource: (kind: IconEntryKind, store: ThumbnailStore)?
     /// The size the preview was last asked for at.
     private var asked = 0
     /// The preview's clear margin being found, off the main thread.

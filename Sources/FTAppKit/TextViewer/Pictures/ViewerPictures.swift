@@ -1100,6 +1100,8 @@ final class ViewerPictures {
             guard let path = slot.path, changed.contains(DiskPath(path)) else { continue }
             slot.readAgain()
         }
+        // The previews of the other items shown together (a document, a movie) whose files changed.
+        for tile in tilesShown where changed.contains(DiskPath(tile.path)) { tile.fileChanged() }
     }
 
     /// Whether Zoom to 25%, 50% or 200% would change the picture Z zooms among those shown together.

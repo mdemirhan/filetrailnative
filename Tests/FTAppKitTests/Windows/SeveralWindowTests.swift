@@ -341,6 +341,25 @@ extension ExplorerWindowlessTests {
             #expect(slots.allSatisfy { $0.versions.headerTried && $0.header != nil }, "their shapes and stars kept")
         }
 
+        // A document shown with pictures that another app saves has its preview made again, the one shown kept until
+        // the new one comes: not the file as it was until it leaves the page.
+        @Test func aDocumentEditedOnDiskShowsItsNewPreview() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 1, others: ["words.txt"])
+            let words = real(harness, "words.txt")
+            let viewer = try await show(pictures + [words], in: tab)
+            let tile = try #require(viewer.pictures.tilesShown.first)
+            #expect(await waitUntil(timeout: .seconds(60)) { tile.layoutItem != .icon(side: SeveralLayout.iconSide) })
+            let before = tile.picture
+            let lines = (1...40).map { "A longer text, line \($0), not as it was" }.joined(separator: "\n")
+            try lines.write(toFile: words, atomically: false, encoding: .utf8)
+            // As the folder's watcher tells of it: the listing kept is forgotten, and the folder read again.
+            tab.services.directoryService.cache.forgetFolderListings(NodePath.dirname(words), changedPaths: [words])
+            tab.activePane.reload(changedPaths: [words])
+            #expect(await waitUntil(timeout: .seconds(60)) { tile.picture != nil && tile.picture !== before })
+        }
+
         // A picture shown with others read again (its sidecar changed): its shape and stars stay until it is read anew,
         // so its place doesn't fall back to a square for a moment.
         @Test func aPictureReadAgainKeepsItsShapeMeanwhile() async throws {
