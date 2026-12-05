@@ -50,16 +50,16 @@ final class FilmstripView: NSView {
     static let border: CGFloat = 1
     static let height: CGFloat = border + padding + place + padding
 
-    /// Where the tags go on `drawn`, what a place draws: its top right corner, on a dark backdrop, as Preview Grid
-    /// puts them. `count` tags.
-    static func tagBackdrop(on drawn: NSRect, count: Int) -> NSRect {
+    /// Where `count` tags go in `place`: its top right corner, on a dark backdrop, whatever the place draws, so the
+    /// tags along the strip line up, as a file's icon fills its place and a picture may not.
+    static func tagBackdrop(in place: NSRect, count: Int) -> NSRect {
         let width = TagDotsView.width(count: count) + tagPadding * 2
         let height = TagDotsView.diameter + tagPadding * 2
-        return NSRect(x: drawn.maxX - tagInset - width, y: drawn.minY + tagInset, width: width, height: height)
+        return NSRect(x: place.maxX - tagInset - width, y: place.minY + tagInset, width: width, height: height)
     }
 
-    /// Between the tags' backdrop and the corner of what is drawn.
-    static let tagInset: CGFloat = 3
+    /// Between the tags' backdrop and the place's corner.
+    static let tagInset: CGFloat = 6
     /// Between the tags and the edge of their backdrop.
     static let tagPadding: CGFloat = 3
 
@@ -487,13 +487,13 @@ private final class FilmstripStrip: NSView {
                 edge.stroke()
             }
             let tagColors = tags[index] ?? item.tagColors
-            // On the picture's corner, as Preview Grid's. The dots are round, so drawn in the flipped strip they look
-            // as they would upright.
+            // On the place's corner, whatever it draws. The dots are round, so drawn in the flipped strip they look as
+            // they would upright.
             if !tagColors.isEmpty,
                 let dots = TagDotsView.picture(
                     tagColors, scale: window?.backingScaleFactor ?? 2, appearance: effectiveAppearance)
             {
-                let backdrop = FilmstripView.tagBackdrop(on: drawn, count: tagColors.count)
+                let backdrop = FilmstripView.tagBackdrop(in: place, count: tagColors.count)
                 NSColor.black.withAlphaComponent(0.35).setFill()
                 NSBezierPath(roundedRect: backdrop, xRadius: backdrop.height / 2, yRadius: backdrop.height / 2).fill()
                 let padding = FilmstripView.tagPadding

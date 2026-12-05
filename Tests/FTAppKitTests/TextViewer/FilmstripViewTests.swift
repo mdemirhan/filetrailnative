@@ -24,8 +24,7 @@ import Testing
     }
 
     // A place is drawn whole, inside what the strip shows and clear of the line along its top; its tags go on the
-    // top right corner of what it draws, a wide picture's or a tall one's, as Preview Grid's, and stay in the place
-    // even on a picture narrower than three dots.
+    // place's top right corner whatever it draws, inside it, so the tags along the strip line up.
     @Test func aPlaceAndItsTagsAreNeverCut() {
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
         strip.layoutSubtreeIfNeeded()
@@ -36,17 +35,11 @@ import Testing
         #expect(shown.contains(place), "\(place) in \(shown)")
         // No room kept under the places for anything: as much under them as above.
         #expect(shown.maxY - place.maxY == place.minY - shown.minY, "\(place) in \(shown)")
-        // What a place draws: its picture fitted inside it, 3 points in.
-        let room = place.insetBy(dx: 3, dy: 3)
-        let wide = NSRect(x: room.minX, y: room.midY - 15, width: room.width, height: 30)
-        let tall = NSRect(x: room.midX - 10, y: room.minY, width: 20, height: room.height)
-        for drawn in [wide, tall] {
-            for count in 1...3 {
-                let backdrop = FilmstripView.tagBackdrop(on: drawn, count: count)
-                #expect(place.contains(backdrop), "\(backdrop) in \(place)")
-                #expect(backdrop.maxX == drawn.maxX - FilmstripView.tagInset)
-                #expect(backdrop.minY == drawn.minY + FilmstripView.tagInset)
-            }
+        for count in 1...3 {
+            let backdrop = FilmstripView.tagBackdrop(in: place, count: count)
+            #expect(place.contains(backdrop), "\(backdrop) in \(place)")
+            #expect(backdrop.maxX == place.maxX - FilmstripView.tagInset)
+            #expect(backdrop.minY == place.minY + FilmstripView.tagInset)
         }
     }
 
