@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 struct PreviewItemLook: Equatable {
     /// The picture's room and the caption, in the item's own coordinates (from its top left corner).
     var picture: NSRect
-    /// The whole room the picture is placed in: Preview Grid's square, behind which its selection is drawn.
+    /// The whole room the picture is placed in: Preview Grid's square, as wide as a caption below is.
     var place: NSRect = .zero
     var captionFrame: NSRect?
     var captionPlace: PreviewCaptionPlace
@@ -414,10 +414,9 @@ extension IconItem: ThumbnailItem {}
 
 /// An item of the Previews view. Its place shows the picture's average color at once, kept from the last time its
 /// preview was made, and the picture fades in over it when it comes late; a file with no preview shows its icon. The
-/// selection never tints the picture (the owner, 2026-11-30: a tint put the picture in the wrong colors): in Preview
-/// Grid it is the Icons view's backdrop behind the whole square place, in Preview Rows a ring in the accent on the edge
-/// of the picture with a thin gap of the background inside it, each picture having its own shape there; a caption below
-/// is on the Icons view's pill. The caption goes below what is drawn, in its middle, or on top of a
+/// selection never tints the picture (the owner, 2026-11-30: a tint put the picture in the wrong colors): in both
+/// layouts it is a ring in the accent on the edge of what is drawn, with a thin gap of the background inside it, each
+/// picture having its own shape there; a caption below is on the Icons view's pill. The caption goes below what is drawn, in its middle, or on top of a
 /// picture's foot, as the pane says: a folder, a document or an icon keeps its caption below. The format, the tags and
 /// the clipboard's badge sit on the top corners of what is drawn.
 final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, QuickLookPictureItem, ThumbnailItem {
@@ -427,8 +426,6 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     /// The selection's ring, and the gap between it and what it is around, in the background's color as Photos has it.
     static let ringWidth: CGFloat = 3
     static let ringGap: CGFloat = 2
-    /// How far Preview Grid's selected backdrop reaches past the place on each side: half the gap between places.
-    static let backdropPadding: CGFloat = 3
 
     let root = IconItemRootView()
     /// The average color, or a faint fill while none is known.
@@ -445,24 +442,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     /// The dots' backdrop, so they read over any picture.
     let tagBackdrop = PreviewLayerView()
     let ring = PreviewLayerView()
-    /// The gap between the ring and what it is around, in the background's color.
-    /// The gap inside Preview Rows' ring, and Preview Grid's backdrop behind the place: made the first time the
-    /// item is selected, as most items never are and every view costs as a folder scrolls.
-    private var selectionParts: (gap: PreviewLayerView, backdrop: PreviewLayerView)?
-    var ringGapView: PreviewLayerView? { selectionParts?.gap }
-    var selectedBackdrop: PreviewLayerView? { selectionParts?.backdrop }
-
-    /// Preview Grid's selection behind a picture, as it reads over what is behind the pictures: on the window's own
-    /// background the Icons view's, the text's color faint (dark in the light theme, light in the dark one); over
-    /// neutral grey and black, which are the same in both themes, a light veil, as the text's dark tint would all but
-    /// vanish into them.
-    static func backdropColor(theme: Theme, background: PictureBackground, alpha: Double) -> NSColor {
-        switch background {
-        case .window: NSColor(theme.palette.textPrimary.withAlpha(alpha))
-        case .neutralGrey: NSColor.white.withAlphaComponent(0.24)
-        case .black: NSColor.white.withAlphaComponent(0.2)
-        }
-    }
+    /// The gap between the ring and what it is around, in the background's color: made the first time the item is
+    /// selected, as most items never are and every view costs as a folder scrolls.
+    private(set) var ringGapView: PreviewLayerView?
     /// The pill's colors behind a caption below the picture while the item is selected.
     private var captionSelection: GridSelectionColors?
     let clipboardBadge = ClipboardBadgeView()
@@ -720,35 +702,23 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let theme = host.theme
         let renaming = pane.renamingPath == key
         let selected = pane.isSelected(key) || renaming
-        // Preview Grid: the Icons view's backdrop behind the whole place. Preview Rows: the accent where the pane has
-        // the keyboard in the window in front, grey otherwise, a ring that reads on any picture. Neither over it.
-        let grid = pane.metrics.layout == .grid
+        // A ring on the edge of what is drawn, in the accent where the pane has the keyboard in the window in front,
+        // grey otherwise, that reads on any picture and over any background, with nothing over the picture.
         let focused = pane.paneFocused && !renaming && pane.windowActive
         let color = focused ? NSColor(theme.accent.solid) : NSColor.systemGray
         ring.layer?.borderColor = color.cgColor
-        ring.isHidden = !selected || grid
+        ring.isHidden = !selected
         ring.keep(in: root)
-        if selected, selectionParts == nil {
+        if selected, ringGapView == nil {
             let gap = PreviewLayerView()
             gap.layer?.cornerRadius = max(0, Self.radius - Self.ringWidth)
             gap.layer?.borderWidth = Self.ringGap
-            let backdrop = PreviewLayerView()
-            backdrop.layer?.cornerRadius = CGFloat(pane.style.tileRadius)
-            selectionParts = (gap, backdrop)
+            ringGapView = gap
         }
-        if let (gap, backdrop) = selectionParts {
+        if let gap = ringGapView {
             gap.layer?.borderColor = (pane.backgroundColor ?? NSColor(theme.palette.bgBase)).cgColor
-            gap.isHidden = !selected || grid
+            gap.isHidden = !selected
             gap.keep(in: root)
-            backdrop.layer?.backgroundColor =
-                Self.backdropColor(theme: theme, background: pane.background, alpha: pane.style.selectedTileAlpha)
-                .cgColor
-            backdrop.isHidden = !selected || !grid
-            if backdrop.isHidden {
-                backdrop.removeFromSuperview()
-            } else if backdrop.superview !== root {
-                root.addSubview(backdrop, positioned: .below, relativeTo: placeholder)
-            }
         }
         captionSelection =
             selected && !renaming
@@ -906,11 +876,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         // What is drawn: the selection, the format, the tags and the clipboard's badge go on it.
         let drawn = iconView.isHidden ? shown : icon
         drawnFrame = drawn
-        // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place; Preview
-        // Grid's backdrop behind the whole square room, a little past it.
+        // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place.
         ring.frame = drawn
-        selectionParts?.gap.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
-        selectionParts?.backdrop.frame = look.place.insetBy(dx: -Self.backdropPadding, dy: -Self.backdropPadding)
+        ringGapView?.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
         let inset: CGFloat = drawn.width < 80 ? 3 : 5
         if showsBadge {
             let size = badge.badgeSize

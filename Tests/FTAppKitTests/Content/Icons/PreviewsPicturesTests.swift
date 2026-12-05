@@ -738,59 +738,47 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The selection never tints the picture. In Preview Rows it is a ring in the accent on the picture's edge, a gap
-        // of the background inside it; in Preview Grid the Icons view's backdrop behind the whole square place. A
-        // caption below is on the Icons view's pill, in its text color.
-        @Test func theSelectionIsARingInRowsAndABackdropInGrid() async throws {
+        // The selection never tints the picture. In Preview Rows and Preview Grid alike it is a ring in the accent on
+        // the edge of what is drawn, a gap of the background inside it, all within the place. A caption below is on the
+        // Icons view's pill, in its text color.
+        @Test func theSelectionIsARingOnThePictureInRowsAndGrid() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
             tab.perform(.previewCaptionName)
             tab.content.select(paths: [try path(tab, "a.png")])
+            func expectRing() throws {
+                let selected = try #require(probe.previewItems["a.png"])
+                let other = try #require(probe.previewItems["b.png"])
+                #expect(!selected.ring.isHidden && selected.ring.superview != nil && other.ring.superview == nil)
+                #expect(selected.ring.layer?.borderWidth == PreviewItem.ringWidth)
+                // On the picture's edge, the gap inside it: all within the place, nothing over the picture.
+                #expect(selected.ring.frame == selected.pictureFrame)
+                #expect(selected.ringGapView?.frame == selected.pictureFrame.insetBy(dx: 3, dy: 3))
+                #expect(selected.ringGapView?.isHidden == false)
+                #expect(selected.view.bounds.contains(selected.ring.frame))
+                #expect(selected.caption.pillColor != nil && other.caption.pillColor == nil)
+            }
             probe.layout()
-            var selected = try #require(probe.previewItems["a.png"])
-            var other = try #require(probe.previewItems["b.png"])
-            #expect(!selected.ring.isHidden && selected.ring.superview != nil && other.ring.superview == nil)
-            #expect(selected.ring.layer?.borderWidth == PreviewItem.ringWidth)
-            // On the picture's edge, the gap inside it: all within the place, nothing over the picture.
-            #expect(selected.ring.frame == selected.pictureFrame)
-            #expect(selected.ringGapView?.frame == selected.pictureFrame.insetBy(dx: 3, dy: 3))
-            #expect(selected.selectedBackdrop?.isHidden != false)
-            #expect(selected.view.bounds.contains(selected.ring.frame))
-            #expect(selected.caption.pillColor != nil && other.caption.pillColor == nil)
+            try expectRing()
 
             tab.perform(.viewAsPreviewGrid)
             #expect(
                 await waitUntil {
                     probe.layout()
-                    return probe.previewItems["a.png"]?.selectedBackdrop?.isHidden == false
+                    return probe.previewItems["a.png"].map { !$0.ring.isHidden && $0.ring.frame == $0.pictureFrame }
+                        ?? false
                 })
-            selected = try #require(probe.previewItems["a.png"])
-            other = try #require(probe.previewItems["b.png"])
-            #expect(selected.ring.isHidden && selected.ringGapView?.isHidden != false)
-            let backdrop = try #require(selected.selectedBackdrop)
-            // Behind the whole square place, a little past it, and behind the picture.
-            #expect(backdrop.frame.width == backdrop.frame.height)
-            #expect(backdrop.frame.height > selected.pictureFrame.height + PreviewItem.backdropPadding * 2)
-            #expect(backdrop.frame.contains(selected.pictureFrame))
-            #expect(
-                selected.view.subviews.firstIndex(of: backdrop)! < selected.view.subviews.firstIndex(
-                    of: selected.picture)!)
-            #expect(other.selectedBackdrop?.isHidden != false)
-            #expect(selected.caption.pillColor != nil)
-            // Over the window's own background, the theme's text faint (dark in the light theme); over neutral grey and
-            // black, a light veil that reads on them in either theme.
-            func white(_ view: PreviewLayerView) -> (white: CGFloat, alpha: CGFloat)? {
-                guard let color = view.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB)
-                else { return nil }
-                return ((color.redComponent + color.greenComponent + color.blueComponent) / 3, color.alphaComponent)
-            }
-            let onWindow = try #require(white(backdrop))
-            #expect(onWindow.alpha < 0.2 && (tab.content.theme.isDark ? onWindow.white > 0.5 : onWindow.white < 0.5))
-            for (command, alpha) in [(AppCommand.pictureBackgroundBlack, 0.2), (.pictureBackgroundNeutralGrey, 0.24)] {
+            try expectRing()
+            // Over neutral grey and black too, the gap in the background's color.
+            for (command, background) in [
+                (AppCommand.pictureBackgroundBlack, PictureBackground.black),
+                (.pictureBackgroundNeutralGrey, .neutralGrey),
+            ] {
                 tab.perform(command)
                 probe.layout()
-                let veil = try #require(probe.previewItems["a.png"]?.selectedBackdrop.flatMap(white))
-                #expect(veil.white > 0.99 && abs(veil.alpha - alpha) < 0.01, "\(command)")
+                let item = try #require(probe.previewItems["a.png"])
+                #expect(!item.ring.isHidden, "\(command)")
+                #expect(item.ringGapView?.layer?.borderColor == background.color?.cgColor, "\(command)")
             }
             await harness.close()
         }
