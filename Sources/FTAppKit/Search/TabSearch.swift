@@ -280,8 +280,16 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         if session.cachedSearchComesBackFromField, !showsResults, pane.content.mode == .viewer,
             let viewer = tab.viewerOfView(in: pane), viewer.isDirty
         {
-            tab.window?.makeFirstResponder(viewer.keyboardView)
-            if tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.focusField() }, stay: {}) { focusField() }
+            // Once the field has done taking the keyboard (this runs inside its `becomeFirstResponder`, under the
+            // click that gave it): the viewer takes it back, then the question.
+            DispatchQueue.main.async { [weak self, weak viewer] in
+                guard let self, let viewer, viewer.isDirty, tab.viewerOfView(in: pane) === viewer, !showsResults
+                else { return }
+                tab.window?.makeFirstResponder(viewer.keyboardView)
+                if tab.viewerViewMayGo(in: pane, leave: { [weak self] in self?.focusField() }, stay: {}) {
+                    focusField()
+                }
+            }
             return
         }
         session.showCachedResults(fromField: true)

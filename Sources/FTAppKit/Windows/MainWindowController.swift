@@ -1900,11 +1900,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if let viewer = viewerOfView(in: activePane), viewer.isDirty {
             Task { [weak self] in
                 guard let self else { return }
-                guard await viewer.confirmLeave() else {
-                    sidebar.openDeclined()
-                    sidebar.activePaneChanged(to: activePane.shownFolderPath)
-                    return
-                }
+                guard await viewer.confirmLeave() else { return sidebar.releaseDeclined() }
                 releaseFolder()
             }
             return

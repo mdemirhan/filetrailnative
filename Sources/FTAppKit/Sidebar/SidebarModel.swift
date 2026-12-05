@@ -1107,10 +1107,22 @@ final class SidebarModel {
 
     func clearSelection() {
         optimistic = nil
+        beforeRelease = (selected, currentPath)
         selected = nil
         currentPath = ""
         onChange()
         releaseFolder()
+    }
+
+    /// The row selected and the folder on screen before the selection was emptied, for `releaseDeclined`.
+    private var beforeRelease: (row: TreeItemID?, path: String) = (nil, "")
+
+    /// The window kept its folder after the selection was emptied (Cancel kept a file's edits): its row, a favorite,
+    /// a location or a folder of the tree, is selected again as it was, the tree as it is.
+    func releaseDeclined() {
+        currentPath = beforeRelease.path
+        selected = beforeRelease.row
+        onChange()
     }
 
     // MARK: The window's commands

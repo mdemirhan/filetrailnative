@@ -587,7 +587,7 @@ extension MainWindowController {
     /// saved of a file a Viewer view shows among them, as Move to Trash does: `action` runs after Save or Don't Save,
     /// nothing after Cancel.
     func afterEdits(of paths: [String], refusing busy: WriteOperationAction? = nil, _ action: @escaping () -> Void) {
-        guard editedViewer(among: paths) != nil else { return action() }
+        guard !editedViewers(among: paths).isEmpty else { return action() }
         // A write that would be refused while another runs is refused before the edits are asked about.
         if let busy, writeActions?.refuseWhileBusy(.operation(busy)) == true { return }
         Task {
@@ -596,20 +596,24 @@ extension MainWindowController {
         }
     }
 
-    /// Whether the edits of a file a Viewer view shows among `paths` may go: at once without any, after Save or Don't
-    /// Save with some.
+    /// Whether the edits of the files Viewer views show among `paths` may go: at once without any, after Save or Don't
+    /// Save for each, in turn, with some; Cancel to any keeps them all.
     func editsMayGo(of paths: [String]) async -> Bool {
-        guard let edited = editedViewer(among: paths) else { return true }
-        return await edited.confirmLeave()
+        for edited in editedViewers(among: paths) where edited.isDirty {
+            guard await edited.confirmLeave() else { return false }
+        }
+        return true
     }
 
-    /// The edits of a file a Viewer view shows among `paths` are dropped: it is deleted for good, as was confirmed.
+    /// The edits of the files Viewer views show among `paths` are dropped: they are deleted for good, as was confirmed.
     func dropEdits(of paths: [String]) {
-        editedViewer(among: paths)?.revertToSaved()
+        for edited in editedViewers(among: paths) { edited.revertToSaved() }
     }
 
-    private func editedViewer(among paths: [String]) -> TextViewerController? {
-        panes.lazy.compactMap { self.viewerOfView(in: $0) }.first { viewer in
+    /// The viewers of either pane's Viewer view whose file, or a folder it is in, is among `paths`, with edits not
+    /// saved.
+    private func editedViewers(among paths: [String]) -> [TextViewerController] {
+        panes.compactMap { self.viewerOfView(in: $0) }.filter { viewer in
             guard viewer.isDirty, let shown = viewer.path else { return false }
             // The file, or a folder it is in.
             return paths.contains { samePath($0, shown) || DiskPath(shown).isInside(DiskPath($0)) }
@@ -621,13 +625,13 @@ extension MainWindowController {
     /// does.
     func trash(_ paths: [String], _ actions: WindowWriteActions, askFirst: Bool = false) {
         // Shown in either pane's Viewer view.
-        guard let viewer = editedViewer(among: paths) else {
+        guard !editedViewers(among: paths).isEmpty else {
             Task { _ = await actions.trash(paths, askFirst: askFirst) }
             return
         }
         guard !actions.refuseWhileBusy(.operation(.trash)) else { return }
         Task {
-            guard await viewer.confirmLeave() else { return }
+            guard await editsMayGo(of: paths) else { return }
             _ = await actions.trash(paths, askFirst: askFirst)
         }
     }

@@ -82,6 +82,11 @@ extension SidebarViewController {
         model.openDeclined()
     }
 
+    /// The window kept its folder after a press on empty space emptied the selection.
+    func releaseDeclined() {
+        model.releaseDeclined()
+    }
+
     func hiddenFilesChanged(_ include: Bool) {
         model.includeHidden = include
         model.hiddenFilesChanged()

@@ -807,6 +807,67 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
         }
 
+        // The search field taking the keyboard where a search was put away, over a text with edits not saved in the
+        // Viewer view: the viewer has the keyboard back and the edits are asked about before the results come back;
+        // Cancel leaves the results put away and the keyboard in the viewer.
+        @Test func theFieldTakingTheKeyboardAsksBeforeTheCachedSearchComesBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let engine = FakeSearchEngine()
+            tab.search.session.engine = engine
+            tab.search.session.timers = ManualTimers()
+            engine.finds = { _ in (["note.txt"], false, false) }
+            let pane = tab.activePane
+            tab.search.session.submit("note")
+            #expect(await waitUntil { pane.searchStore?.showsResults == true })
+            tab.search.session.hideResults()
+            #expect(await waitUntil { pane.searchStore?.showsResults == false })
+            #expect(tab.search.session.cachedSearchComesBackFromField)
+            pane.content.select(paths: [real(harness, "t.txt")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            let field = try #require(tab.searchField)
+            tab.window?.makeFirstResponder(field)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(pane.searchStore?.showsResults == false && field.currentEditor() == nil)
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(pane.searchStore?.showsResults == false && field.currentEditor() == nil)
+            #expect(tab.viewerInView === viewer && viewer.isDirty && pane.content.mode == .viewer)
+        }
+
+        // A press on the sidebar's empty space over a text with edits not saved asks before the folder is let go of:
+        // Cancel keeps the folder, the edits and the tree's row as they were.
+        @Test func theSidebarLettingGoOfTheFolderAsksFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let folder = pane.folderPath
+            pane.content.select(paths: [real(harness, "t.txt")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            let model = tab.sidebarController.model
+            let row = model.selected
+            let current = model.currentPath
+            model.clearSelection()
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(pane.folderPath == folder, "the folder stays while it asks")
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(pane.folderPath == folder && !pane.folderLetGo)
+            #expect(await waitUntil { model.currentPath == current })
+            #expect(model.selected == row)
+            #expect(tab.viewerInView === viewer && viewer.isDirty)
+        }
+
         // The search field's ✕ over results shown in the Viewer view with edits not saved asks first: Cancel keeps the
         // results, the search and the edits.
         @Test func clearingTheSearchAsksAboutEditsFirst() async throws {

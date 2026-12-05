@@ -885,7 +885,13 @@ final class ViewerHeaderView: NSView {
     @objc private func rotateRight() { onAction(.tool(.viewerRotateRight)) }
     @objc private func previous() { onAction(.previous) }
     @objc private func next() { onAction(.next) }
-    @objc private func followChanged() { onAction(.follow(followButton.state == .on)) }
+    /// The checkbox asks for Follow and shows it as the viewer has it: put back at once, it is turned on or off only
+    /// as the viewer's Follow is (not at all on Cancel to a question about edits).
+    @objc private func followChanged() {
+        let on = followButton.state == .on
+        followButton.state = state?.follows == true ? .on : .off
+        onAction(.follow(on))
+    }
     @objc private func save() { onAction(.save) }
     @objc private func close() { onAction(.close) }
     @objc private func previewChanged() { onAction(.preview(previewSwitch.selectedSegment == 1)) }

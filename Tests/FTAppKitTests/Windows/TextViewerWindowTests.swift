@@ -305,16 +305,21 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(true)
             viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
             list.content.select(paths: [real(harness, "b.json")])
-            #expect(viewer.runBarCommand(.viewerFollow))
+            // By the bar's checkbox, which shows Follow as the viewer has it, not as it was pressed.
+            let checkbox = try #require(identified("textViewer.follow", in: viewer.view).first as? NSButton)
+            viewer.refreshChrome()
+            checkbox.performClick(nil)
             #expect(await waitUntil { tab.frontAlert != nil })
-            #expect(!viewer.follows, "not on while it asks")
+            #expect(!viewer.follows && checkbox.state == .off, "not on while it asks")
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
             #expect(!viewer.follows && viewer.isDirty && viewer.path == real(harness, "a.swift"))
+            #expect(checkbox.state == .off)
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
             #expect(await waitUntil { viewer.follows && viewer.path == real(harness, "b.json") })
+            #expect(checkbox.state == .on)
         }
 
         // One pane follows the other at most: Follow turned on in one turns it off in the other, so neither sends back

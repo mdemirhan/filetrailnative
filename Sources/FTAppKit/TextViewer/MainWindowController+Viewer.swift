@@ -222,6 +222,7 @@ extension MainWindowController {
         // Results shown in the Viewer view as their own view: it goes on over the folder as a passing look, as leaving
         // results keeps a look, and stops being one where the pane doesn't arrive.
         var madeLook = false
+        let viewBefore = pane.viewBeforeViewer
         var followsThere = false
         if !samePath(folder, pane.shownFolderPath) || pane.searchRootPath != nil {
             var history = HistoryMove.push
@@ -245,7 +246,10 @@ extension MainWindowController {
             // Arrived or not (Cancel to the edits' question, a folder that couldn't be read): a later navigation there
             // is another's.
             if following || keepsViewer { pane?.viewerStaysIn = nil }
-            if madeLook, let pane, pane.searchStore?.showsResults == true { pane.viewerIsPassing = false }
+            if madeLook, let pane, pane.searchStore?.showsResults == true {
+                pane.viewerIsPassing = false
+                pane.viewBeforeViewer = viewBefore
+            }
             guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
                 samePath(folder, pane.shownFolderPath)
             else { return }
@@ -339,7 +343,7 @@ extension MainWindowController {
         {
             Task { [weak self, weak viewer] in
                 guard let viewer else { return }
-                guard await viewer.confirmLeave() else { return viewer.refreshChrome() }
+                guard await viewer.confirmLeave() else { return }
                 self?.setFollow(true, viewer: viewer)
             }
             return
@@ -668,8 +672,8 @@ extension MainWindowController {
     /// are saved or dropped, false on Cancel.
     static func confirmUnsavedFiles(in window: NSWindow?) async -> Bool {
         for tab in tabsWithUnsavedFiles(in: window) {
-            // A window in the Dock comes out, so its question is seen.
-            if tab.window?.isMiniaturized == true { tab.window?.deminiaturize(nil) }
+            // A window in the Dock comes out, so its question is seen: the tab group's, whichever of its tabs asks.
+            if let group = tab.group, group.isMinimized { group.restore() }
             tab.window?.makeKeyAndOrderFront(nil)
             guard await tab.confirmLeavingViewers() else { return false }
         }
