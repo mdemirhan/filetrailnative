@@ -10,8 +10,13 @@ import FTFoundation
 final class ViewerImageView: NSScrollView {
     /// The scale changed: the menus and the pane's bottom bar say so.
     var onChange: () -> Void = {}
-    /// The scale or the place shown changed, by anything: a picture compared beside it follows.
+    /// The scale or the place shown changed, by anything: the navigator and the part at its own pixels follow.
     var onViewChange: () -> Void = {}
+    /// The person changed the scale or the place shown (a click, a drag, a scroll, a pinch, a hold, a key, the
+    /// navigator), not a layout or another picture following: what it was just before, what it was as the gesture
+    /// began (a zoom comes as several changes, the scale and then the place), and whether ⌥ was held as the gesture
+    /// began, which does the other way from Sync Pictures for that gesture. A key never takes ⌥.
+    var onUserMove: (_ before: View, _ began: View, _ invertsSync: Bool) -> Void = { _, _, _ in }
     /// The scale and the place have rested a moment: the part shown may be made at its own pixels.
     var onSettled: () -> Void = {}
     /// The view was laid out, at a new size maybe: the navigator follows.
@@ -35,6 +40,48 @@ final class ViewerImageView: NSScrollView {
     private var settleWork: DispatchWorkItem?
 
     enum Fit: Equatable { case opening, fit, none }
+
+    /// How the picture is shown at a moment: its fit, scale, and the top left of what shows in its own points.
+    struct View: Equatable {
+        var fit: Fit
+        var scale: CGFloat
+        var origin: CGPoint
+    }
+
+    /// How the picture is shown now.
+    var view: View { View(fit: fit, scale: magnification, origin: contentView.bounds.origin) }
+    /// How it was shown as the last change was told, so the next one is told with what it was just before.
+    private var lastView: View?
+    /// How many changes the person makes are under way now: a change of view while any is, is theirs.
+    private var userChanges = 0
+    /// ⌥ was held as the change under way began.
+    private var userChangeInverts = false
+    /// How the picture showed as the change under way began; nil with none, or for a key's glide, which only moves.
+    private var userChangeBegan: View?
+    /// A pinch is under way, between its start and its end, each step of which is the person's.
+    private var pinching = false
+    /// A scroll is under way (a trackpad's, with its glide after the fingers lift): ⌥ as it began.
+    private var scrollInverts = false
+
+    /// Runs `change`, a change of view the person makes, `inverts` when ⌥ was held as it began.
+    private func byUser(inverts: Bool = false, _ change: () -> Void) {
+        // The outermost change is the gesture: one made inside it (a zoom fitting the picture) is of it.
+        let outermost = userChanges == 0
+        userChanges += 1
+        let before = userChangeInverts
+        if outermost {
+            userChangeInverts = inverts
+            userChangeBegan = view
+        }
+        defer {
+            userChanges -= 1
+            if outermost {
+                userChangeInverts = before
+                userChangeBegan = nil
+            }
+        }
+        change()
+    }
 
     /// The room left around a fitted picture.
     private static let margin: CGFloat = 16
@@ -61,22 +108,22 @@ final class ViewerImageView: NSScrollView {
         canvas.focusRingType = .none
         canvas.setAccessibilityIdentifier("textViewer.image")
         canvas.onKey = { [weak self] event in self?.key(event) ?? false }
-        canvas.onClick = { [weak self] point in
+        canvas.onClick = { [weak self] point, inverts in
             guard let self, self.clickZooms else { return }
-            self.zoomToggle(at: point)
+            self.byUser(inverts: inverts) { self.zoomToggle(at: point) }
         }
-        canvas.onDrag = { [weak self] delta, alone in
+        canvas.onDrag = { [weak self] delta, inverts in
             guard let self else { return }
-            // An ⌥-drag moves this picture alone: what follows its moves hears that it moves alone.
-            self.movesAlone = alone
-            defer { self.movesAlone = false }
-            self.drag(by: delta)
+            self.byUser(inverts: inverts) { self.drag(by: delta) }
         }
         canvas.canDrag = { [weak self] in self?.isLargerThanPane ?? false }
         canvas.canHold = { [weak self] in
             self.map { $0.image != nil && $0.fit != .none && $0.zoomTarget > $0.scale + 0.001 } ?? false
         }
-        canvas.onHold = { [weak self] phase in self?.hold(phase) }
+        canvas.onHold = { [weak self] phase, inverts in
+            guard let self else { return }
+            self.byUser(inverts: inverts) { self.hold(phase) }
+        }
         let center = NotificationCenter.default
         center.addObserver(
             self, selector: #selector(pinchBegan), name: NSScrollView.willStartLiveMagnifyNotification, object: self)
@@ -238,20 +285,19 @@ final class ViewerImageView: NSScrollView {
         onZoomChosen(magnification)
     }
 
-    func zoomInStep() { setChosen(scale * Self.step) }
-    func zoomOutStep() { setChosen(scale / Self.step) }
-    func actualSize() { setChosen(1) }
+    func zoomInStep() { byUser { setChosen(scale * Self.step) } }
+    func zoomOutStep() { byUser { setChosen(scale / Self.step) } }
+    func actualSize() { byUser { setChosen(1) } }
     /// Zoom to 50% or 200%: `scale` of 100%, from the middle of what shows.
-    func zoom(to scale: CGFloat) { setChosen(scale) }
+    func zoom(to scale: CGFloat) { byUser { setChosen(scale) } }
 
     func fitToPane() {
-        fit = .fit
-        refit()
-        onChange()
+        byUser {
+            fit = .fit
+            refit()
+            onChange()
+        }
     }
-
-    /// The picture is being moved on its own, by an ⌥-drag: Compare's and Survey's other pictures stay where they are.
-    private(set) var movesAlone = false
 
     /// Whether a click zooms, as it does on the picture shown; in Survey a click chooses the picture, and Z zooms.
     var clickZooms = true
@@ -263,6 +309,10 @@ final class ViewerImageView: NSScrollView {
     /// picture opens as pictures open rather than at 100%.
     func zoomToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
+        byUser { toggleZoom(at: point) }
+    }
+
+    private func toggleZoom(at point: NSPoint?) {
         let target = zoomTarget
         if fit == .none || abs(scale - target) < 0.001 {
             fitToPane()
@@ -282,6 +332,10 @@ final class ViewerImageView: NSScrollView {
     /// chosen as the zoom to come back to; at 100% already, the picture fits the pane again.
     func actualSizeToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
+        byUser { toggleActualSize(at: point) }
+    }
+
+    private func toggleActualSize(at point: NSPoint?) {
         if isActualSize {
             fitToPane()
             return
@@ -391,6 +445,9 @@ final class ViewerImageView: NSScrollView {
     /// A pinch begins: the picture is zoomed by hand from its first step, so the pictures linked to it (Compare's,
     /// Survey's) follow its scale as it changes, not its fit.
     @objc private func pinchBegan() {
+        pinching = true
+        userChangeInverts = NSEvent.modifierFlags.contains(.option)
+        userChangeBegan = view
         fit = .none
     }
 
@@ -400,6 +457,11 @@ final class ViewerImageView: NSScrollView {
         zoomChosen()
         onChange()
         viewChanged()
+        pinching = false
+        if userChanges == 0 {
+            userChangeInverts = false
+            userChangeBegan = nil
+        }
     }
 
     @objc private func boundsChanged() { viewChanged() }
@@ -407,6 +469,38 @@ final class ViewerImageView: NSScrollView {
     private func viewChanged() {
         onViewChange()
         settleSoon()
+        let now = view
+        defer { lastView = now }
+        // The person's change: told with how it was just before, so what follows it can tell a move from a zoom. A key's
+        // glide takes no ⌥; a scroll takes it as it began.
+        let inverts: Bool
+        var began: View?
+        if userChanges > 0 || pinching {
+            inverts = userChangeInverts
+            began = userChangeBegan
+        } else if scrolling {
+            inverts = scrollInverts
+        } else if keyScroller.isMoving {
+            inverts = false
+        } else {
+            return
+        }
+        guard let before = lastView, before != now else { return }
+        // A scroll or a key's glide moves, at the scale it began at: each change is of it alone.
+        onUserMove(before, began ?? before, inverts)
+    }
+
+    /// A scroll of the trackpad or the mouse's wheel, with its glide after: the person's change, ⌥ read as it begins.
+    private var scrolling = false
+
+    override func scrollWheel(with event: NSEvent) {
+        // ⌥ as the gesture began holds for its glide; a mouse's wheel, with no phases, takes each turn as it comes.
+        if event.phase == .began || event.phase == .mayBegin || (event.phase == [] && event.momentumPhase == []) {
+            scrollInverts = event.modifierFlags.contains(.option)
+        }
+        scrolling = true
+        defer { scrolling = false }
+        super.scrollWheel(with: event)
     }
 
     /// Tells of the view at rest (`onSettled`) once it has been still for `settleDelay`, as after a change: a picture
@@ -443,6 +537,10 @@ final class ViewerImageView: NSScrollView {
     /// Moves the picture, at its scale, so the middle of what shows is at `middle`, a share of the picture as it shows,
     /// as near as its edges allow: the navigator's drag and click.
     func move(middle: CGPoint) {
+        byUser { moveMiddle(to: middle) }
+    }
+
+    private func moveMiddle(to middle: CGPoint) {
         keyScroller.stop()
         let visible = contentView.bounds
         let origin = PictureNavigatorGeometry.origin(
@@ -506,7 +604,23 @@ final class ViewerImageView: NSScrollView {
 
     /// Moves the picture by `pages` of the pane's height, down or up (negative); false when it is all in the pane.
     func scroll(pages: CGFloat) -> Bool {
-        scroll(by: NSPoint(x: 0, y: contentView.bounds.height * pages))
+        var moved = false
+        byUser { moved = scroll(by: NSPoint(x: 0, y: contentView.bounds.height * pages)) }
+        return moved
+    }
+
+    /// Moves the picture by `delta`, in points on screen, as near as its edges allow: another picture moved that far
+    /// with Sync Pictures on.
+    func move(byScreen delta: CGPoint) {
+        let scale = max(magnification, 0.0001)
+        let clip = contentView
+        var bounds = clip.bounds
+        bounds.origin.x += delta.x / scale
+        bounds.origin.y += delta.y / scale
+        let next = clip.constrainBoundsRect(bounds).origin
+        guard next != clip.bounds.origin else { return }
+        clip.scroll(to: next)
+        reflectScrolledClipView(clip)
     }
 
     @discardableResult
@@ -565,13 +679,17 @@ final class ViewerImageView: NSScrollView {
 /// the view around it.
 private final class PictureCanvas: NSView {
     var onKey: (NSEvent) -> Bool = { _ in false }
-    var onClick: (NSPoint) -> Void = { _ in }
-    /// A drag moved the picture by a distance; true with ⌥ held, to move it alone.
+    /// A click at a point of the picture; true with ⌥ held as it was pressed.
+    var onClick: (NSPoint, Bool) -> Void = { _, _ in }
+    /// A drag moved the picture by a distance; true with ⌥ held as it was pressed.
     var onDrag: (NSSize, Bool) -> Void = { _, _ in }
     var canDrag: () -> Bool = { false }
     /// Whether the mouse held shows the picture zoomed while held: on a picture shown fitted.
     var canHold: () -> Bool = { false }
-    var onHold: (HoldPhase) -> Void = { _ in }
+    /// The hold's phase; true with ⌥ held as the mouse was pressed.
+    var onHold: (HoldPhase, Bool) -> Void = { _, _ in }
+    /// ⌥ was held as the mouse was pressed: what the click, the drag or the hold it begins does with Sync Pictures.
+    private var pressInverts = false
 
     /// The mouse held without moving, the pointer moving while held, and let go; points in the window.
     enum HoldPhase {
@@ -744,6 +862,7 @@ private final class PictureCanvas: NSView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         pressedAt = event.locationInWindow
+        pressInverts = event.modifierFlags.contains(.option)
         dragged = false
         endHold()
         // Held past a click's length without moving, on a picture fitted: zoomed there while held.
@@ -752,7 +871,7 @@ private final class PictureCanvas: NSView {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.pressedAt != nil, !self.dragged else { return }
             self.holding = true
-            self.onHold(.began(at))
+            self.onHold(.began(at), self.pressInverts)
         }
         holdWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDelay, execute: work)
@@ -761,7 +880,7 @@ private final class PictureCanvas: NSView {
     override func mouseDragged(with event: NSEvent) {
         let now = event.locationInWindow
         if holding {
-            onHold(.moved(now))
+            onHold(.moved(now), pressInverts)
             return
         }
         guard let pressedAt else { return }
@@ -775,7 +894,7 @@ private final class PictureCanvas: NSView {
         if !dragged, !moved { return }
         dragged = true
         NSCursor.closedHand.set()
-        onDrag(NSSize(width: now.x - pressedAt.x, height: now.y - pressedAt.y), event.modifierFlags.contains(.option))
+        onDrag(NSSize(width: now.x - pressedAt.x, height: now.y - pressedAt.y), pressInverts)
         self.pressedAt = now
     }
 
@@ -789,7 +908,7 @@ private final class PictureCanvas: NSView {
         }
         // Let go after a hold: fitted again, and no click.
         guard !wasHeld, pressedAt != nil, !dragged else { return }
-        onClick(convert(event.locationInWindow, from: nil))
+        onClick(convert(event.locationInWindow, from: nil), pressInverts)
     }
 
     /// The hold waited for, or under way, ends: a picture shown zoomed while held fits again.
@@ -798,7 +917,7 @@ private final class PictureCanvas: NSView {
         holdWork = nil
         guard holding else { return }
         holding = false
-        onHold(.ended)
+        onHold(.ended, pressInverts)
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {

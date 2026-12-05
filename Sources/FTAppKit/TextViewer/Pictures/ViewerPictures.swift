@@ -33,13 +33,11 @@ final class ViewerPictures {
             }
         }
     }
-    /// A picture's zoom and place moving the other's, so the second move doesn't move the first again.
-    private var linking = false
+    /// The pictures shown together following one the person moved, so their moves aren't followed in turn.
+    private var syncing = false
     /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
     /// once it is drawn: the two go on as they were shown.
     private var selectView: SelectView?
-    /// How Compare's two pictures move together: the select's place 0, the candidate's 1.
-    private(set) var compareLinks = PictureLinks(count: 2)
     /// The face ⇧Z went to last in the picture guiding the walk, nil before it or once the guide fits again.
     private(set) var faceWalk: FaceWalk?
     /// The place of that face among the guide's faces.
@@ -113,20 +111,16 @@ final class ViewerPictures {
         candidate = PictureSlot(panel: stage.candidate, loader: loader)
         for slot in [main, candidate] {
             slot.onChange = { [weak self] in self?.onChange() }
+            slot.onViewChange = { [weak self, weak slot] in self?.viewChanged(of: slot) }
+            slot.onUserMove = { [weak self, weak slot] before, began, inverts in
+                self?.userMoved(slot, before: before, began: began, inverts: inverts)
+            }
         }
-        main.onViewChange = { [weak self] in
-            guard let self else { return }
-            // Fitted again (Z, a click, Zoom to Fit): the walk through the faces starts over, Compare or not.
-            if self.main.imageView.fit != .none, !self.isSurveying { self.faceWalk = nil }
-            self.link(from: self.main, to: self.candidate)
-        }
-        candidate.onViewChange = { [weak self] in self?.link(from: self?.candidate, to: self?.main) }
         candidate.imageView.onChange = { [weak self] in self?.zoomChanged(of: self?.candidate) }
-        // The candidate opens at the select's zoom, place and turn, which the link gives it all at once: turned on its
-        // own first, the candidate's move would be followed by the select, to the place the candidate opened at.
+        // The candidate opens at the select's zoom, place and turn, with Sync Pictures on, all at once.
         candidate.onFirstDrawn = { [weak self] in
             guard let self, self.isComparing else { return }
-            self.link(from: self.main, to: self.candidate)
+            self.openSynced(self.candidate)
             // A step of the candidate goes to its own face nearest the select's, while the select is on its face.
             self.centerOnOwnFace(self.candidate)
         }
@@ -204,7 +198,6 @@ final class ViewerPictures {
     /// their files, each its zoom, place and turn kept. The picture shown follows its own (`moved`).
     func follow(_ rename: (String) -> String) {
         survey?.follow(rename)
-        surveyLinked = surveyLinked.map(rename)
         for slot in surveySlots {
             if let path = slot.path { slot.moved(to: rename(path)) }
         }
@@ -269,7 +262,6 @@ final class ViewerPictures {
     /// Compare begins: the picture shown stays on the left, and `path` shows on the right as the candidate.
     func beginCompare(candidate path: String, modified: Date? = nil) {
         isComparing = true
-        compareLinks.relink()
         stage.comparing = true
         stage.layoutSubtreeIfNeeded()
         candidate.show(path, modified: modified, rawFiles: settings.rawFiles, fit: main.imageView.fit, scale: 1)
@@ -286,8 +278,6 @@ final class ViewerPictures {
     /// ← and → in Compare: the candidate steps to `path`, at the select's zoom and place.
     func stepCandidate(to path: String) {
         guard isComparing else { return }
-        // Another candidate is linked again: the face's rank, kept, places it again once drawn.
-        compareLinks.relink()
         updateCaptions()
         // Swap: the select's whole goes to the candidate, which shows its file now, drawn as soon as it is.
         let handed = wholeHandedOver
@@ -304,7 +294,6 @@ final class ViewerPictures {
         guard isComparing else { return }
         isComparing = false
         selectView = nil
-        compareLinks.relink()
         captionNames = nil
         stage.comparing = false
         wholeHandedOver = nil
@@ -324,56 +313,109 @@ final class ViewerPictures {
         updateCaptions()
     }
 
-    /// The captions say "Unlinked" while one picture was moved on its own.
+    /// The captions over the two pictures.
     private func updateCaptions() {
         guard let names = captionNames else { return }
-        let unlinked = compareLinks.isUnlinked ? " \u{00B7} Unlinked" : ""
-        main.panel.caption.stringValue = "Select: \(names.select)\(unlinked)"
-        candidate.panel.caption.stringValue = "Candidate: \(names.candidate)\(unlinked)"
+        main.panel.caption.stringValue = "Select: \(names.select)"
+        candidate.panel.caption.stringValue = "Candidate: \(names.candidate)"
         main.panel.needsLayout = true
         candidate.panel.needsLayout = true
     }
 
     /// The new select drawn after Make Select or Swap: it takes the turn, zoom and place the select had, in that order
-    /// (a turn fits a fitted picture again), and the candidate follows it.
+    /// (a turn fits a fitted picture again), and the candidate, drawn already, follows it with Sync Pictures on.
     private func selectDrawn() {
-        // Begun with Compare on (from Survey): the candidate drawn first follows it.
-        guard let kept = selectView else { return link(from: main, to: candidate) }
-        selectView = nil
-        guard isComparing else { return }
-        if main.imageView.rotation != kept.rotation { main.imageView.rotation = kept.rotation }
-        if kept.fit == .none { main.imageView.show(place: kept.place) }
-        link(from: main, to: candidate)
+        if let kept = selectView {
+            selectView = nil
+            guard isComparing else { return }
+            syncing = true
+            if main.imageView.rotation != kept.rotation { main.imageView.rotation = kept.rotation }
+            if kept.fit == .none { main.imageView.show(place: kept.place) }
+            syncing = false
+        }
+        // Begun with Compare on (from Survey), or after Make Select or Swap: the candidate drawn first follows it.
+        guard isComparing, candidate.drawn != nil else { return }
+        openSynced(candidate)
     }
 
-    /// The other picture shows the part `from` shows, at its scale and turned as it is, but for how far one was moved
-    /// on its own; moved alone itself (⌥-drag), the other stays, and the difference is kept. Fitted, they are linked
-    /// again.
-    private func link(from: PictureSlot?, to: PictureSlot?) {
-        guard isComparing, !linking, let from, let to, from.drawn != nil, to.drawn != nil else { return }
-        let index = from === main ? 0 : 1
-        if from.imageView.fit != .none, compareLinks.isUnlinked {
-            compareLinks.relink()
-            faceWalk = nil
-            updateCaptions()
-            onChange()
+    // MARK: Sync Pictures
+
+    /// Whether the pictures shown together move as one (Sync Pictures, kept per pane, on at first).
+    var syncs: Bool { settings.pictureTools.sync }
+
+    /// The pictures shown together, which Sync Pictures moves as one: Compare's two, or Survey's.
+    private var shownTogether: [PictureSlot] {
+        if isSurveying { return surveyShown }
+        return isComparing ? [main, candidate] : []
+    }
+
+    /// Whether two pictures or more are shown together, for Sync Pictures to apply to.
+    var showsTogether: Bool { shownTogether.count >= 2 }
+
+    /// The scale or the place `slot` shows changed: the walk through the faces starts over once the picture it is
+    /// guided by fits again (Z, a click, Zoom to Fit).
+    private func viewChanged(of slot: PictureSlot?) {
+        guard let slot, slot === faceGuide, slot.imageView.fit != .none else { return }
+        faceWalk = nil
+    }
+
+    /// The person changed how `slot` shows, from `before`, in a gesture that began at `began`: with Sync Pictures on,
+    /// or off with ⌥ held as the gesture began, the other pictures shown together follow (the owner, 2026-12-05). A
+    /// zoom or a fit lines them up, each at the zoom `slot` has and at the same place of itself, as a share of its
+    /// width and height, at every step of the gesture, so a zoom told in steps (the scale, then the place) ends lined
+    /// up; a move takes each the same distance on screen from where it is, so each keeps its own place against the
+    /// others, and one fitted stays fitted. Each keeps its zoom and place the rest of the time: turning Sync Pictures
+    /// on moves nothing.
+    private func userMoved(
+        _ slot: PictureSlot?, before: ViewerImageView.View, began: ViewerImageView.View, inverts: Bool
+    ) {
+        guard !syncing, let slot, slot.drawn != nil, syncs != inverts,
+            shownTogether.contains(where: { $0 === slot })
+        else { return }
+        let others = shownTogether.filter { $0 !== slot && $0.drawn != nil }
+        let view = slot.imageView
+        let now = view.view
+        // Survey's pictures open from a RAW's embedded JPEG: zoomed in, each has its RAW rendered.
+        if isSurveying, now.fit == .none { slot.rendersRaw() }
+        guard !others.isEmpty else { return }
+        syncing = true
+        defer { syncing = false }
+        let zoomed = began.fit != .none || abs(began.scale - now.scale) > 0.0001
+        let moved = CGPoint(
+            x: (now.origin.x - before.origin.x) * now.scale, y: (now.origin.y - before.origin.y) * now.scale)
+        for other in others {
+            if now.fit != .none {
+                other.imageView.fit(like: view)
+            } else if zoomed {
+                if isSurveying { other.rendersRaw() }
+                other.imageView.show(place: (now.scale, view.place.middle))
+            } else if other.imageView.fit == .none {
+                other.imageView.move(byScreen: moved)
+            }
         }
-        if from.imageView.movesAlone, from.imageView.fit == .none {
-            compareLinks.movedAlone(
-                index, to: from.imageView.place.middle, beside: 1 - index, at: to.imageView.place.middle)
-            updateCaptions()
-            onChange()
-            return
-        }
-        linking = true
-        defer { linking = false }
-        if to.imageView.rotation != from.imageView.rotation { to.imageView.rotation = from.imageView.rotation }
+        stage.needsLayout = true
+    }
+
+    /// The picture leading those shown together, which a picture drawn after them opens as: the select, Survey's
+    /// active picture, else any drawn but `slot`.
+    private func syncSource(besides slot: PictureSlot) -> PictureSlot? {
+        if let lead = isSurveying ? surveyActiveSlot : main, lead !== slot, lead.drawn != nil { return lead }
+        return shownTogether.first { $0 !== slot && $0.drawn != nil }
+    }
+
+    /// `slot`'s picture, drawn after the others shown together: with Sync Pictures on it opens turned, zoomed and
+    /// placed as the picture leading them shows; off, as a picture opens.
+    private func openSynced(_ slot: PictureSlot) {
+        guard syncs, let from = syncSource(besides: slot) else { return }
+        syncing = true
+        defer { syncing = false }
+        let view = slot.imageView
+        if view.rotation != from.imageView.rotation { view.rotation = from.imageView.rotation }
         if from.imageView.fit != .none {
-            to.imageView.fit(like: from.imageView)
+            view.fit(like: from.imageView)
         } else {
-            let place = from.imageView.place
-            to.imageView.show(
-                place: (place.scale, compareLinks.middle(of: 1 - index, whenMoved: index, to: place.middle)))
+            if isSurveying { slot.rendersRaw() }
+            view.show(place: from.imageView.place)
         }
     }
 
@@ -385,21 +427,29 @@ final class ViewerPictures {
         var rank: Int
     }
 
-    /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04): the select, or Survey's active picture; the
-    /// others go to their own face nearest its face.
-    private var faceGuide: PictureSlot? { isSurveying ? surveyActiveSlot : main }
+    /// The picture whose faces ⇧Z walks through (the owner, 2026-12-04): the select, or Survey's active picture,
+    /// the others going to their own face nearest its face; with Sync Pictures off, the one the keys act on alone.
+    private var faceGuide: PictureSlot? { syncs ? (isSurveying ? surveyActiveSlot : main) : keyTarget }
 
-    /// The pictures drawn that follow the guide to their own faces: Compare's candidate, Survey's other pictures.
+    /// The pictures drawn that follow the guide to their own faces with Sync Pictures on: Compare's candidate,
+    /// Survey's other pictures.
     private func faceFollowers(of guide: PictureSlot) -> [PictureSlot] {
-        if isSurveying { return surveyShown.filter { $0 !== guide && $0.drawn != nil } }
-        return isComparing && candidate.drawn != nil ? [candidate] : []
+        guard syncs else { return [] }
+        return shownTogether.filter { $0 !== guide && $0.drawn != nil }
+    }
+
+    /// The picture the keys act on alone, with Sync Pictures off: the selection's lead, which is Compare's candidate
+    /// and Survey's active picture; else the picture shown.
+    private var keyTarget: PictureSlot {
+        if isSurveying, let active = surveyActiveSlot { return active }
+        return isComparing ? candidate : main
     }
 
     /// ⇧Z and ⌥⇧Z: the guide's next face, or the one before, centered on its eyes, round from the last to the first
     /// and back (the owner, 2026-12-04). Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane,
-    /// else 100% (`ViewerImageView.zoomTarget`). In Compare and Survey each other picture goes to its own face
-    /// nearest the guide's, so a subject that moved lines up, and they then move together with the differences kept;
-    /// one with no face near follows the guide, linked. The guide with no face: a beep.
+    /// else 100% (`ViewerImageView.zoomTarget`). In Compare and Survey with Sync Pictures on, each other picture goes
+    /// to its own face nearest the guide's, so a subject that moved lines up, and they then move together with the
+    /// differences kept; one with no face near goes to the guide's place. The guide with no face: a beep.
     func zoomToFace(by step: Int) {
         guard let guide = faceGuide, guide.drawn != nil else { return faceBeep() }
         // Fitted again since (Z, a click): the walk starts over.
@@ -437,43 +487,29 @@ final class ViewerPictures {
         let view = guide.imageView
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
-        linking = true
-        linkingSurvey = true
+        syncing = true
         if isSurveying { guide.rendersRaw() }
         view.show(place: (scale, PictureFaces.middle(of: face, turned: view.rotation)))
         for (slot, faces) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
-            // One with no face near follows the guide, linked.
+            // One with no face near goes to the guide's place.
             let own = PictureFaces.match(face, among: faces)
             let middle = own.map { PictureFaces.middle(of: $0, turned: imageView.rotation) } ?? view.place.middle
             if isSurveying { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
         }
-        linking = false
-        linkingSurvey = false
-        if isSurveying {
-            // A picture not drawn yet follows the guide, linked, until it is drawn and finds its own face.
-            surveyLinks.placed(
-                surveyShown.map { slot in
-                    shown.contains { $0 === slot } ? slot.imageView.place.middle : view.place.middle
-                })
-            stage.needsLayout = true
-        } else if isComparing {
-            if shown.count > 1 {
-                compareLinks.placed(shown.map(\.imageView.place.middle))
-            } else {
-                compareLinks.relink()
-            }
-        }
-        updateCaptions()
+        syncing = false
+        stage.needsLayout = true
         onChange()
     }
 
     /// `slot`, drawn after the walk went to a face (Compare's candidate stepped to, a picture coming into Survey):
     /// centered on its own face nearest the guide's, once found; none near, it stays linked.
     private func centerOnOwnFace(_ slot: PictureSlot) {
-        guard let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else { return }
+        guard syncs, let walk = faceWalk, let guide = faceGuide, guide !== slot, guide.imageView.fit == .none else {
+            return
+        }
         let path = slot.path
         Task { [weak self] in
             let faces = await slot.findFaces()
@@ -481,43 +517,14 @@ final class ViewerPictures {
                 guide !== slot,
                 guide.imageView.fit == .none, let own = PictureFaces.match(walk.face, among: faces)
             else { return }
+            guard self.shownTogether.contains(where: { $0 === slot }) else { return }
             let view = slot.imageView
-            if self.isSurveying {
-                guard let index = self.surveyIndex(of: slot), let other = self.surveyIndex(of: guide) else { return }
-                self.linkingSurvey = true
-                slot.rendersRaw()
-                view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
-                self.linkingSurvey = false
-                self.surveyLinks.movedAlone(
-                    index, to: view.place.middle, beside: other, at: guide.imageView.place.middle)
-            } else {
-                guard self.isComparing, slot === self.candidate else { return }
-                self.linking = true
-                view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
-                self.linking = false
-                self.compareLinks.placed([guide.imageView.place.middle, view.place.middle])
-                self.updateCaptions()
-            }
+            self.syncing = true
+            if self.isSurveying { slot.rendersRaw() }
+            view.show(place: (guide.imageView.scale, PictureFaces.middle(of: own, turned: view.rotation)))
+            self.syncing = false
             self.onChange()
         }
-    }
-
-    /// Whether one of the pictures shown together was moved on its own: Link Pictures Again (L) links them again.
-    var isUnlinked: Bool { isSurveying ? surveyLinks.isUnlinked : isComparing && compareLinks.isUnlinked }
-
-    /// Link Pictures Again (L): the pictures move together again, each showing the part the select (Survey's active
-    /// picture) shows.
-    func linkAgain() {
-        faceWalk = nil
-        if isSurveying {
-            surveyLinks.relink()
-            linkSurvey(from: surveyActiveSlot ?? surveyShown.first)
-        } else if isComparing {
-            compareLinks.relink()
-            link(from: main, to: candidate)
-            updateCaptions()
-        }
-        onChange()
     }
 
     // MARK: The tools
@@ -528,8 +535,8 @@ final class ViewerPictures {
     /// Whether `tool` can be used now; Compare also needs another file to compare with (`canCompare`).
     func applies(_ command: ShortcutCommandID, canCompare: Bool) -> Bool {
         // Survey: its pictures zoom and turn together, the navigator on each; the other tools are off.
+        if command == .viewerSyncPictures { return showsTogether }
         if isSurveying {
-            if command == .viewerLinkAgain { return surveyLinks.isUnlinked }
             return [
                 .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRotateRight,
                 .viewerRotateLeft, .viewerNavigator,
@@ -542,7 +549,6 @@ final class ViewerPictures {
             .viewerInfo,
             .viewerNavigator, .viewerRotateRight, .viewerRotateLeft:
             showsPicture
-        case .viewerLinkAgain: isComparing && compareLinks.isUnlinked
         case .viewerRawPreview: showsPicture && slots.contains { $0.switchesRaw }
         case .viewerCompare: isComparing || (showsPicture && canCompare)
         case .viewerMakeSelect, .viewerSwapCompare: isComparing
@@ -555,33 +561,18 @@ final class ViewerPictures {
         tool == .compare ? isComparing : settings.pictureTools[tool]
     }
 
+    /// Z, Zoom to 100% or to Fit, R and ⇧R act on every picture shown together with Sync Pictures on (the others
+    /// following the one zoomed), else on the one the keys act on alone.
+
     /// Runs a tool's command that `applies`; Compare's and the tools that are kept are the viewer's to run.
     func run(_ command: ShortcutCommandID) {
-        if isSurveying {
-            switch command {
-            case .viewerZoom: zoomSurvey()
-            case .viewerZoomActual: actualSizeAtLastPlace()
-            case .viewerZoomToFace: zoomToFace(by: 1)
-            case .viewerZoomToPreviousFace: zoomToFace(by: -1)
-            case .viewerRotateRight, .viewerRotateLeft: turnSurvey(right: command == .viewerRotateRight)
-            case .viewerLinkAgain: linkAgain()
-            default: break
-            }
-            onChange()
-            return
-        }
         switch command {
-        case .viewerZoom: main.imageView.zoomToggle()
+        case .viewerZoom: zoomTarget?.imageView.zoomToggle()
         case .viewerZoomActual: actualSizeAtLastPlace()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
-        case .viewerLinkAgain: linkAgain()
-        case .viewerRawPreview: for slot in slots where slot.switchesRaw { slot.switchRaw() }
-        case .viewerRotateRight, .viewerRotateLeft:
-            // Both turn together, by the select's turn.
-            var turned = main.imageView.rotation
-            if command == .viewerRotateRight { turned.turnRight() } else { turned.turnLeft() }
-            for slot in slots { slot.imageView.rotation = turned }
+        case .viewerRawPreview where !isSurveying: for slot in slots where slot.switchesRaw { slot.switchRaw() }
+        case .viewerRotateRight, .viewerRotateLeft: turn(right: command == .viewerRotateRight)
         default: break
         }
         onChange()
@@ -590,6 +581,30 @@ final class ViewerPictures {
     /// The bar's badge, for the picture on the left.
     var badge: PictureBadge? { main.badge }
     var isRendering: Bool { slots.contains { $0.isRendering } }
+
+    /// The picture Z and the zoom keys zoom, the others following it with Sync Pictures on: the select, or Survey's
+    /// active picture (one drawn while it is read); with Sync Pictures off, the one the keys act on alone.
+    var zoomTarget: PictureSlot? {
+        guard syncs else { return keyTarget.drawn != nil ? keyTarget : nil }
+        if isSurveying {
+            if let active = surveyActiveSlot, active.drawn != nil { return active }
+            return surveyShown.first { $0.drawn != nil }
+        }
+        return main
+    }
+
+    /// R and ⇧R: with Sync Pictures on every picture shown turns together, by the turn of the one leading them; off,
+    /// the one the keys act on alone.
+    private func turn(right: Bool) {
+        let turning = syncs && !shownTogether.isEmpty ? shownTogether : [keyTarget]
+        // From the turn of a picture drawn: one still being read shows upright until it is placed as the others.
+        guard let from = (syncs ? zoomTarget : keyTarget) ?? turning.first(where: { $0.drawn != nil }) ?? turning.first
+        else { return }
+        var turned = from.imageView.rotation
+        if right { turned.turnRight() } else { turned.turnLeft() }
+        for slot in turning { slot.imageView.rotation = turned }
+        stage.needsLayout = true
+    }
 
     // MARK: Survey
 
@@ -610,15 +625,6 @@ final class ViewerPictures {
     func surveySlot(containing view: NSView) -> Int? {
         surveyShown.firstIndex { view === $0.panel || view.isDescendant(of: $0.panel) }
     }
-    /// One of Survey's pictures moving the others, so their moves don't move it again.
-    private var linkingSurvey = false
-    /// How Survey's pictures move together, in the order shown.
-    private(set) var surveyLinks = PictureLinks(count: 0)
-    /// The pictures `surveyLinks` is of, in its order.
-    private var surveyLinked: [String] = []
-    /// The zoom, place and turn Survey's pictures shared as they were last laid out again (one taken out, or put back):
-    /// what a picture drawn after opens at while none of the others is drawn yet, all moved to new places.
-    private var surveyView: SurveyView?
     /// Survey's pictures are being given their new places: one drawn at once is placed once all have theirs.
     private var placingSurvey = false
     /// A click on Survey's picture at a place: it becomes active.
@@ -662,25 +668,6 @@ final class ViewerPictures {
         ahead = []
         let panels = stage.surveyPanels(paths.count)
         while surveySlots.count < panels.count { surveySlots.append(makeSurveySlot(panels[surveySlots.count])) }
-        // The view the pictures share, taken from those shown before any moves, and the links in the new order, each
-        // picture still shown keeping how far it was moved on its own: a picture coming in that is kept in memory is
-        // drawn at once, and placed by them. With none drawn yet (pictures put in faster than they are read), the view
-        // they shared last stays.
-        if let shared = surveyShown.lazy.compactMap({ slot in
-            self.surveyIndex(of: slot).flatMap {
-                slot.drawn == nil ? nil : SurveyView(slot.imageView, links: self.surveyLinks, index: $0)
-            }
-        }).first {
-            surveyView = shared
-        }
-        let fit = surveyView?.fit ?? .opening
-        let kept = surveyLinked
-        let keptLinks = surveyLinks
-        surveyLinks = PictureLinks(
-            offsets: paths.map { path in
-                kept.firstIndex { samePath($0, path) }.map { keptLinks.offsets[$0] } ?? .zero
-            })
-        surveyLinked = paths
         // Each picture shown already keeps its slot, matched by its path; the others take the slots left.
         var free = surveySlots[...]
         let own: [PictureSlot?] = paths.map { path in
@@ -693,7 +680,7 @@ final class ViewerPictures {
         for (slot, path) in zip(surveySlots, paths) where slot.path.map({ !samePath($0, path) }) ?? true {
             // Placed at once where it goes, not slid from another picture's place.
             slot.panel.frame = .zero
-            slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: fit == .none ? .opening : fit, scale: 1)
+            slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: .opening, scale: 1)
             slot.confirmWithDisk()
             comingIn.append(slot)
         }
@@ -710,8 +697,8 @@ final class ViewerPictures {
         }
         stage.slidesNextLayout = slides
         stage.surveyCount = paths.count
-        // Those coming in drawn at once, from memory, take the view they share now.
-        for slot in comingIn where slot.drawn != nil { placeSurveyPicture(slot, from: surveyView) }
+        // Those coming in drawn at once, from memory, open as the others show with Sync Pictures on.
+        for slot in comingIn where slot.drawn != nil { openSynced(slot) }
         stage.needsLayout = true
         keepWanted()
         onChange()
@@ -732,7 +719,10 @@ final class ViewerPictures {
             self?.stage.needsLayout = true
             self?.onChange()
         }
-        slot.onViewChange = { [weak self, weak slot] in self?.linkSurvey(from: slot) }
+        slot.onViewChange = { [weak self, weak slot] in self?.viewChanged(of: slot) }
+        slot.onUserMove = { [weak self, weak slot] before, began, inverts in
+            self?.userMoved(slot, before: before, began: began, inverts: inverts)
+        }
         slot.onFirstDrawn = { [weak self, weak slot] in self?.surveyPictureDrawn(slot) }
         // A click chooses the picture; a drag still moves the pictures, zoomed. A click on the ✕ is the ✕'s alone, so
         // taking a picture out never also chooses the one that slides into its place.
@@ -761,9 +751,6 @@ final class ViewerPictures {
         guard isSurveying else { return }
         isSurveying = false
         faceWalk = nil
-        surveyView = nil
-        surveyLinks = PictureLinks(count: 0)
-        surveyLinked = []
         for slot in surveySlots where slot.path != nil { slot.clear() }
         stage.surveyCount = 0
         // Shown alone again: zoomed in, it asks for its whole again.
@@ -776,68 +763,10 @@ final class ViewerPictures {
     private func surveyPictureDrawn(_ slot: PictureSlot?) {
         stage.needsLayout = true
         guard let slot, !placingSurvey else { return }
-        // As another drawn shows, else as they all showed before they moved to new places.
-        let shown = surveyShown.lazy.compactMap { other -> SurveyView? in
-            guard other !== slot, other.drawn != nil, let index = self.surveyIndex(of: other) else { return nil }
-            return SurveyView(other.imageView, links: self.surveyLinks, index: index)
-        }.first
-        placeSurveyPicture(slot, from: shown ?? surveyView)
+        // As the others show, with Sync Pictures on.
+        openSynced(slot)
         // Zoomed to a face: on its own face nearest the active picture's.
         centerOnOwnFace(slot)
-    }
-
-    /// `slot`'s picture, drawn, turned and zoomed as `view` says, at its place by the links.
-    private func placeSurveyPicture(_ slot: PictureSlot, from view: SurveyView?) {
-        guard let view, let index = surveyIndex(of: slot) else { return }
-        linkingSurvey = true
-        defer { linkingSurvey = false }
-        if slot.imageView.rotation != view.rotation { slot.imageView.rotation = view.rotation }
-        guard view.fit == .none else { return }
-        slot.rendersRaw()
-        let offset = surveyLinks.offsets.indices.contains(index) ? surveyLinks.offsets[index] : .zero
-        slot.imageView.show(place: (view.scale, CGPoint(x: view.base.x + offset.x, y: view.base.y + offset.y)))
-    }
-
-    /// Every picture of Survey shows the part `from` shows, by the share of its width and height, at its scale and
-    /// turned as it is: one zoom, one place, one turn, as Compare's two.
-    private func linkSurvey(from: PictureSlot?) {
-        guard isSurveying, !linkingSurvey, let from, from.drawn != nil, let index = surveyIndex(of: from) else {
-            return
-        }
-        // The active picture fitted again: the walk through its faces starts over.
-        if from.imageView.fit != .none, from === surveyActiveSlot { faceWalk = nil }
-        // Fitted, they are linked again.
-        if from.imageView.fit != .none, surveyLinks.isUnlinked {
-            surveyLinks.relink()
-            onChange()
-        }
-        // Moved alone (⌥-drag): the others stay, and the difference is kept.
-        if from.imageView.movesAlone, from.imageView.fit == .none,
-            let other = surveyShown.firstIndex(where: { $0 !== from && $0.drawn != nil })
-        {
-            let wasUnlinked = surveyLinks.isUnlinked
-            surveyLinks.movedAlone(
-                index, to: from.imageView.place.middle, beside: other,
-                at: surveyShown[other].imageView.place.middle)
-            from.rendersRaw()
-            if surveyLinks.isUnlinked != wasUnlinked { onChange() }
-            return
-        }
-        linkingSurvey = true
-        defer { linkingSurvey = false }
-        let place = from.imageView.place
-        for (each, slot) in surveyShown.enumerated() where slot !== from && slot.drawn != nil {
-            if slot.imageView.rotation != from.imageView.rotation { slot.imageView.rotation = from.imageView.rotation }
-            if from.imageView.fit != .none {
-                slot.imageView.fit(like: from.imageView)
-            } else {
-                slot.rendersRaw()
-                slot.imageView.show(
-                    place: (place.scale, surveyLinks.middle(of: each, whenMoved: index, to: place.middle)))
-            }
-        }
-        if from.imageView.fit == .none { from.rendersRaw() }
-        stage.needsLayout = true
     }
 
     /// The sidecars of the pictures `changed` changed on disk: Survey's pictures among them are read again, for their
@@ -854,53 +783,23 @@ final class ViewerPictures {
         }
     }
 
-    /// The place of `slot` among the pictures Survey shows.
-    private func surveyIndex(of slot: PictureSlot) -> Int? {
-        surveyShown.firstIndex { $0 === slot }
-    }
-
-    /// Z in Survey (the owner, 2026-12-04): every picture between fit and the zoom last chosen together, the active
-    /// picture leading at the place last zoomed to in the pane, else its middle; a click on a picture chooses it.
-    func zoomSurvey() {
-        guard isSurveying, let slot = surveyActiveSlot ?? surveyShown.first(where: { $0.drawn != nil }) else { return }
-        slot.imageView.zoomToggle()
-        linkSurvey(from: slot)
-    }
-
     /// Whether Zoom to 25%, 50% or 200% would change Survey's active picture.
     func canZoomSurvey(to scale: CGFloat) -> Bool {
-        guard isSurveying, let slot = surveyActiveSlot, slot.drawn != nil else { return false }
+        guard isSurveying, let slot = zoomTarget, slot.drawn != nil else { return false }
         return abs(slot.imageView.scale - scale) > 0.001
     }
 
     /// Zoom to 25%, 50% or 200% in Survey (the owner, 2026-12-04): the active picture at `scale`, from the middle of
-    /// what shows, the others following it, linked; a zoom chosen, as in the picture shown alone.
+    /// what shows, the others following it with Sync Pictures on; a zoom chosen, as in the picture shown alone.
     func zoomSurvey(to scale: CGFloat) {
-        guard canZoomSurvey(to: scale), let slot = surveyActiveSlot else { return }
+        guard canZoomSurvey(to: scale), let slot = zoomTarget else { return }
         slot.imageView.zoom(to: scale)
-        linkSurvey(from: slot)
     }
 
-    /// Zoom to 100% or to Fit (⌃Z): the select, or Survey's active picture, at the place last zoomed to in the pane;
-    /// the others follow, linked.
+    /// Zoom to 100% or to Fit (⌃Z): the picture Z zooms, at the place last zoomed to in the pane; the others follow it
+    /// with Sync Pictures on.
     func actualSizeAtLastPlace() {
-        if isSurveying {
-            guard let slot = surveyActiveSlot else { return }
-            slot.imageView.actualSizeToggle()
-            linkSurvey(from: slot)
-        } else {
-            main.imageView.actualSizeToggle()
-        }
-    }
-
-    /// R and ⇧R in Survey: every picture turns together.
-    func turnSurvey(right: Bool) {
-        // From the turn of a picture drawn: one still being read shows upright until it is placed as the others.
-        guard let from = surveyShown.first(where: { $0.drawn != nil }) ?? surveyShown.first else { return }
-        var turned = from.imageView.rotation
-        if right { turned.turnRight() } else { turned.turnLeft() }
-        for slot in surveyShown { slot.imageView.rotation = turned }
-        stage.needsLayout = true
+        zoomTarget?.imageView.actualSizeToggle()
     }
 }
 
@@ -921,24 +820,5 @@ final class SurveyClickTarget: NSObject, NSGestureRecognizerDelegate {
     ) -> Bool {
         guard let panel = gestureRecognizer.view as? PicturePanel else { return true }
         return !panel.survey.takesClick(at: event.locationInWindow)
-    }
-}
-
-/// The zoom, place and turn Survey's pictures share: where the link alone puts each picture's middle, `base`, as a
-/// share of its width and height, before how far it was moved on its own.
-private struct SurveyView {
-    var rotation: PictureRotation
-    var fit: ViewerImageView.Fit
-    var scale: CGFloat
-    var base: CGPoint
-
-    /// As `view` shows, picture `index` of `links`.
-    @MainActor init(_ view: ViewerImageView, links: PictureLinks, index: Int) {
-        rotation = view.rotation
-        fit = view.fit
-        let place = view.place
-        scale = place.scale
-        let offset = links.offsets.indices.contains(index) ? links.offsets[index] : .zero
-        base = CGPoint(x: place.middle.x - offset.x, y: place.middle.y - offset.y)
     }
 }

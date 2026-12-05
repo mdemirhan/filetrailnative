@@ -94,15 +94,11 @@ struct PictureFacesTests {
         #expect(PictureFaces.nearest(to: CGPoint(x: 0.5, y: 0.5), among: []) == nil)
     }
 
-    // In Compare each picture is centered on its own face: the subject that moved lines up, and the difference is kept
-    // as they move together.
+    // In Compare each picture is centered on its own face, its eyes: the subject that moved lines up.
     @Test func compareCentersEachPictureOnItsOwnFace() {
         let select = PictureFaces.middle(of: face(0.3, 0.2, 0.1, eyes: CGPoint(x: 0.35, y: 0.25)), turned: .init())
         let candidate = PictureFaces.middle(of: face(0.36, 0.22, 0.1, eyes: CGPoint(x: 0.41, y: 0.27)), turned: .init())
-        var links = PictureLinks(count: 2)
-        links.placed([select, candidate])
-        #expect(links.isUnlinked)
-        let moved = links.middle(of: 1, whenMoved: 0, to: CGPoint(x: 0.45, y: 0.25))
-        #expect(abs(moved.x - 0.51) < 1e-9 && abs(moved.y - 0.27) < 1e-9)
+        #expect(abs(select.x - 0.35) < 1e-9 && abs(select.y - 0.25) < 1e-9)
+        #expect(abs(candidate.x - 0.41) < 1e-9 && abs(candidate.y - 0.27) < 1e-9)
     }
 }

@@ -4,7 +4,7 @@ import Foundation
 /// A tool the viewer has for pictures. The bar shows each one's symbol while a picture is shown, where Show in Toolbar
 /// has it ticked; the Picture menu lists them all, dimmed where they don't apply.
 public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
-    case histogram, exposureWarnings, focusPeaking, info, compare, filmstrip
+    case histogram, exposureWarnings, focusPeaking, info, compare, sync, filmstrip
 
     /// The name in the bar's tooltips and the Picture menu.
     public var label: String {
@@ -14,6 +14,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         case .focusPeaking: "Focus Peaking"
         case .info: "Info over Picture"
         case .compare: "Compare"
+        case .sync: "Sync Pictures"
         case .filmstrip: "Filmstrip"
         }
     }
@@ -26,6 +27,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         case .focusPeaking: "scope"
         case .info: "info.circle"
         case .compare: "rectangle.split.2x1"
+        case .sync: "link"
         case .filmstrip: "film"
         }
     }
@@ -38,6 +40,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
         case .focusPeaking: .viewerFocusPeaking
         case .info: .viewerInfo
         case .compare: .viewerCompare
+        case .sync: .viewerSyncPictures
         case .filmstrip: .viewerFilmstrip
         }
     }
@@ -56,6 +59,9 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     /// The overview of the whole picture over a corner of it while it is zoomed past the pane, with the part shown
     /// marked: the Picture menu's Navigator, with a button in the bar where Show in Toolbar has it ticked.
     public var navigator = true
+    /// Sync Pictures (the owner, 2026-12-05): the pictures shown together, Compare's two or several selected, zoom and
+    /// move as one; off, each on its own, ⌥ doing the other way for a gesture. On at first.
+    public var sync = true
 
     public init() {}
 
@@ -65,6 +71,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         [
             ("Filmstrip", \.filmstrip), ("Histogram", \.histogram), ("Exposure Warnings", \.exposureWarnings),
             ("Focus Peaking", \.focusPeaking), ("Info over Picture", \.info), ("Navigator", \.navigator),
+            ("Sync Pictures", \.sync),
         ]
     }
 
@@ -76,6 +83,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             case .focusPeaking: focusPeaking
             case .info: info
             case .filmstrip: filmstrip
+            case .sync: sync
             case .compare: false
             }
         }
@@ -86,6 +94,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             case .focusPeaking: focusPeaking = newValue
             case .info: info = newValue
             case .filmstrip: filmstrip = newValue
+            case .sync: sync = newValue
             case .compare: break
             }
         }
@@ -96,7 +105,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public func changes(from before: PictureToolsShown, appliedTo app: PictureToolsShown) -> PictureToolsShown {
         var next = app
         for tool: WritableKeyPath<PictureToolsShown, Bool> in [
-            \.histogram, \.exposureWarnings, \.focusPeaking, \.info, \.filmstrip, \.navigator,
+            \.histogram, \.exposureWarnings, \.focusPeaking, \.info, \.filmstrip, \.navigator, \.sync,
         ] where before[keyPath: tool] != self[keyPath: tool] {
             next[keyPath: tool] = self[keyPath: tool]
         }
@@ -107,7 +116,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     public var summary: String {
         let on = [
             (filmstrip, "filmstrip"), (histogram, "histogram"), (exposureWarnings, "exposure warnings"),
-            (focusPeaking, "focus peaking"), (info, "info"), (navigator, "navigator"),
+            (focusPeaking, "focus peaking"), (info, "info"), (navigator, "navigator"), (sync, "sync"),
         ].filter(\.0).map(\.1)
         return on.isEmpty ? "none" : on.joined(separator: ", ")
     }

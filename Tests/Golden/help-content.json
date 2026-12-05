@@ -254,7 +254,7 @@
           {
             "group": "photos",
             "shortcut": "L",
-            "description": "Move the pictures of Compare or Survey together again, after one was moved alone"
+            "description": "Zoom and move the pictures shown together as one, or each on its own"
           },
           {
             "group": "photos",
@@ -1696,7 +1696,7 @@
           {
             "group": "photos",
             "shortcut": "L",
-            "description": "Move the pictures of Compare or Survey together again, after one was moved alone"
+            "description": "Zoom and move the pictures shown together as one, or each on its own"
           },
           {
             "group": "photos",

@@ -20,7 +20,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     // Text's.
     case find, wrapLines, lineNumbers, textSize, openInEditor
     // Compare's and Survey's, then what every file in the Viewer has.
-    case compare, makeSelect, swapCompare, linkAgain, extendSurvey, filmstrip, nextAfterTagKey
+    case compare, makeSelect, swapCompare, sync, extendSurvey, filmstrip, nextAfterTagKey
     // The zoom and the turn.
     case faces, zoom, rotate
 
@@ -41,7 +41,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .compare: "Compare"
         case .makeSelect: "Make Select"
         case .swapCompare: "Swap Select and Candidate"
-        case .linkAgain: "Link Pictures Again"
+        case .sync: "Sync Pictures"
         case .extendSurvey: "Extend Selection"
         case .filmstrip: "Filmstrip"
         case .nextAfterTagKey: "Show Next File After a Tag Key"
@@ -55,7 +55,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     public var kinds: Set<ViewerFileKind> {
         switch self {
         case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview, .compare, .makeSelect,
-            .swapCompare, .linkAgain, .extendSurvey, .faces, .rotate:
+            .swapCompare, .sync, .extendSurvey, .faces, .rotate:
             [.picture]
         case .wrapLines, .lineNumbers, .textSize: [.text]
         // And a document Quick Look shows with text to find in it.
@@ -68,10 +68,10 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         }
     }
 
-    /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, Compare and
-    /// the filmstrip, the faces, the zoom and the turn.
+    /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, Compare,
+    /// Sync Pictures and the filmstrip, the faces, the zoom and the turn.
     public static let defaults: Set<ViewerToolbarItem> = [
-        .histogram, .exposureWarnings, .focusPeaking, .info, .compare, .filmstrip, .faces, .zoom, .rotate,
+        .histogram, .exposureWarnings, .focusPeaking, .info, .compare, .sync, .filmstrip, .faces, .zoom, .rotate,
     ]
 }
 
@@ -86,7 +86,7 @@ public struct ViewerToolbarSection: Sendable, Equatable {
             title: "Picture Tools",
             items: [.histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview]),
         ViewerToolbarSection(
-            title: "Compare and Survey", items: [.compare, .makeSelect, .swapCompare, .linkAgain, .extendSurvey]),
+            title: "Compare and Survey", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSurvey]),
         ViewerToolbarSection(title: "Text", items: [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor]),
         ViewerToolbarSection(title: "Zoom and Turn", items: [.faces, .zoom, .rotate]),
         ViewerToolbarSection(title: "Every File", items: [.filmstrip, .nextAfterTagKey]),

@@ -245,7 +245,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerCompare
     case viewerMakeSelect
     case viewerSwapCompare
-    case viewerLinkAgain
+    case viewerSyncPictures
     case viewerSurvey
     case viewerExtendSurveyRight
     case viewerExtendSurveyLeft
@@ -884,10 +884,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerMakeSelect, label: "Make Select", group: .viewer, defaults: ["S"]),
         ShortcutCommandDefinition(
             id: .viewerSwapCompare, label: "Swap Select and Candidate", group: .viewer, defaults: ["Shift+S"]),
-        // L for Link, the Z keys being the zoom's (the owner, 2026-12-04, replacing ⌥Z); ⌥ and a letter may still be
-        // given it in Settings, as an ⌥-drag unlinks the pictures.
+        // L for Link, the Z keys being the zoom's (the owner, 2026-12-04, replacing ⌥Z, and 2026-12-05 for Sync
+        // Pictures, which replaced Link Pictures Again); ⌥ and a letter may still be given it in Settings.
         ShortcutCommandDefinition(
-            id: .viewerLinkAgain, label: "Link Pictures Again", group: .viewer, defaults: ["L"], optionIsEnough: true),
+            id: .viewerSyncPictures, label: "Sync Pictures", group: .viewer, defaults: ["L"], optionIsEnough: true),
         // N, Lightroom's Survey, inside the Viewer, beside ⇧⌘Y (the owner, 2026-12-04).
         ShortcutCommandDefinition(id: .viewerSurvey, label: "Survey", group: .viewer, defaults: ["N"]),
         // ⇧ and an arrow extend the selection as they extend a list's (the owner, 2026-12-04): from the file shown, the

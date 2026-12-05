@@ -173,9 +173,13 @@ final class PictureSlot {
     var onChange: () -> Void = {}
     /// The first version of a picture is drawn: the place it opens at may be set.
     var onFirstDrawn: () -> Void = {}
-    /// The scale or the place shown changed, by anything, after the navigator followed: a picture compared beside it
-    /// follows too.
+    /// The scale or the place shown changed, by anything, after the navigator followed.
     var onViewChange: () -> Void = {}
+    /// The person changed the scale or the place shown (`ViewerImageView.onUserMove`): the pictures shown with it
+    /// follow, as Sync Pictures says.
+    var onUserMove: (_ before: ViewerImageView.View, _ began: ViewerImageView.View, _ invertsSync: Bool) -> Void = {
+        _, _, _ in
+    }
     /// The screen the picture is made for, in pixels, and whether it shows light above white.
     var room: () -> (size: CGSize, hdr: Bool) = { (CGSize(width: 3840, height: 2160), false) }
 
@@ -194,6 +198,7 @@ final class PictureSlot {
             self?.panel.placeSurveyPicture()
             self?.onViewChange()
         }
+        imageView.onUserMove = { [weak self] before, began, inverts in self?.onUserMove(before, began, inverts) }
         imageView.onLayout = { [weak self] in
             self?.updateNavigator()
             self?.panel.placeSurveyPicture()

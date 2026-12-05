@@ -429,7 +429,7 @@ extension ExplorerWindowlessTests {
             viewer.pictures.showSurvey([first] + pictures)
             let newcomer = try #require(viewer.pictures.surveyShown.first)
             #expect(newcomer.path == first && newcomer.drawn == nil)
-            viewer.pictures.turnSurvey(right: true)
+            viewer.pictures.run(.viewerRotateRight)
             let others = viewer.pictures.surveyShown.dropFirst()
             #expect(others.allSatisfy { $0.imageView.rotation.quarters == 2 })
             #expect(await waitUntil { newcomer.drawn != nil })

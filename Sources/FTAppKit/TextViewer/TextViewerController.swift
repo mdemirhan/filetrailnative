@@ -1633,7 +1633,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerInfo, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
-        .viewerLinkAgain, .viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip,
+        .viewerSyncPictures, .viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft, .viewerFilmstrip,
         .viewerRotateRight,
         .viewerRotateLeft,
     ]

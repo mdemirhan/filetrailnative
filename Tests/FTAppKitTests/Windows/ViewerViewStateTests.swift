@@ -553,6 +553,7 @@ extension ExplorerWindowlessTests {
             // and the one chosen is the one that turns.
             var one = PictureToolsShown()
             one.filmstrip = false
+            one.sync = false
             one.navigator = true
             pane.setFolderViewValue(.viewer) { $0.viewer?.pictureTools = one }
             let single = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))

@@ -51,7 +51,8 @@ extension TextViewerController {
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
         switch command {
-        case .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerFilmstrip:
+        case .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerFilmstrip,
+            .viewerSyncPictures:
             guard let tool = PictureTool.allCases.first(where: { $0.command == command }) else { return false }
             var next = settings
             next.pictureTools[tool].toggle()

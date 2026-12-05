@@ -27,7 +27,7 @@ struct TagKeysTests {
         // Pictures Again, as an ⌥-drag unlinks the pictures.
         #expect(
             ShortcutCommands.all.filter(\.optionIsEnough).map(\.id)
-                == [.removeAllTags] + TagKeys.slotCommands + [.viewerLinkAgain] + TagKeys.viewerCommands
+                == [.removeAllTags] + TagKeys.slotCommands + [.viewerSyncPictures] + TagKeys.viewerCommands
                 + [.viewerRemoveAllTags])
         #expect(ShortcutGroup.tags.label == "Tags")
     }

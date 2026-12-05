@@ -116,7 +116,7 @@ public enum ShortcutSettingsText {
             .viewerExposureWarnings, .viewerInfo,
             .viewerNavigator, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip,
             .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing,
-            .viewerFollow, .viewerZoom25, .viewerZoom50, .viewerZoom200, .viewerFocusPeaking, .viewerLinkAgain:
+            .viewerFollow, .viewerZoom25, .viewerZoom50, .viewerZoom200, .viewerFocusPeaking, .viewerSyncPictures:
             "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
         default: nil
         }

@@ -100,7 +100,7 @@ final class ViewerHeaderView: NSView {
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
             .viewerRawPreview,
         ],
-        [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerLinkAgain],
+        [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
         [.viewerSurvey, .viewerExtendSurveyRight, .viewerExtendSurveyLeft],
         [.viewerRotateRight, .viewerRotateLeft],
     ]
@@ -212,12 +212,13 @@ final class ViewerHeaderView: NSView {
         case .focusPeaking: toolButtons[.focusPeaking].map { [$0] } ?? []
         case .info: toolButtons[.info].map { [$0] } ?? []
         case .compare: toolButtons[.compare].map { [$0] } ?? []
+        case .sync: toolButtons[.sync].map { [$0] } ?? []
         case .filmstrip: toolButtons[.filmstrip].map { [$0] } ?? []
         case .faces: [facesButton]
         case .zoom: zoomGroup
         case .rotate: rotateGroup
         case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
-            .swapCompare, .linkAgain, .extendSurvey, .nextAfterTagKey:
+            .swapCompare, .extendSurvey, .nextAfterTagKey:
             itemButtons[item] ?? []
         }
     }
@@ -231,7 +232,7 @@ final class ViewerHeaderView: NSView {
         switch item {
         case .histogram, .exposureWarnings, .focusPeaking, .info, .navigator, .rawPreview: 0
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
-        case .compare, .makeSelect, .swapCompare, .linkAgain, .extendSurvey, .filmstrip, .nextAfterTagKey: 2
+        case .compare, .makeSelect, .swapCompare, .sync, .extendSurvey, .filmstrip, .nextAfterTagKey: 2
         case .faces, .zoom: 3
         case .rotate: 4
         }
@@ -415,9 +416,6 @@ final class ViewerHeaderView: NSView {
                     .swapCompare, symbol: "arrow.left.arrow.right", tip: label(.viewerSwapCompare),
                     press: command(.viewerSwapCompare))
             ],
-            .linkAgain: [
-                button(.linkAgain, symbol: "link", tip: label(.viewerLinkAgain), press: command(.viewerLinkAgain))
-            ],
             .extendSurvey: [
                 button(
                     .extendSurvey, "left", symbol: "rectangle.lefthalf.inset.filled.arrow.left",
@@ -465,7 +463,9 @@ final class ViewerHeaderView: NSView {
         case .histogram, .exposureWarnings, .focusPeaking, .info, .rawPreview, .compare, .makeSelect, .swapCompare:
             state.pictureBar != nil
         // Survey's pictures too, whose bar has no tools.
-        case .faces, .navigator, .rotate, .linkAgain, .extendSurvey: state.pictureMenu
+        case .faces, .navigator, .rotate, .extendSurvey: state.pictureMenu
+        // With two pictures or more shown together, Compare's or several selected.
+        case .sync: state.tools[.viewerSyncPictures]?.enabled == true
         case .zoom: state.zoom != nil && !state.isText
         case .find: state.canFind
         case .wrapLines, .lineNumbers, .textSize: state.isText
@@ -500,7 +500,6 @@ final class ViewerHeaderView: NSView {
         show(.openInEditor, key: nil)
         for (item, id) in [
             (ViewerToolbarItem.makeSelect, ShortcutCommandID.viewerMakeSelect), (.swapCompare, .viewerSwapCompare),
-            (.linkAgain, .viewerLinkAgain),
         ] {
             show(item, enabled: tool(id).enabled, key: next.keys.tools[id])
         }
@@ -583,6 +582,11 @@ final class ViewerHeaderView: NSView {
                 // Every file's, in place of a folder.
                 button.state = next.filmstrip?.on == true ? .on : .off
                 button.isEnabled = next.filmstrip?.enabled == true
+            } else if tool == .sync {
+                // The pictures shown together's, in Compare and with several selected alike.
+                let sync = next.tools[.viewerSyncPictures]
+                button.state = sync?.on == true ? .on : .off
+                button.isEnabled = sync?.enabled == true
             } else {
                 button.state = next.pictureBar?.on.contains(tool) == true ? .on : .off
                 button.isEnabled = next.pictureBar?.enabled.contains(tool) == true
@@ -862,7 +866,12 @@ final class ViewerHeaderView: NSView {
     @objc private func toolPressed(_ sender: NSButton) {
         guard let tool = toolButtons.first(where: { $0.value === sender })?.key else { return }
         // The button shows the tool's state, which the viewer sets: a press that does nothing leaves it as it was.
-        let on = tool == .filmstrip ? state?.filmstrip?.on == true : state?.pictureBar?.on.contains(tool) == true
+        let on =
+            switch tool {
+            case .filmstrip: state?.filmstrip?.on == true
+            case .sync: state?.tools[.viewerSyncPictures]?.on == true
+            default: state?.pictureBar?.on.contains(tool) == true
+            }
         sender.state = on ? .on : .off
         onAction(.tool(tool.command))
     }
@@ -959,15 +968,16 @@ final class ViewerHeaderView: NSView {
             }
         }
         // Focus Peaking first, then the buttons Show in Toolbar adds to the default's, Rotate, text's buttons, the
-        // zoom's steps, the faces, the zoom, Source or Preview, the badge, Find, the picture's tools, the filmstrip,
+        // zoom's steps, the faces, the zoom, Source or Preview, the badge, Find, the picture's tools, Sync Pictures, the filmstrip,
         // Compare, the file's tags with its stars, the place among the folder's files and its steps.
         let leftOut: [[NSView]] = [
             controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.makeSelect),
-            controls(.swapCompare), controls(.linkAgain), controls(.extendSurvey), controls(.nextAfterTagKey),
+            controls(.swapCompare), controls(.extendSurvey), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
             controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],
             [previewSwitch], [spinner, badge], controls(.find), controls(.info), controls(.exposureWarnings),
-            controls(.histogram), controls(.filmstrip), controls(.compare), [tagsView, ratingLabel], [positionLabel],
+            controls(.histogram), controls(.sync), controls(.filmstrip), controls(.compare), [tagsView, ratingLabel],
+            [positionLabel],
             [previousButton, nextButton],
         ]
         for views in leftOut {

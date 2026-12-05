@@ -9,12 +9,13 @@ import Testing
         try JSONNode.parse(Data(json.utf8))
     }
 
-    // The default is the bar before Show in Toolbar, with the faces: the picture's four tools, Compare, the filmstrip,
-    // the faces, the zoom and the turn.
+    // The default is the bar before Show in Toolbar, with the faces and Sync Pictures: the picture's four tools,
+    // Compare, Sync Pictures, the filmstrip, the faces, the zoom and the turn.
     @Test func theDefaultIsTheBarAsItWasWithTheFaces() {
         #expect(
             ViewerToolbarItem.defaults == [
-                .histogram, .exposureWarnings, .focusPeaking, .info, .compare, .filmstrip, .faces, .zoom, .rotate,
+                .histogram, .exposureWarnings, .focusPeaking, .info, .compare, .sync, .filmstrip, .faces, .zoom,
+                .rotate,
             ])
         #expect(ViewerToolbar.shown(nil) == ViewerToolbarItem.defaults)
         #expect(ViewerToolbar.shown([]) == [])
@@ -51,7 +52,8 @@ import Testing
     // the bar follows the default as later versions add to it.
     @Test func ticksAreKeptUntilTheyAreTheDefaultsAgain() {
         let unticked = ViewerToolbar.setting(.focusPeaking, shown: false, in: nil)
-        #expect(unticked == [.histogram, .exposureWarnings, .info, .compare, .filmstrip, .faces, .zoom, .rotate])
+        #expect(
+            unticked == [.histogram, .exposureWarnings, .info, .compare, .sync, .filmstrip, .faces, .zoom, .rotate])
         let added = ViewerToolbar.setting(.navigator, shown: true, in: unticked)
         #expect(added?.firstIndex(of: .navigator) == 3 && added?.contains(.focusPeaking) == false)
         #expect(ViewerToolbar.setting(.focusPeaking, shown: true, in: unticked) == nil)

@@ -778,9 +778,10 @@ extension HelpContent {
                                 "{viewerMakeSelect} makes the candidate the select and moves on; {viewerSwapCompare} swaps the two."
                         ),
                         HelpRow(
-                            label: "Move one alone",
+                            label: "Sync Pictures",
                             description:
-                                "Option-drag a picture to move it on its own; {viewerLinkAgain} links them again."),
+                                "With {viewerSyncPictures} on, zooming or moving one picture shown together moves the others too; Option does the other way for one click or drag."
+                        ),
                         HelpRow(
                             label: "Survey",
                             description:
@@ -1238,8 +1239,8 @@ extension HelpContent {
         HelpShortcutItem(
             group: .photos, .command(.viewerSwapCompare), "Swap Compare’s select and candidate, left and right"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerLinkAgain),
-            "Move the pictures of Compare or Survey together again, after one was moved alone"),
+            group: .photos, .command(.viewerSyncPictures),
+            "Zoom and move the pictures shown together as one, or each on its own"),
         HelpShortcutItem(
             group: .photos, .command(.viewerExtendSurveyRight),
             "Extend the selection to the next file, or take back one added to the left"),

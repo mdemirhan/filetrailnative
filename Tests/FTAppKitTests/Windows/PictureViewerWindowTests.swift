@@ -376,7 +376,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.imageView.isActualSize && candidate.imageView.isActualSize)
             try press("r", 15, in: tab)
             #expect(candidate.imageView.rotation.quarters == 1)
-            viewer.imageView.show(place: (1, CGPoint(x: 0.25, y: 0.75)))
+            // Moved as the navigator moves it, by the person: the candidate goes the same way.
+            viewer.imageView.move(middle: CGPoint(x: 0.25, y: 0.75))
             let middle = candidate.imageView.place.middle
             #expect(abs(middle.x - viewer.imageView.place.middle.x) < 0.02)
             #expect(abs(middle.y - viewer.imageView.place.middle.y) < 0.02)
@@ -1243,7 +1244,7 @@ extension ExplorerWindowlessTests {
                 picture == [
                     "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
                     "Embedded Preview or RAW", "Compare", "Make Select", "Swap Select and Candidate",
-                    "Link Pictures Again", "Survey", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
+                    "Sync Pictures", "Survey", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
                     "Rotate Left", "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
                 ])
             let pictureItems = titles()
@@ -1558,9 +1559,11 @@ extension ExplorerWindowlessTests {
                 with: try #require(MouseEvents.event(.leftMouseUp, at: end, in: window, modifiers: modifiers)))
         }
 
-        // In Compare at 100%, an ⌥-drag moves the candidate alone and the captions say Unlinked; a plain drag of the
-        // select then moves both, the difference kept; ⌥Z links them again, each showing the same part.
-        @Test func compareOptionDragMovesOnePictureAloneAndOptionZLinksThem() async throws {
+        // Sync Pictures, on at first, moves Compare's two as one: a plain drag moves both the same distance, each
+        // keeping its own place against the other, and an ⌥-drag moves one alone. L turns it off, moving nothing: a
+        // plain drag then moves one, an ⌥-drag both, and Z zooms the candidate, the lead, alone. On again, Z lines them
+        // up.
+        @Test func syncPicturesMovesComparesTwoAsOne() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tab(harness, last: "2.jpg") {
@@ -1572,37 +1575,103 @@ extension ExplorerWindowlessTests {
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try #require(tab.window).layoutIfNeeded()
+            #expect(!viewer.pictureCommandApplies(.viewerSyncPictures), "one picture shown")
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
+            #expect(viewer.pictureCommandApplies(.viewerSyncPictures) && viewer.settings.pictureTools.sync)
             try press("z", 6, in: tab)
             let select = viewer.pictures.main.imageView
             let candidate = viewer.pictures.candidate.imageView
             #expect(select.isActualSize && candidate.isActualSize)
-            #expect(!viewer.pictureCommandApplies(.viewerLinkAgain))
             let before = (select.place.middle, candidate.place.middle)
             #expect(abs(before.0.x - before.1.x) < 0.001)
 
+            // ⌥ moves one alone.
             try drag(candidate, by: NSSize(width: 120, height: 0), option: true, in: tab)
             #expect(abs(select.place.middle.x - before.0.x) < 0.0001, "\(select.place.middle)")
             #expect(candidate.place.middle.x < before.1.x - 0.01, "\(candidate.place.middle)")
-            #expect(viewer.pictures.isUnlinked && viewer.pictureCommandApplies(.viewerLinkAgain))
-            #expect(viewer.pictures.candidate.panel.caption.stringValue == "Candidate: 2.jpg \u{00B7} Unlinked")
-            #expect(viewer.pictures.main.panel.caption.stringValue == "Select: 1.jpg \u{00B7} Unlinked")
+            #expect(viewer.pictures.candidate.panel.caption.stringValue == "Candidate: 2.jpg")
             let difference = candidate.place.middle.x - select.place.middle.x
 
+            // A plain drag moves both, the difference kept.
             try drag(select, by: NSSize(width: -80, height: 0), option: false, in: tab)
             #expect(select.place.middle.x > before.0.x + 0.005)
             #expect(abs(candidate.place.middle.x - select.place.middle.x - difference) < 0.002)
 
+            // L turns Sync Pictures off, moving nothing.
+            let placed = (select.place.middle, candidate.place.middle)
             try press("l", 37, in: tab)
-            #expect(!viewer.pictures.isUnlinked)
-            #expect(abs(candidate.place.middle.x - select.place.middle.x) < 0.001)
-            #expect(viewer.pictures.candidate.panel.caption.stringValue == "Candidate: 2.jpg")
-            // Unlinked again, Z fits them, linked.
-            try drag(candidate, by: NSSize(width: 60, height: 0), option: true, in: tab)
-            #expect(viewer.pictures.isUnlinked)
+            #expect(!viewer.settings.pictureTools.sync)
+            #expect(select.place.middle == placed.0 && candidate.place.middle == placed.1)
+            try drag(select, by: NSSize(width: 60, height: 0), option: false, in: tab)
+            #expect(select.place.middle.x < placed.0.x - 0.005 && candidate.place.middle == placed.1)
+            let alone = select.place.middle
+            try drag(select, by: NSSize(width: 60, height: 0), option: true, in: tab)
+            #expect(select.place.middle.x < alone.x - 0.005 && candidate.place.middle.x < placed.1.x - 0.005)
+            // Z acts on the lead alone: the candidate fits, the select stays at 100%.
             try press("z", 6, in: tab)
-            #expect(!select.isActualSize && !viewer.pictures.isUnlinked)
+            #expect(candidate.fit != .none && select.isActualSize)
+
+            // On again: Z on the select zooms both to its zoom at the same place of each.
+            try press("l", 37, in: tab)
+            #expect(viewer.settings.pictureTools.sync && candidate.fit != .none && select.isActualSize)
+            try press("z", 6, in: tab)
+            #expect(select.fit != .none && candidate.fit != .none)
+            try press("z", 6, in: tab)
+            #expect(select.isActualSize && candidate.isActualSize)
+            #expect(abs(select.place.middle.x - candidate.place.middle.x) < 0.001)
+        }
+
+        /// A click in the middle of `view`, with ⌥ held where `option` says, as the system sends it.
+        private func click(_ view: ViewerImageView, option: Bool, in tab: MainWindowController) throws {
+            let window = try #require(tab.window)
+            let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            let modifiers: NSEvent.ModifierFlags = option ? [.option] : []
+            let frameView = try #require(window.contentView?.superview)
+            let target = try #require(frameView.hitTest(point))
+            #expect(target.isDescendant(of: view), "\(target)")
+            target.mouseDown(
+                with: try #require(MouseEvents.event(.leftMouseDown, at: point, in: window, modifiers: modifiers)))
+            target.mouseUp(
+                with: try #require(MouseEvents.event(.leftMouseUp, at: point, in: window, modifiers: modifiers)))
+        }
+
+        // With Sync Pictures on, an ⌥-click zooms one picture alone; a window made larger then fits the select again
+        // as a layout does, which zooms nothing else (only what the person does moves the others); a plain click on the
+        // select lines both up at 100%, at the same place of each.
+        @Test func syncFollowsOnlyWhatThePersonDoes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                for (index, color) in [TestPictures.Color.red, .green].enumerated() {
+                    try TestPictures.writeJPEG(
+                        width: 3000, height: 2000, color: color, to: harness.folder.appending("\(index + 1).jpg"))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
+            window.layoutIfNeeded()
+            let select = viewer.pictures.main.imageView
+            let candidate = viewer.pictures.candidate.imageView
+            #expect(select.fit != .none && candidate.fit != .none)
+
+            try click(candidate, option: true, in: tab)
+            #expect(candidate.isActualSize && select.fit != .none)
+
+            var frame = window.frame
+            frame.size.width += 200
+            window.setFrame(frame, display: false)
+            window.layoutIfNeeded()
+            #expect(select.fit != .none && candidate.isActualSize)
+
+            try click(select, option: false, in: tab)
+            #expect(select.isActualSize && candidate.isActualSize)
+            #expect(abs(select.place.middle.x - candidate.place.middle.x) < 0.001)
+            #expect(abs(select.place.middle.y - candidate.place.middle.y) < 0.001)
         }
 
         // ⌃P marks the edges in focus over the picture, from the picture drawn; a picture of one color has none to
@@ -1833,7 +1902,7 @@ extension ExplorerWindowlessTests {
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
             try await Task.sleep(for: .milliseconds(300))
-            #expect(pictures.candidate.imageView.fit != .none && !pictures.isUnlinked)
+            #expect(pictures.candidate.imageView.fit != .none)
         }
 
         /// A face at `x` across the middle of a picture, its eyes at `x`.
@@ -1862,15 +1931,15 @@ extension ExplorerWindowlessTests {
             let gap = { pictures.candidate.imageView.place.middle.x - pictures.main.imageView.place.middle.x }
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
-            #expect(abs(gap() - 0.02) < 0.002 && pictures.isUnlinked)
-            // The middle face, missed in the candidate: it follows the select, linked.
+            #expect(abs(gap() - 0.02) < 0.002)
+            // The middle face, missed in the candidate: it goes to the select's place.
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
-            #expect(abs(gap()) < 0.002 && !pictures.isUnlinked)
+            #expect(abs(gap()) < 0.002)
             // The face after it is still the same person's.
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 2 })
-            #expect(abs(gap() - 0.03) < 0.002 && pictures.isUnlinked)
+            #expect(abs(gap() - 0.03) < 0.002)
         }
 
         // MARK: Survey
@@ -2022,7 +2091,7 @@ extension ExplorerWindowlessTests {
             #expect(item("Zoom to Next Face")?.isEnabled == true)
             #expect(item("Zoom to 200%")?.isEnabled == true)
             #expect(item("Histogram")?.isEnabled == false && item("Zoom In") == nil)
-            #expect(item("Link Pictures Again")?.isEnabled == false)
+            #expect(item("Sync Pictures")?.isEnabled == true && item("Sync Pictures")?.state == .on)
             // View ▸ Zoom's commands, Page Up and Down are off: the pictures zoom by Z and 25%, 50% and 200%, move by a
             // drag.
             #expect(viewer.zoomSteps == nil && viewer.canZoom(to: 2) && !viewer.page(1))
@@ -2233,7 +2302,6 @@ extension ExplorerWindowlessTests {
             let three = pictures.surveyShown.map(\.imageView)
             #expect(three.allSatisfy { $0.isActualSize })
             try drag(three[2], by: NSSize(width: -40, height: -30), option: true, in: tab)
-            #expect(pictures.isUnlinked)
             let kept = [three[1].place.middle, three[2].place.middle]
             let slots = pictures.surveyShown
             #expect(await waitUntil(timeout: .seconds(60)) { slots.allSatisfy { $0.imageView.detailRect != nil } })
@@ -2246,7 +2314,7 @@ extension ExplorerWindowlessTests {
             #expect(two[0].imageView.detailImage === parts[1] && two[1].imageView.detailImage === parts[2])
             #expect(two.allSatisfy { $0.drawn != nil })
             try #require(tab.window).layoutIfNeeded()
-            #expect(two.allSatisfy { $0.imageView.isActualSize } && pictures.isUnlinked)
+            #expect(two.allSatisfy { $0.imageView.isActualSize })
             for (slot, middle) in zip(two, kept) {
                 let now = slot.imageView.place.middle
                 #expect(abs(now.x - middle.x) < 0.01 && abs(now.y - middle.y) < 0.01, "\(now) \(middle)")
@@ -2283,11 +2351,10 @@ extension ExplorerWindowlessTests {
             #expect(shown.allSatisfy { abs($0.imageView.scale - 2) < 0.001 })
             // None near the first face in the others: all linked, on the same part.
             #expect(abs(middles()[1] - middles()[0]) < 0.002 && abs(middles()[2] - middles()[0]) < 0.002)
-            #expect(!pictures.isUnlinked)
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
             #expect(abs(middles()[1] - middles()[0] - 0.02) < 0.002 && abs(middles()[2] - middles()[0]) < 0.002)
-            #expect(pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures \u{00B7} Unlinked")
+            #expect(viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
             // The second made active guides: on from its face nearest, its only one, the first's matching it.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
             #expect(pictures.surveyActiveSlot === shown[1])
@@ -2334,20 +2401,26 @@ extension ExplorerWindowlessTests {
 
             try press("z", 6, in: tab)
             #expect(viewer.pictures.surveyShown.allSatisfy { $0.imageView.isActualSize })
-            // An ⌥-drag moves one alone, the bar saying Unlinked; a plain drag moves all, the difference kept; ⌥Z links.
+            // An ⌥-drag moves one alone; a plain drag moves all the same distance, each keeping its own place; L turns
+            // Sync Pictures off, moving nothing, and Z then fits the active picture alone.
             let shown = viewer.pictures.surveyShown.map(\.imageView)
             let middles = { shown.map(\.place.middle.x) }
             let before = middles()
             try drag(shown[1], by: NSSize(width: 40, height: 0), option: true, in: tab)
             #expect(middles()[0] == before[0] && middles()[2] == before[2] && middles()[1] < before[1] - 0.01)
-            #expect(viewer.pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures \u{00B7} Unlinked")
-            // The first, the row's whole width, is narrower than its place at 100%: it can't move across; the third can.
-            let difference = middles()[1] - middles()[0]
+            #expect(viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
+            let apart = middles()[1] - middles()[2]
             try drag(shown[2], by: NSSize(width: -30, height: 0), option: false, in: tab)
-            #expect(middles()[2] > before[2] + 0.01 && abs(middles()[1] - middles()[2] - difference) < 0.002)
+            #expect(middles()[2] > before[2] + 0.01 && abs(middles()[1] - middles()[2] - apart) < 0.002)
+            let synced = middles()
             try press("l", 37, in: tab)
-            #expect(!viewer.pictures.isUnlinked && viewer.surveyTitle == "Survey \u{00B7} 3 pictures")
-            #expect(abs(middles()[1] - middles()[0]) < 0.002)
+            #expect(!viewer.settings.pictureTools.sync && middles() == synced)
+            try press("z", 6, in: tab)
+            let active = try #require(viewer.pictures.surveyActiveSlot)
+            #expect(active.imageView.fit != .none)
+            #expect(viewer.pictures.surveyShown.filter { $0 !== active }.allSatisfy { $0.imageView.isActualSize })
+            try press("l", 37, in: tab)
+            try press("z", 6, in: tab)
             try press("z", 6, in: tab)
             #expect(viewer.pictures.surveyShown.allSatisfy { !$0.imageView.isActualSize })
 

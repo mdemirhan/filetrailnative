@@ -21,6 +21,10 @@ struct ViewerHeaderLayoutTests {
         try #require(header.subviews.first { $0.accessibilityIdentifier() == id && !$0.isHidden }, "\(id) shown").frame
     }
 
+    private func shownTool(_ tool: PictureTool, in header: ViewerHeaderView) -> Bool {
+        header.subviews.contains { $0.accessibilityIdentifier() == "textViewer.tool.\(tool.rawValue)" && !$0.isHidden }
+    }
+
     private func closeButton(in header: ViewerHeaderView) throws -> NSButton {
         try #require(header.subviews.first { $0.accessibilityIdentifier() == "textViewer.close" } as? NSButton)
     }
@@ -104,7 +108,11 @@ struct ViewerHeaderLayoutTests {
         ]
         header.update(picture)
         header.layoutSubtreeIfNeeded()
-        let tools = try PictureTool.allCases.map { try frame("textViewer.tool.\($0.rawValue)", in: header) }
+        // Sync Pictures shows only with pictures shown together.
+        #expect(!shownTool(.sync, in: header))
+        let tools = try PictureTool.allCases.filter { $0 != .sync }.map {
+            try frame("textViewer.tool.\($0.rawValue)", in: header)
+        }
         // Histogram, Warnings, Focus Peaking and Info together; Compare and Filmstrip together, a group's gap apart.
         let style = ViewerBarStyle.current
         #expect(
@@ -382,10 +390,11 @@ struct ViewerHeaderLayoutTests {
         // What acts in Survey shows there, ticked: the turn by default, and Survey's own buttons.
         #expect(shown("rotateLeft", in: header) && shown("rotateRight", in: header))
         #expect(!shown("item.extendSurvey.right", in: header))
-        survey.settings.toolbarItems = [.navigator, .linkAgain, .extendSurvey, .histogram]
+        survey.settings.toolbarItems = [.navigator, .sync, .extendSurvey, .histogram]
+        survey.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
         header.update(survey)
         header.layoutSubtreeIfNeeded()
-        for id in ["item.navigator", "item.linkAgain", "item.extendSurvey.left", "item.extendSurvey.right"] {
+        for id in ["item.navigator", "tool.sync", "item.extendSurvey.left", "item.extendSurvey.right"] {
             #expect(shown(id, in: header), "\(id)")
         }
         #expect(!shown("tool.histogram", in: header) && !shown("rotateLeft", in: header))
@@ -458,9 +467,10 @@ struct ViewerHeaderLayoutTests {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1400, height: ViewerHeaderView.height))
         var custom = picture()
         custom.settings.toolbarItems = [
-            .makeSelect, .swapCompare, .linkAgain, .extendSurvey, .rawPreview, .nextAfterTagKey,
+            .makeSelect, .swapCompare, .sync, .extendSurvey, .rawPreview, .nextAfterTagKey,
         ]
         custom.tools[.viewerMakeSelect] = .init(enabled: false, on: false)
+        custom.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
         header.update(custom)
         header.layoutSubtreeIfNeeded()
         var asked: [String] = []
@@ -473,18 +483,20 @@ struct ViewerHeaderLayoutTests {
         }
         #expect((view("item.makeSelect", in: header) as? NSButton)?.isEnabled == false)
         for id in [
-            "swapCompare", "linkAgain", "extendSurvey.left", "extendSurvey.right", "rawPreview", "nextAfterTagKey",
+            "item.swapCompare", "tool.sync", "item.extendSurvey.left", "item.extendSurvey.right", "item.rawPreview",
+            "item.nextAfterTagKey",
         ] {
-            (view("item.\(id)", in: header) as? NSButton)?.performClick(nil)
+            (view(id, in: header) as? NSButton)?.performClick(nil)
         }
         #expect(
             asked == [
-                "viewerSwapCompare", "viewerLinkAgain", "viewerExtendSurveyLeft", "viewerExtendSurveyRight",
+                "viewerSwapCompare", "viewerSyncPictures", "viewerExtendSurveyLeft", "viewerExtendSurveyRight",
                 "viewerRawPreview", "next true",
             ])
         // The viewer hasn't said it changed: the toggles show what they showed.
         #expect((view("item.rawPreview", in: header) as? NSButton)?.state == .off)
         #expect((view("item.nextAfterTagKey", in: header) as? NSButton)?.state == .off)
+        #expect((view("tool.sync", in: header) as? NSButton)?.state == .on)
 
         var text = state("notes.txt", 0, of: 1)
         text.kind = .text
@@ -522,14 +534,14 @@ struct ViewerHeaderLayoutTests {
             menu.items.map(\.title) == [
                 "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
                 "Embedded Preview or RAW", "Compare and Survey", "Compare", "Make Select", "Swap Select and Candidate",
-                "Link Pictures Again", "Extend Selection", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
+                "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces", "Zoom", "Rotate",
                 "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
             ])
         func checked(_ menu: NSMenu) -> [String] { menu.items.filter { $0.state == .on }.map(\.title) }
         #expect(
             checked(menu) == [
-                "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Compare", "Zoom to Faces",
-                "Zoom", "Rotate", "Filmstrip",
+                "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Compare", "Sync Pictures",
+                "Zoom to Faces", "Zoom", "Rotate", "Filmstrip",
             ])
         #expect(menu.items.last?.isEnabled == false)
         let unticked = try choosing("Rotate", in: menu, of: header, from: shown.settings)

@@ -252,7 +252,7 @@ extension TabViewDraftTests {
         var kept = tools
         kept.filmstrip = false
         #expect(draft.keeps.pane?.pictureTools == kept)
-        #expect(SavedViewText.parts(draft.keeps).contains("picture tools: histogram, navigator"))
+        #expect(SavedViewText.parts(draft.keeps).contains("picture tools: histogram, navigator, sync"))
 
         let saved = TabView(id: "t", name: "Saved", keeps: draft.keeps)
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
