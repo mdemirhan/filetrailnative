@@ -300,6 +300,38 @@ final class TabViewOptionsSheet: SavedViewSheet {
             ])
     }
 
+    /// The Viewer's own look, kept together under its checkbox as a folder's view keeps it: the background behind its
+    /// pictures and how its strip shows sidecar files. A passing look over a preview view shows that view's.
+    private lazy var viewerBackgroundPopUp = popUp(
+        PictureBackground.allCases.map(\.title), label: "Viewer Background", id: "viewerBackground"
+    ) { [weak self] index in
+        self?.changePane { pane in
+            pane.set(.viewer) { keeps in
+                var look = keeps.viewer ?? ViewerLook()
+                look.background = PictureBackground.allCases[index]
+                keeps.viewer = look
+            }
+        }
+    }
+    private lazy var viewerSidecarsPopUp = popUp(
+        SidecarMode.allCases.map(\.title), label: "Viewer Sidecar Files", id: "viewerSidecars"
+    ) { [weak self] index in
+        self?.changePane { pane in
+            pane.set(.viewer) { keeps in
+                var look = keeps.viewer ?? ViewerLook()
+                look.sidecars = SidecarMode.allCases[index]
+                keeps.viewer = look
+            }
+        }
+    }
+    private lazy var viewerLookRow = keepRow("Look", NSView()) { [weak self] on in
+        self?.changePane { $0.keep(.viewer, on) }
+    }
+    private lazy var viewerLookLines = [
+        plainRow("Background", viewerBackgroundPopUp, indented: true),
+        plainRow("Sidecar Files", viewerSidecarsPopUp, indented: true),
+    ]
+
     /// Two pop-ups side by side in the room of one and a half.
     private static let halfWidth = 116.0
     /// Each preview view's captions as the pane's page shows them.
@@ -419,6 +451,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         "",
         [
             (card([opensViewerRow.view, editRow.view, followRow.view]), 12),
+            (card([lines([viewerLookRow.view] + viewerLookLines)]), 12),
             (card([lines([pictureToolsRow.view] + pictureToolLines)]), 0),
         ])
 
@@ -706,6 +739,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             row.show(kept: pane.sizesKept.contains(size))
         }
         refreshPreviews(pane)
+        refreshViewerLook(pane)
         let columns = pane.values.columns
         let names =
             ["Name"]
@@ -743,6 +777,16 @@ final class TabViewOptionsSheet: SavedViewSheet {
             // Where nothing shows, there is no place to choose.
             if kept, look.caption == .none { group.place.isEnabled = false }
         }
+    }
+
+    /// The Viewer's look: its background and sidecars, dimmed with its lines while it isn't kept.
+    private func refreshViewerLook(_ pane: TabViewDraft.Pane) {
+        let look = pane.values.viewer ?? ViewerLook()
+        viewerBackgroundPopUp.selectItem(at: PictureBackground.allCases.firstIndex(of: look.background) ?? 0)
+        viewerSidecarsPopUp.selectItem(at: SidecarMode.allCases.firstIndex(of: look.sidecars) ?? 0)
+        let kept = pane.kept.contains(.viewer)
+        viewerLookRow.show(kept: kept)
+        for line in viewerLookLines { Self.enable(line: line, kept) }
     }
 
     /// Opens the Viewer (in one of two panes only), Read or Edit and Follow.

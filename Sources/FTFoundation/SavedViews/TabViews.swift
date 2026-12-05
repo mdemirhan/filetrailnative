@@ -322,7 +322,7 @@ public struct TabView: Codable, Equatable, Sendable, NamedSavedView {
 
 // MARK: Applying
 
-/// One pane as a tab view sees it: the folder it shows and the six settings it carries from folder to folder, every
+/// One pane as a tab view sees it: the folder it shows and the seven settings it carries from folder to folder, every
 /// one of them set, its Viewer view following the other pane, if it does, and how a Viewer view in it starts.
 public struct PaneState: Equatable, Sendable {
     public var folder: String?

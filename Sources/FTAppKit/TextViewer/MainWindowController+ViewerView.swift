@@ -117,7 +117,7 @@ extension MainWindowController {
     /// back to; the keyboard in it, as in a view switched to.
     private func enterViewerPassing(_ pane: BrowserPane) {
         pane.viewBeforeViewer = pane.shownViewMode
-        pane.showViewerPassing()
+        pane.showViewerPassing(borrowing: true)
         focusViewerView(of: pane)
     }
 

@@ -1,8 +1,9 @@
 import Foundation
 
-/// The six settings a folder's view can keep (View ▸ Folder View), in the order Folder View Options lists them.
+/// The settings a folder's view can keep (View ▸ Folder View), in the order Folder View Options lists them: the six
+/// of the view on screen, then the Viewer's own look, which shows over every view.
 public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
-    case view, groupBy, sort, foldersFirst, columns, size
+    case view, groupBy, sort, foldersFirst, columns, size, viewer
 
     /// What Folder View Options calls it, and the unsaved changes popover.
     public var label: String {
@@ -13,7 +14,28 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .foldersFirst: "Folders First"
         case .columns: "Columns"
         case .size: "Size"
+        case .viewer: "Viewer"
         }
+    }
+}
+
+/// The Viewer's own look, which a folder's view and a tab view keep: the background behind its pictures and how its
+/// strip shows sidecar files. A passing look over a preview view takes that view's instead.
+public struct ViewerLook: Codable, Equatable, Sendable {
+    public var background: PictureBackground
+    public var sidecars: SidecarMode
+
+    public init(background: PictureBackground = .window, sidecars: SidecarMode = .files) {
+        self.background = background
+        self.sidecars = sidecars
+    }
+
+    /// Each read on its own: one the app doesn't know is as it first is.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            background: (try? container.decode(PictureBackground.self, forKey: .background)) ?? .window,
+            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files)
     }
 }
 
@@ -398,11 +420,13 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
     public var foldersFirst: Bool?
     public var columns: FolderViewColumns?
     public var size: FolderViewSizes?
+    /// The Viewer's background and sidecars, whatever view the folder shows in.
+    public var viewer: ViewerLook?
 
     public init(
         view: ExplorerViewMode? = nil, groupBy: GroupByPreference? = nil, groupReversed: Bool = false,
         sort: FolderViewSort? = nil, foldersFirst: Bool? = nil, columns: FolderViewColumns? = nil,
-        size: FolderViewSizes? = nil
+        size: FolderViewSizes? = nil, viewer: ViewerLook? = nil
     ) {
         self.view = view
         // Folder is search results' own: a folder's view can't keep it.
@@ -413,6 +437,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         self.foldersFirst = foldersFirst
         self.columns = columns
         self.size = size
+        self.viewer = viewer
     }
 
     /// Each setting is read on its own: one that can't be read (a view or a field the app doesn't know) is not
@@ -431,7 +456,8 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
             sort: try? container.decode(FolderViewSort.self, forKey: .sort),
             foldersFirst: try? container.decode(Bool.self, forKey: .foldersFirst),
             columns: try? container.decode(FolderViewColumns.self, forKey: .columns),
-            size: try? container.decode(FolderViewSizes.self, forKey: .size))
+            size: try? container.decode(FolderViewSizes.self, forKey: .size),
+            viewer: try? container.decode(ViewerLook.self, forKey: .viewer))
     }
 
     public var isEmpty: Bool { kept.isEmpty }
@@ -447,6 +473,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         case .foldersFirst: foldersFirst != nil
         case .columns: columns != nil
         case .size: size != nil
+        case .viewer: viewer != nil
         }
     }
 
@@ -461,6 +488,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         case .foldersFirst: foldersFirst = other.foldersFirst
         case .columns: columns = other.columns
         case .size: size = other.size
+        case .viewer: viewer = other.viewer
         }
     }
 

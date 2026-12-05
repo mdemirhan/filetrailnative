@@ -363,6 +363,7 @@ public enum SavedViewText {
         if let first = view.foldersFirst { parts.append(prefix + (first ? "folders first" : "folders mixed in")) }
         if view.columns != nil { parts.append(prefix + "columns") }
         for size in pane.sizes?.kept ?? [] { parts.append(prefix + sizeName(size)) }
+        if view.viewer != nil { parts.append(prefix + "Viewer's background and sidecars") }
         if let results = pane.searchResults { parts.append(prefix + "search view: " + results.summary) }
         if let filters = pane.filters { parts.append(prefix + "filters " + filters.summary) }
         if let tools = pane.pictureTools { parts.append(prefix + "picture tools: " + tools.summary) }

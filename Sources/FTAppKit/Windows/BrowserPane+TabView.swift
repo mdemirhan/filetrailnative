@@ -129,6 +129,14 @@ extension BrowserPane {
                 }
             }
         }
+        if let look = keeps.viewer {
+            changeOwnSettings {
+                $0.viewerBackground = look.background
+                $0.viewerSidecars = look.sidecars
+            }
+        }
+        // A look kept over another view shows that view's look, the folder arriving or not.
+        syncViewerLook()
     }
 
     /// The pane shows what it now carries and what the override decides, reading its folder again where the order

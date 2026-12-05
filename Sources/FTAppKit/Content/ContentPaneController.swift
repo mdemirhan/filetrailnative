@@ -458,10 +458,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     // MARK: Views by mode
 
     func setMode(_ newMode: ExplorerViewMode) {
-        guard newMode != mode || pane == nil else { return }
-        let foldedBefore = foldsSidecars
-        let lookBefore = previewLook
-        let backgroundBefore = pictureBackground
+        guard newMode != mode || pane == nil else { return settleViewerLook() }
+        // What was on screen: the Viewer as it was drawn before its look's source changed quietly, where it did.
+        let drawn = drawnBeforeQuietLook
+        drawnBeforeQuietLook = nil
+        let foldedBefore = drawn?.folded ?? foldsSidecars
+        let lookBefore = drawn?.look ?? previewLook
+        let backgroundBefore = drawn?.background ?? pictureBackground
         // The other preview view may have another background and captions: the viewer takes them whichever way the
         // pane goes. The bar shows a name typed as the view has it (read only in the Viewer view).
         defer {
@@ -2365,7 +2368,51 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The preview view on screen, or the one the pane would show: its options are the ones the size, the captions
     /// and the sidecars act on. Preview Grid's in the other views.
-    var shownLayout: PreviewsLayout { mode.previewsLayout ?? .grid }
+    var shownLayout: PreviewsLayout { mode.previewsLayout ?? (mode == .viewer ? viewerLookLayout : nil) ?? .grid }
+
+    /// While the Viewer view is a passing look over a preview view, that view: its background and its sidecar choice
+    /// show in the Viewer, and the commands change them there. Nil: the Viewer's own (chosen with ⌘6, a folder that
+    /// opens in it, or a look over another view).
+    private(set) var viewerLookLayout: PreviewsLayout?
+
+    /// The Viewer view takes its look from the preview view `layout` (nil: its own), drawn again where that shows
+    /// another. `quietly`: a look has ended, and the view that comes next, or the Viewer chosen, draws what changed
+    /// (`setMode`, `settleViewerLook`): nothing is drawn or folded again for a Viewer about to give way.
+    func viewerLookComesFrom(_ layout: PreviewsLayout?, quietly: Bool = false) {
+        guard layout != viewerLookLayout else { return }
+        guard mode == .viewer else {
+            viewerLookLayout = layout
+            return
+        }
+        if quietly {
+            if drawnBeforeQuietLook == nil {
+                drawnBeforeQuietLook = (previewLook, pictureBackground, foldsSidecars)
+            }
+            viewerLookLayout = layout
+            return
+        }
+        // From what is drawn: as it was before a quiet change (a look ended, then begun again on Cancel), or now.
+        let drawn = drawnBeforeQuietLook ?? (previewLook, pictureBackground, foldsSidecars)
+        drawnBeforeQuietLook = nil
+        viewerLookLayout = layout
+        lookMayHaveChanged(from: drawn.look, background: drawn.background)
+        if foldsSidecars != drawn.folded { refold() }
+        if foldsSidecars { narrowSharedSidecars() }
+    }
+
+    /// What the Viewer drew before its look's source changed quietly: what the next view, or the Viewer itself, is
+    /// drawn again from.
+    private var drawnBeforeQuietLook: (look: PreviewLook, background: PictureBackground, folded: Bool)?
+
+    /// A look's source changed quietly and the Viewer stays (chosen with ⌘6): it is drawn, and folded, as it now is.
+    func settleViewerLook() {
+        guard let before = drawnBeforeQuietLook else { return }
+        drawnBeforeQuietLook = nil
+        guard mode == .viewer else { return }
+        lookMayHaveChanged(from: before.look, background: before.background)
+        if foldsSidecars != before.folded { refold() }
+        if foldsSidecars { narrowSharedSidecars() }
+    }
 
     /// The captions of the preview view on screen, as the pane keeps them.
     var previewLook: PreviewLook { columnState.previewLooks[shownLayout] }
@@ -2490,8 +2537,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
-    /// it with the view's captions. The Viewer view has its own (the owner, 2026-12-04).
-    var pictureBackground: PictureBackground { mode == .viewer ? columnState.viewerBackground : previewLook.background }
+    /// it with the view's captions. The Viewer view has its own (the owner, 2026-12-04), but for a passing look over a
+    /// preview view, which shows that view's (the owner, 2026-12-05).
+    var pictureBackground: PictureBackground {
+        mode == .viewer && viewerLookLayout == nil ? columnState.viewerBackground : previewLook.background
+    }
 
     /// View ▸ Background Behind Pictures in the Viewer view: its own, which the pane keeps, as it keeps a preview
     /// view's with its captions.
@@ -2966,13 +3016,17 @@ extension ContentPaneController {
 
     /// The view on screen is a preview view or the Viewer view, the only ones that fold, and its own choice is to fold.
     private var foldsInView: Bool {
-        if mode == .viewer { return columnState.viewerSidecars == .fold }
-        return mode.previewsLayout.map { columnState.previewSidecars[$0] == .fold } ?? false
+        if usesViewerOwnLook { return columnState.viewerSidecars == .fold }
+        let layout = mode.previewsLayout ?? (mode == .viewer ? viewerLookLayout : nil)
+        return layout.map { columnState.previewSidecars[$0] == .fold } ?? false
     }
+
+    /// The Viewer view shows its own look: not a passing look over a preview view, which shows that view's.
+    var usesViewerOwnLook: Bool { mode == .viewer && viewerLookLayout == nil }
 
     /// How the view on screen shows sidecars: the preview view's own, or the Viewer view's.
     var sidecarModeShown: SidecarMode {
-        mode == .viewer ? columnState.viewerSidecars : columnState.previewSidecars[shownLayout]
+        usesViewerOwnLook ? columnState.viewerSidecars : columnState.previewSidecars[shownLayout]
     }
 
     /// The folder's items as the pane shows them: without their sidecars while it folds them.
@@ -3022,8 +3076,9 @@ extension ContentPaneController {
     /// Viewer view the folder's items are shown again with or without them, the selection and the scroll kept, and the
     /// pane keeps the choice, each view's its own.
     func sidecarModeChanged(_ mode: SidecarMode) {
-        // The Viewer view's own: its strip folds them, or shows them, as the list would.
-        if self.mode == .viewer {
+        // The Viewer view's own: its strip folds them, or shows them, as the list would. A passing look over a preview
+        // view changes that view's.
+        if usesViewerOwnLook {
             guard mode != columnState.viewerSidecars else { return }
             let foldedBefore = foldsSidecars
             columnState.viewerSidecars = mode

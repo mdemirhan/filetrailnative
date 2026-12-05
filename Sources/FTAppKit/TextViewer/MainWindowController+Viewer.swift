@@ -888,7 +888,7 @@ extension MainWindowController {
     private func restoreViewerView(_ saved: ViewerPreference, in pane: BrowserPane) {
         if pane.shownViewMode != .viewer {
             pane.viewBeforeViewer = saved.before ?? pane.shownViewMode
-            pane.showViewerPassing()
+            pane.showViewerPassing(borrowing: true)
         } else if let before = saved.before {
             pane.viewBeforeViewer = before
         }

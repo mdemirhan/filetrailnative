@@ -48,6 +48,9 @@ struct SharedSettingChanges: Equatable {
     var previewSizes: [PreviewsLayout: Change<Int>] = [:]
     var previewLooks: Change<PreviewLooks>?
     var previewSidecars: Change<PreviewSidecars>?
+    /// The Viewer's own background and sidecar choice.
+    var viewerBackground: Change<PictureBackground>?
+    var viewerSidecars: Change<SidecarMode>?
 
     /// The value before the first change stays; one changed back to it is no change.
     private static func noted<Value: Equatable>(_ change: Change<Value>?, _ before: Value, _ after: Value)
@@ -76,6 +79,8 @@ struct SharedSettingChanges: Equatable {
         }
         previewLooks = Self.noted(previewLooks, before.previewLooks, after.previewLooks)
         previewSidecars = Self.noted(previewSidecars, before.previewSidecars, after.previewSidecars)
+        viewerBackground = Self.noted(viewerBackground, before.viewerBackground, after.viewerBackground)
+        viewerSidecars = Self.noted(viewerSidecars, before.viewerSidecars, after.viewerSidecars)
     }
 
     /// `now` with the columns the pane changed as they were before, where they are still as it left them.
@@ -108,6 +113,18 @@ struct SharedSettingChanges: Equatable {
         return next
     }
 
+    /// `now` with the Viewer's look as it was before the pane changed it, where it is still as the pane left it.
+    func viewerLookPutBack(in now: AppPreferences) -> AppPreferences {
+        var next = now
+        if let viewerBackground, now.viewerBackground == viewerBackground.after {
+            next.viewerBackground = viewerBackground.before
+        }
+        if let viewerSidecars, now.viewerSidecars == viewerSidecars.after {
+            next.viewerSidecars = viewerSidecars.before
+        }
+        return next
+    }
+
     /// What isn't as the pane left it any more was changed elsewhere since, and is no longer the pane's to put back:
     /// not even once it is set as the pane had left it again (a column hidden in another tab, then shown there).
     mutating func forgetWhatChangedElsewhere(now: AppPreferences) {
@@ -119,6 +136,8 @@ struct SharedSettingChanges: Equatable {
         previewSizes = previewSizes.filter { now.previewPointSizes[$0.key] == $0.value.after }
         if let previewLooks, now.previewLooks != previewLooks.after { self.previewLooks = nil }
         if let previewSidecars, now.previewSidecars != previewSidecars.after { self.previewSidecars = nil }
+        if let viewerBackground, now.viewerBackground != viewerBackground.after { self.viewerBackground = nil }
+        if let viewerSidecars, now.viewerSidecars != viewerSidecars.after { self.viewerSidecars = nil }
     }
 
     mutating func forgetColumns() {
@@ -133,6 +152,11 @@ struct SharedSettingChanges: Equatable {
         previewSizes = [:]
         previewLooks = nil
         previewSidecars = nil
+    }
+
+    mutating func forgetViewerLook() {
+        viewerBackground = nil
+        viewerSidecars = nil
     }
 }
 
@@ -154,6 +178,8 @@ extension BrowserPane {
 
     /// The content shows the folder's view over what the pane carries: the view, the order, the columns and sizes.
     func showFolderView() {
+        // The look's source first, so the columns and the view that follow fold once.
+        syncViewerLook()
         content.setView(
             sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
             includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)
@@ -189,6 +215,10 @@ extension BrowserPane {
 
     /// What the status bar's symbol and the menus show of the folder's view changed.
     func folderViewChanged() {
+        // The view under a passing look may be another now, whose look the Viewer shows; a look that ended and left the
+        // Viewer on screen (chosen) is drawn as it now is.
+        syncViewerLook()
+        content.settleViewerLook()
         let bar = content.contentShell.pathBarRow
         if searchStore?.showsResults == true || folderLetGo {
             bar.folderViewMark = nil
@@ -249,10 +279,15 @@ extension BrowserPane {
             shown.previewLooks = sizes.previewLooks
             shown.previewSidecars = sizes.previewSidecars
         }
+        // The Viewer's own look over the folder; search results have the pane's.
+        if searchStore?.showsResults != true, let look = folderViewShown(.viewer)?.viewer {
+            shown.viewerBackground = look.background
+            shown.viewerSidecars = look.sidecars
+        }
         return shown
     }
 
-    /// The six settings as on screen now.
+    /// The seven settings as on screen now.
     var shownKeeps: FolderViewKeeps {
         let preferences = shownPreferences(tab.preferences)
         // A passing look at the Viewer view is no view of the folder's: Remember View, Keep and a tab view saved meanwhile
@@ -267,7 +302,8 @@ extension BrowserPane {
             size: FolderViewSizes(
                 iconSize: preferences.iconSize, compactListWidth: preferences.compactListWidth,
                 previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
-                previewSidecars: preferences.previewSidecars))
+                previewSidecars: preferences.previewSidecars),
+            viewer: ViewerLook(background: preferences.viewerBackground, sidecars: preferences.viewerSidecars))
     }
 
     /// Whether the folder's view keeps `setting`, so a change of it is a change of the view, unsaved until Update.
@@ -401,6 +437,22 @@ extension BrowserPane {
                     }
                 }
                 settingsOnArrival?.shared.forgetSizes()
+            case .viewer:
+                if let sizes = arrival.viewSizes {
+                    setViewSize {
+                        $0.viewerBackground = sizes.viewerBackground
+                        $0.viewerSidecars = sizes.viewerSidecars
+                    }
+                }
+                let now = tab.preferences
+                let back = arrival.shared.viewerLookPutBack(in: now)
+                if back != now {
+                    tab.updatePreferences {
+                        if back.viewerBackground != now.viewerBackground { $0.viewerBackground = back.viewerBackground }
+                        if back.viewerSidecars != now.viewerSidecars { $0.viewerSidecars = back.viewerSidecars }
+                    }
+                }
+                settingsOnArrival?.shared.forgetViewerLook()
             case .columns:
                 if let sizes = arrival.viewSizes {
                     setViewSize {
@@ -428,7 +480,7 @@ extension BrowserPane {
         tab.group?.tabChanged(tab)
     }
 
-    /// View ▸ Folder View ▸ Remember View for This Folder: the folder keeps all five settings as they are on screen,
+    /// View ▸ Folder View ▸ Remember View for This Folder: the folder keeps all seven settings as they are on screen,
     /// saved at once.
     func rememberFolderView() {
         let keeps = shownKeeps
@@ -560,7 +612,14 @@ enum FolderViewText {
         case .size:
             guard let size = keeps.size else { return "" }
             return sizeParts(size).map { "\($0.name) \($0.value)" }.joined(separator: ", ")
+        case .viewer:
+            return keeps.viewer.map(viewerLook) ?? ""
         }
+    }
+
+    /// The Viewer's look as the menus and tooltips say it: its background, and its sidecar files where they are folded.
+    static func viewerLook(_ look: ViewerLook) -> String {
+        look.background.title + (look.sidecars == .fold ? ", sidecars folded" : "")
     }
 
     /// The sizes a folder's size keeps, each named, each preview view's with its captions, its background where it

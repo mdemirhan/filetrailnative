@@ -8,7 +8,8 @@
         "sort": "name asc · pane",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
     "2 own view keeping View": {
@@ -19,10 +20,11 @@
         "sort": "name asc · pane",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
-    "3 own view keeping all six": {
+    "3 own view keeping all seven": {
       "input": {
         "views": [
           {
@@ -34,7 +36,8 @@
               "sort": {"by": "modified", "direction": "desc"},
               "foldersFirst": false,
               "columns": {"visibility": {"kind": false}},
-              "size": {"iconSize": 96}
+              "size": {"iconSize": 96},
+              "viewer": {"background": "black"}
             }
           }
         ],
@@ -46,7 +49,8 @@
         "sort": "modified desc · folderView",
         "foldersFirst": "false · folderView",
         "columns": "kind hidden · folderView",
-        "size": "96 · folderView"
+        "size": "96 · folderView",
+        "viewer": "black · folderView"
       }
     },
     "4 view from the parent": {
@@ -66,7 +70,8 @@
         "sort": "modified desc · folderView",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
     "5 own view over the parent's": {
@@ -94,7 +99,8 @@
         "sort": "name asc · pane",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
     "6 a branch that stops the view above": {
@@ -122,7 +128,8 @@
         "sort": "name asc · pane",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
     "7 the grandparent's past a parent that covers nothing": {
@@ -139,7 +146,8 @@
         "sort": "name asc · pane",
         "foldersFirst": "false · folderView",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
     "8 own view with View changed on screen": {
@@ -160,7 +168,8 @@
         "sort": "modified desc · folderView",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     },
     "9 no view, one waiting on screen": {
@@ -171,7 +180,8 @@
         "sort": "name asc · pane",
         "foldersFirst": "true · pane",
         "columns": "kind shown · pane",
-        "size": "64 · pane"
+        "size": "64 · pane",
+        "viewer": "window · pane"
       }
     }
   },

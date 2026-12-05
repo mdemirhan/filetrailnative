@@ -93,7 +93,17 @@ final class BrowserPane {
     /// The Viewer view shows as a passing look (Space, Return, a double-click, Compare or Survey from a list): the view
     /// the pane carries, its folder's own or its results', stays as it was and is saved as it was; it is what shows
     /// again as the Viewer view is left. A view chosen (⌘6 too) ends it (the owner, 2026-12-05).
-    var viewerIsPassing = false
+    var viewerIsPassing = false {
+        didSet {
+            guard viewerIsPassing != oldValue else { return }
+            if !viewerIsPassing { lookBorrows = false }
+            syncViewerLook()
+        }
+    }
+    /// The passing look was begun over the view under it by Space, Return or a double-click (or comes back so): it
+    /// shows that preview view's background and sidecars. One that Follow, a link or a tab view made of the Viewer, or
+    /// Open in Other Pane began, shows the Viewer's own.
+    private(set) var lookBorrows = false
     /// The folder where the Viewer view stays as the pane arrives, as a passing look over the folder's own view where it
     /// keeps one: the folder a Viewer view following the other pane is going to, Follow being a link between the panes,
     /// or the one a Viewer view saved there comes back in. Whoever sets it lets go of it once the pane has settled.
@@ -1363,10 +1373,20 @@ final class BrowserPane {
         viewSizes = own
     }
 
+    /// A passing look over a preview view shows that view's background and sidecar choice; the Viewer view chosen, or
+    /// a look over another view, its own (the owner, 2026-12-05).
+    /// A look ended changes it quietly: the view that comes next, or the Viewer chosen, draws what changed.
+    func syncViewerLook() {
+        content.viewerLookComesFrom(
+            viewerIsPassing && lookBorrows ? viewUnderLook.previewsLayout : nil, quietly: !viewerIsPassing)
+    }
+
     /// Space, Return or a double-click: the Viewer view as a passing look, nothing of it saved as the pane's view, its
     /// folder's or its results' (`viewerIsPassing`).
-    func showViewerPassing() {
+    /// `borrowing`: begun by Space, Return or a double-click, it shows the look of the preview view under it.
+    func showViewerPassing(borrowing: Bool = false) {
         guard shownViewMode != .viewer else { return }
+        lookBorrows = borrowing
         viewerIsPassing = true
         content.setMode(.viewer)
         tab.paneChanged(.view, in: self)

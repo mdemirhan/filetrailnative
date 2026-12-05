@@ -1652,15 +1652,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self.commandsChanged()
             }
         }
-        // The Viewer view's background and sidecars: the pane's own, and the app's as set last.
+        // The Viewer view's background and sidecars: a folder's view's that keeps them, or the pane's own, and the
+        // app's as set last.
         content.onViewerBackgroundChanged = { [weak self, weak pane] background in
             guard let pane else { return }
-            pane.changeOwnSettings { $0.viewerBackground = background }
+            if pane.folderViewKeeps(.viewer) {
+                pane.changeShownFolderView { $0.viewer?.background = background }
+            } else {
+                pane.changeOwnSettings { $0.viewerBackground = background }
+            }
             if let self { self.group?.tabChanged(self) }
         }
         content.onViewerSidecarsChanged = { [weak self, weak pane] mode in
             guard let pane else { return }
-            pane.changeOwnSettings { $0.viewerSidecars = mode }
+            if pane.folderViewKeeps(.viewer) {
+                pane.changeShownFolderView { $0.viewer?.sidecars = mode }
+            } else {
+                pane.changeOwnSettings { $0.viewerSidecars = mode }
+            }
             if let self {
                 self.group?.tabChanged(self)
                 self.commandsChanged()
@@ -2379,15 +2388,16 @@ extension MainWindowController: ExplorerWindowHandle {
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            // The Viewer view's own.
-            if content.mode == .viewer {
+            // The Viewer view's own; a passing look over a preview view changes that view's, below.
+            if content.usesViewerOwnLook {
                 var look = content.previewLook
                 look.background = content.pictureBackground
                 PreviewLook.apply(command, to: &look)
                 content.viewerBackgroundChanged(look.background)
                 return
             }
-            // The preview view's own, kept with its captions: on screen, or Preview Grid's from the other views.
+            // The preview view's own, kept with its captions: on screen, under a passing look, or Preview Grid's from
+            // the other views.
             var look = content.previewLook
             PreviewLook.apply(command, to: &look)
             content.previewLookChanged(look)

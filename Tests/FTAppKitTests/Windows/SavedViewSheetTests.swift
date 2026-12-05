@@ -168,7 +168,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 SheetInput.tabOrder(sheet) == [
                     "tabViewOptions.name", "tabViewOptions.parts", "tabViewOptions.keep.Opens the Viewer",
-                    "tabViewOptions.keep.Read or Edit", "tabViewOptions.keep.Follow",
+                    "tabViewOptions.keep.Read or Edit", "tabViewOptions.keep.Follow", "tabViewOptions.keep.Look",
                     "tabViewOptions.keep.Picture Tools", "tabViewOptions.reset",
                     "tabViewOptions.manage", "tabViewOptions.cancel", "tabViewOptions.save",
                 ])

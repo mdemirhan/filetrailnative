@@ -250,6 +250,94 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
         }
 
+        // A passing look over a preview view shows that view's background and sidecar choice, and the commands change
+        // that view's; the Viewer chosen (⌘6) shows its own again, and a look over Icons too.
+        @Test func aPassingLookOverAPreviewViewShowsItsLook() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "<x/>".write(to: harness.folder.appending("p1.xmp"), atomically: true, encoding: .utf8)
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.xmp")) != nil })
+            tab.perform(.viewAsPreviewGrid)
+            tab.perform(.pictureBackgroundBlack)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(pane.viewerIsPassing && pane.content.mode == .viewer)
+            #expect(pane.content.pictureBackground == .black && viewer.pictureBackground == .black)
+            #expect(pane.content.foldsSidecars && !pane.content.entryPaths.contains(real(harness, "p1.xmp")))
+            // Grey over the look is Preview Grid's; the Viewer's own stays as it was.
+            tab.perform(.pictureBackgroundNeutralGrey)
+            #expect(pane.content.columnState.previewLooks.grid.background == .neutralGrey)
+            #expect(viewer.pictureBackground == .neutralGrey && tab.preferences.viewerBackground == .window)
+            // Sidecar Files over the look is Preview Grid's too.
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(pane.content.columnState.previewSidecars.grid == .files && tab.preferences.viewerSidecars == .files)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(pane.content.columnState.previewSidecars.grid == .fold)
+            // Esc: Preview Grid again, as it was left, folded on grey.
+            #expect(await tab.closeViewer(in: pane))
+            #expect(pane.content.mode == .previewGrid && pane.content.foldsSidecars)
+            #expect(pane.content.pictureBackground == .neutralGrey)
+            #expect(!pane.content.entryPaths.contains(real(harness, "p1.xmp")))
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            // ⌘6 chooses the Viewer: its own look, Window and sidecars as files.
+            tab.perform(.viewAsViewer)
+            #expect(!pane.viewerIsPassing && pane.content.pictureBackground == .window)
+            #expect(await waitUntil { pane.content.entryPaths.contains(real(harness, "p1.xmp")) })
+            #expect(await tab.closeViewer(in: pane))
+            // A look over Icons, which has no look of its own to lend: the Viewer's.
+            tab.perform(.viewAsIcons)
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            #expect(tab.viewFile())
+            #expect(pane.viewerIsPassing && pane.content.pictureBackground == .window)
+        }
+
+        // A folder's view keeps the Viewer's background and sidecars whatever view it shows in: the Viewer shows them
+        // there, and a change made in the Viewer is the view's, waiting for Save, the pane's own left as it was.
+        @Test func aFolderViewKeepsTheViewersLook() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerLook(background: .black, sidecars: .files) }
+            tab.perform(.updateFolderView)
+            #expect(pane.folderView?.saved.viewer?.background == .black)
+            #expect(pane.folderView?.saved.view == nil, "the view itself not kept")
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.content.pictureBackground == .black)
+            tab.perform(.pictureBackgroundNeutralGrey)
+            #expect(pane.folderView?.shown.viewer?.background == .neutralGrey)
+            #expect(pane.folderView?.hasUnsavedChanges == true)
+            #expect(
+                pane.viewSizes?.viewerBackground ?? .window == .window && tab.preferences.viewerBackground == .window)
+            #expect(pane.content.pictureBackground == .neutralGrey)
+        }
+
+        // Remember View keeps the Viewer's look as set in the folder, and gives the pane its own back, and the app's,
+        // as the pane had them when it came in: the folder's look is the folder's alone.
+        @Test func rememberViewKeepsTheViewersLookAndPutsThePanesBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            tab.perform(.pictureBackgroundBlack)
+            #expect(pane.viewSizes?.viewerBackground == .black && tab.preferences.viewerBackground == .black)
+            tab.perform(.rememberFolderView)
+            #expect(pane.folderView?.saved.viewer?.background == .black)
+            #expect(pane.viewSizes?.viewerBackground == .window && tab.preferences.viewerBackground == .window)
+            #expect(pane.content.pictureBackground == .black, "the folder's look shows")
+        }
+
         // A name typed in the list shows in the Viewer view's filter bar as an item, nothing typed into it: no Fuzzy and
         // Contains, an ✕ that takes it off; Add Name to Filters keeps it as one of the bar's filters.
         @Test func aNameTypedShowsInTheViewersBar() async throws {

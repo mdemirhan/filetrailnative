@@ -213,7 +213,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Compact List** packs large folders into multi-column lists of names.
 - **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
 - **Continuous sizing**: adjust icon size, Compact List column width, or preview scale per pane with the status bar slider or `⌘+`, `⌘−`, and `⌘0`.
-- **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, columns, and size — for itself or for all subfolders inside it — without writing hidden files into your folders.
+- **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, columns, size, and the Viewer's background and sidecars — for itself or for all subfolders inside it — without writing hidden files into your folders.
   Edits preview immediately and save only when you choose Save (or Layout ▸ Update Folder View).
   A small status-bar icon indicates when a folder has a custom view and opens its options;
   Layout ▸ Manage Folder Views… lists, opens, and clears saved folder views.
@@ -282,7 +282,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Drag and drop**: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.
 - **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
   Letters in the Viewer are its tools, so typing doesn't filter there.
-- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files are the Viewer's own, kept with each pane.
+- **Its own background and sidecars**: View ▸ Background Behind Pictures (Window, neutral grey, black) and Sidecar Files are the Viewer's own, kept with each pane, by a folder's view (the Viewer row of Folder View Options, in any view) and by a tab view (Look, on the Viewer page). A look with Space over Preview Grid or Preview Rows shows that view's background and sidecars instead.
 
 ### Two panes: Follow and Open in Other Pane
 

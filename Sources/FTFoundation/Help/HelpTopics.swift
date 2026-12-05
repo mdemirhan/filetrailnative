@@ -652,7 +652,8 @@ extension HelpContent {
                         HelpRow(
                             label: "Background",
                             description:
-                                "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The Viewer has its own."
+                                "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The Viewer has its "
+                                + "own; a look with Space over a preview view shows that view’s."
                         ),
                         HelpRow(
                             label: "Marks",
@@ -672,7 +673,8 @@ extension HelpContent {
                         HelpRow(
                             label: "A view of its own",
                             description:
-                                "{folderViewOptions} gives a folder its own view, order, columns and size; Apply to Subfolders, the folders inside too."
+                                "{folderViewOptions} gives a folder its own view, order, columns, size and Viewer look; Apply to "
+                                + "Subfolders, the folders inside too."
                         ),
                         HelpRow(
                             label: "Save and Revert",

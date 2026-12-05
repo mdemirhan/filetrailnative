@@ -157,6 +157,44 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes.map(\.viewMode) == [.icons, .details])
         }
 
+        // A tab view keeps the Viewer's background and sidecars: applied, the pane takes them as its own, and the
+        // Viewer chosen there shows them; the tab view saved from the pane offers them, unchecked.
+        @Test func aTabViewGivesThePaneTheViewersLook() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            let look = ViewerLook(background: .black, sidecars: .fold)
+            await apply(TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(viewer: look))), to: tab)
+            #expect(pane.viewSizes?.viewerBackground == .black && pane.viewSizes?.viewerSidecars == .fold)
+            tab.perform(.viewAsViewer)
+            #expect(pane.content.pictureBackground == .black && pane.content.foldsSidecars)
+            let draft = TabViewDraft.Pane(state: pane.tabViewState, keeps: nil)
+            #expect(draft.values.viewer == look && !draft.kept.contains(.viewer))
+            var kept = draft
+            kept.keep(.viewer, true)
+            #expect(kept.keeps.view.viewer == look)
+            #expect(
+                SavedViewText.parts(TabViewKeeps(pane: kept.keeps)).contains {
+                    $0.hasSuffix("Viewer's background and sidecars")
+                })
+        }
+
+        // A tab view that opens the Viewer over Preview Grid shows the Look it keeps: the look it makes is the tab
+        // view's, not one begun with Space, which would show Preview Grid's.
+        @Test func aTabViewOpeningTheViewerOverAPreviewViewShowsItsLook() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            pane.content.select(paths: [harness.folder.appending("note.txt").path])
+            let keeps = PaneKeeps(
+                view: FolderViewKeeps(view: .previewGrid, viewer: ViewerLook(background: .black)), opensViewer: true)
+            await apply(TabViewKeeps(panes: 1, pane: keeps), to: tab)
+            #expect(await waitUntil { pane.viewer != nil })
+            #expect(pane.viewerIsPassing && pane.viewMode == .previewGrid)
+            #expect(pane.content.columnState.previewLooks.grid.background == .window)
+            #expect(pane.content.pictureBackground == .black)
+        }
+
         @Test func aDividerKeptAsAWidthGivesTheLeftPaneThatWidth() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()

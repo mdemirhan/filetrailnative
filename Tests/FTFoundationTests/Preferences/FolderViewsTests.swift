@@ -477,6 +477,12 @@ struct FolderViewsTests {
             add(FolderViewKeeps(groupBy: field))
             add(FolderViewKeeps(groupBy: field, groupReversed: true))
         }
+        // Every look of the Viewer's.
+        for background in PictureBackground.allCases {
+            for sidecars in SidecarMode.allCases {
+                add(FolderViewKeeps(viewer: ViewerLook(background: background, sidecars: sidecars)))
+            }
+        }
         // A view that keeps nothing and covers the folders inside is kept too.
         add(FolderViewKeeps(), subfolders: true)
 
@@ -485,6 +491,28 @@ struct FolderViewsTests {
         let read = try FolderViews.read(Data(written.serialize().utf8))
         #expect(read == written)
         #expect(read.serialize() == written.serialize())
+    }
+
+    // The Viewer's look is a setting of its own, after the six of the view on screen: a view saved before it keeps
+    // none, so the pane's shows; one the app doesn't know reads as it first is, the rest of the look kept.
+    @Test func aViewKeepsTheViewersLookAndOneSavedBeforeKeepsNone() throws {
+        #expect(FolderViewSetting.allCases.last == .viewer)
+        let before = """
+            {"version":1,"views":[{"path":"/a","subfolders":false,"keeps":{"view":"previewGrid"}}]}
+            """
+        let earlier = try FolderViews.read(Data(before.utf8))
+        #expect(earlier.all.first?.keeps.viewer == nil)
+        #expect(earlier.all.first?.keeps.kept == [.view])
+        let unknown = """
+            {"version":1,"views":[{"path":"/a","subfolders":false,
+            "keeps":{"viewer":{"background":"purple","sidecars":"fold"}}}]}
+            """
+        let read = try FolderViews.read(Data(unknown.utf8))
+        #expect(read.all.first?.keeps.viewer == ViewerLook(background: .window, sidecars: .fold))
+        var keeps = FolderViewKeeps(view: .icons)
+        keeps.take(.viewer, from: FolderViewKeeps(viewer: ViewerLook(background: .black)))
+        #expect(keeps.kept == [.view, .viewer])
+        #expect(keeps.differences(from: FolderViewKeeps(view: .icons)) == [.viewer])
     }
 
     // MARK: A path is its bytes

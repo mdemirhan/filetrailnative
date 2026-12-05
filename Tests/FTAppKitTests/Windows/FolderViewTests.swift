@@ -1064,7 +1064,8 @@ extension ExplorerWindowlessTests {
                 } else {
                     heights.insert(popover.contentView.frame.height)
                 }
-                #expect(FolderViewPopover.settings(for: mode).count == 5)
+                #expect(FolderViewPopover.settings(for: mode).count == 6)
+                #expect(FolderViewPopover.settings(for: mode).last == .viewer)
                 #expect(FolderViewPopover.settings(for: mode).prefix(3) == [.view, .groupBy, .sort])
             }
             // The same height in every view but the two preview views, whose captions, background and sidecars have

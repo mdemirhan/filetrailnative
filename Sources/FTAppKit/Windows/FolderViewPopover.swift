@@ -333,18 +333,14 @@ final class FolderViewPopover {
                 rows.append(blank)
                 continue
             }
+            // The Viewer's background and sidecars, on lines of their own under its row.
+            if setting == .viewer, let look = current.viewer {
+                rows.append(lineGroup([row] + viewerLines(look, pane: pane, kept: keeps.keeps(.viewer))))
+                continue
+            }
             // A preview view's captions, background and sidecars, kept with its size, on lines of their own under it.
             if setting == .size, let layout = pane.shownMode.previewsLayout, let sizes = current.size {
-                let group = NSStackView(
-                    views: [row] + previewLines(sizes, layout, pane: pane, kept: keeps.keeps(.size)))
-                group.orientation = .vertical
-                group.alignment = .leading
-                group.spacing = 0
-                group.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 4, right: 0)
-                for view in group.arrangedSubviews {
-                    view.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
-                }
-                rows.append(group)
+                rows.append(lineGroup([row] + previewLines(sizes, layout, pane: pane, kept: keeps.keeps(.size))))
             } else {
                 rows.append(row)
             }
@@ -408,11 +404,12 @@ final class FolderViewPopover {
         add(footer([reset, manage], [revert, save]), to: stack)
     }
 
-    /// The settings a view has rows for: always five, so the popover keeps its height as the view changes but for
-    /// the preview views' three lines under the size (captions, background and sidecars). Group By comes before Sort By, as in
-    /// Finder's View Options. The fifth is the List's columns in the List, and the size in the others.
+    /// The settings a view has rows for: always six, so the popover keeps its height as the view changes but for
+    /// the preview views' three lines under the size (captions, background and sidecars). Group By comes before Sort
+    /// By, as in Finder's View Options. The fifth is the List's columns in the List, and the size in the others; the
+    /// sixth the Viewer's look, in every view, as the Viewer opens over each.
     static func settings(for mode: ExplorerViewMode) -> [FolderViewSetting] {
-        [.view, .groupBy, .sort, .foldersFirst, mode == .details ? .columns : .size]
+        [.view, .groupBy, .sort, .foldersFirst, mode == .details ? .columns : .size, .viewer]
     }
 
     /// A setting's row: a checkbox titled with its name (a click on the name checks it, as anywhere on the Mac), a
@@ -447,6 +444,7 @@ final class FolderViewPopover {
         case .sort: "Sort By"
         case .foldersFirst: "Folders First"
         case .columns: "Column Visibility, Order and Sizes"
+        case .viewer: "Viewer"
         case .size:
             switch mode {
             case .icons: "Icon Size"
@@ -512,6 +510,9 @@ final class FolderViewPopover {
         _ setting: FolderViewSetting, pane: BrowserPane, current: FolderViewKeeps
     ) -> NSView? {
         switch setting {
+        case .viewer:
+            // Its background and sidecars are on lines of their own under it.
+            return nil
         case .view:
             // The six views with the toolbar's symbols; a preview view's count is the size row's.
             let modes = ExplorerViewMode.menuOrder
@@ -687,6 +688,42 @@ final class FolderViewPopover {
             lineRow("Captions", pair, kept: kept), lineRow("Background", background, kept: kept),
             lineRow("Sidecar Files", sidecars, kept: kept),
         ]
+    }
+
+    /// The lines under the Viewer's row, kept with it: the background behind its pictures and how its strip shows
+    /// sidecar files, dimmed while it isn't kept.
+    private func viewerLines(_ look: ViewerLook, pane: BrowserPane, kept: Bool) -> [NSView] {
+        let backgrounds = PictureBackground.allCases
+        let background = popUp(
+            backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background) ?? 0,
+            width: Self.popUpWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.viewer) { $0.viewer?.background = backgrounds[index] }
+        }
+        background.setAccessibilityIdentifier("folderViewPopover.viewerBackground")
+        let modes = SidecarMode.allCases
+        let sidecars = popUp(
+            modes.map(\.title), selected: modes.firstIndex(of: look.sidecars) ?? 0, width: Self.popUpWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.viewer) { $0.viewer?.sidecars = modes[index] }
+        }
+        sidecars.setAccessibilityIdentifier("folderViewPopover.viewerSidecars")
+        background.isEnabled = kept
+        sidecars.isEnabled = kept
+        return [lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept)]
+    }
+
+    /// A setting's row with the lines under it, as one group of the card.
+    private func lineGroup(_ views: [NSView]) -> NSView {
+        let group = NSStackView(views: views)
+        group.orientation = .vertical
+        group.alignment = .leading
+        group.spacing = 0
+        group.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 4, right: 0)
+        for view in group.arrangedSubviews {
+            view.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+        }
+        return group
     }
 
     /// A line under a setting's row: its name lined up with the checkbox's title, dimmed with it while the setting
