@@ -252,6 +252,9 @@ protocol FolderPane: NSViewController {
     /// A filter nothing matches is said in place of the view: what the view draws besides its items (the List's
     /// column header) goes meanwhile.
     func showNothingMatches(_ shown: Bool)
+    /// The pane says something in place of the items (an empty folder, a filter nothing matches, a folder that
+    /// can't be read): a view with a message of its own for having no items leaves it to the pane's meanwhile.
+    func showPaneState(_ shown: Bool)
     /// The items on the clipboard changed, or marks were switched on or off: their rows are drawn again.
     func clipboardMarksChanged()
     /// The items on the clipboard were just copied or cut: their rows flash.
@@ -282,6 +285,7 @@ extension FolderPane {
     }
     func syncRename() {}
     func showNothingMatches(_ shown: Bool) {}
+    func showPaneState(_ shown: Bool) {}
     func clipboardMarksChanged() { refresh(paths: nil) }
     func flashClipboardMarks() {}
     func dragPlacements(for paths: [String]) -> [DiskPath: FileDragPlacement] { [:] }

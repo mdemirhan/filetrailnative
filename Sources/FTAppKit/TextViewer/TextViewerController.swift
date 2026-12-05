@@ -461,8 +461,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A drag of files over the folder whose card shows, and what a drop would do: the card marks it; nil for none.
     func showCardDrop(_ state: DropTargetState?) { card.dropState = shownCard == .folder ? state : nil }
 
-    /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows.
-    var messageTitle: String? { shownBody == .message ? message.shownTitle : nil }
+    /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows, or while the
+    /// message gives way to the pane's.
+    var messageTitle: String? { shownBody == .message && !messageGivenWay ? message.shownTitle : nil }
+
+    /// The pane says something in place of the items (a filter nothing matches, an empty folder): the viewer's
+    /// message gives way to it, rather than being drawn under it.
+    var messageGivenWay = false {
+        didSet {
+            guard messageGivenWay != oldValue else { return }
+            message.isHidden = shownBody != .message || messageGivenWay
+        }
+    }
 
     // MARK: Showing a file
 
@@ -1159,7 +1169,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             } ?? false || keyboardInPages
         scrollView.isHidden = shown != .text
         previewScroll.isHidden = shown != .preview
-        message.isHidden = shown != .message
+        message.isHidden = shown != .message || messageGivenWay
         card.isHidden = shown != .card
         shownBody = shown
         updateFilmstripShown()

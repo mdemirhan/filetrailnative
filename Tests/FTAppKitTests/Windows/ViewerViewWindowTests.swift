@@ -108,6 +108,26 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { inBeta.path == nil && inBeta.messageTitle == "No Files Here" })
         }
 
+        // A filter nothing matches is said by the pane alone: the viewer's "No Files Here" gives way to it rather than
+        // being drawn under it, and comes back where the filter leaves folders alone.
+        @Test func aFilterNothingMatchesIsSaidOnceInTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [])
+            pane.content.setFilter("zzz")
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { pane.content.container.stateView.kind == .noMatches(query: "zzz") })
+            #expect(viewer.path == nil)
+            #expect(viewer.messageTitle == nil, "the pane's words alone")
+
+            pane.content.setFilter("Alpha")
+            #expect(await waitUntil { pane.content.container.stateView.kind == .none })
+            #expect(viewer.messageTitle == "No Files Here", "a folder alone: the Viewer's own words again")
+        }
+
         // Another view from the Viewer keeps the selection, and its edits not saved are asked about first.
         @Test func anotherViewKeepsTheSelection() async throws {
             let harness = try ExplorerHarness.windowless()

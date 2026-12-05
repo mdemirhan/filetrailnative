@@ -60,6 +60,10 @@ final class ViewerFolderPane: NSViewController, FolderPane {
 
     func clipboardMarksChanged() {}
 
+    /// The pane's own words ("No items match", an empty folder) are written over the viewer: its "No Files Here" goes
+    /// meanwhile, so the two aren't drawn one over the other.
+    func showPaneState(_ shown: Bool) { viewer.messageGivenWay = shown }
+
     var itemsBackground: PictureBackground { viewer.shownBodyIsPicture ? viewer.pictureBackground : .window }
 }
 

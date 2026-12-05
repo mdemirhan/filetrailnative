@@ -276,6 +276,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var filterMarks: [StoredName: [HighlightRange]] = [:]
     /// The filter typed matches nothing: the state says so in place of the view.
     private var nothingMatches = false
+    /// Whether the pane says something in place of the items (`refreshState`).
+    private var stateShown = false
     var filter: String { listFilter.query }
     private(set) var inlineRename: InlineRenameState?
     /// Counted for the whole app, not per tab: the drafts of renames are kept by this number, and a rename left open in
@@ -558,6 +560,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         pane = next
         container.paneView = next.view
         next.showNothingMatches(nothingMatches)
+        next.showPaneState(stateShown)
         container.topInset = nothingMatches ? 0 : next.contentTopInset
         next.view.frame = container.bounds
         syncSizeSlider()
@@ -1838,6 +1841,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // A filter nothing matches is said in place of the whole view, the List's column header too.
         if case .noMatches = kind { nothingMatches = true } else { nothingMatches = false }
         pane?.showNothingMatches(nothingMatches)
+        stateShown = kind != .none
+        pane?.showPaneState(stateShown)
         container.topInset = nothingMatches ? 0 : pane?.contentTopInset ?? 0
         let background = pane?.itemsBackground ?? .window
         if container.stateView.kind != kind {
