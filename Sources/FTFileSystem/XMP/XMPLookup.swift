@@ -1,13 +1,13 @@
 // A picture's XMP found from the picture alone: its sidecars beside it by name, and its own
 import FTFoundation
 import Foundation
-import ImageIO
 import os
 
 /// What a picture's XMP says, for the views that show one picture at a time or read no facts (the viewer, the Info
 /// panel, the Icons view's and the filmstrip's pictures of a RAW): its sidecars are found beside it by the names the
 /// folder's sidecars are paired by (`SidecarIndex`), "IMG_0138.ARW.xmp" and "IMG_0138.xmp", and read with its own XMP.
-/// What a sidecar says is kept by its path, time and size, so a sidecar unchanged isn't read again.
+/// What a sidecar says is kept by its path, time and size, so a sidecar unchanged isn't read again; the picture's own
+/// XMP is kept as well (`OwnXMPReads`).
 public enum XMPLookup {
     /// The XMP sidecars beside the picture at `path`: one named after its whole name, then one after its name without
     /// the extension, each spelled with a lowercase or capital extension; the same file once on a disk that ignores case.
@@ -82,6 +82,10 @@ public enum XMPLookup {
     /// What the picture at `path` says, its sidecars' and its own XMP put together; nil where neither says anything, or
     /// it can't be read (a file in iCloud only isn't). Reads files: off the main thread.
     public static func summary(ofPicture path: String) -> XMPSummary? {
+        summary(ofPicture: path, ownReads: .shared)
+    }
+
+    static func summary(ofPicture path: String, ownReads: OwnXMPReads) -> XMPSummary? {
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         var packets = sidecars(ofPicture: path).compactMap { sidecar in
@@ -90,7 +94,7 @@ public enum XMPLookup {
         packets += otherSidecars(ofPicture: path).compactMap { sidecar in
             otherSidecar(at: sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }
-        if let own = ownXMP(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
+        if let own = ownReads.fields(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
         guard !packets.isEmpty else { return nil }
         let name = NodePath.basename(path)
         let summary = XMPSummary(
@@ -101,8 +105,13 @@ public enum XMPLookup {
 
     /// The turn the sidecars beside a RAW give it, an EXIF orientation 1 to 8; nil for any other picture, and for a RAW
     /// no sidecar turns, or whose own XMP is newer than its sidecars' (a DNG turned since, in itself), as `XMPSummary`
-    /// has it. Its sidecars are read, each once while it is unchanged, and its own XMP only where a sidecar turns it.
+    /// has it. Its sidecars are read, each once while it is unchanged, and its own XMP only where a sidecar turns it,
+    /// once while it is unchanged too (`OwnXMPReads`).
     public static func turn(ofPicture path: String) -> UInt8? {
+        turn(ofPicture: path, ownReads: .shared)
+    }
+
+    static func turn(ofPicture path: String, ownReads: OwnXMPReads) -> UInt8? {
         let name = NodePath.basename(path)
         guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(name).dropFirst())) else { return nil }
         // A picture of a folder on screen whose listing gives it no XMP sidecar isn't looked beside on disk.
@@ -111,17 +120,8 @@ public enum XMPLookup {
             cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }
         guard packets.contains(where: { $0.fields.orientation != nil }) else { return nil }
-        if let own = ownXMP(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
+        if let own = ownReads.fields(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
         return XMPSummary(packets: packets, pictureName: name, isRaw: true).orientation
-    }
-
-    /// The picture's own XMP, from its header; nil where it has none, or it is in iCloud only.
-    private static func ownXMP(ofPicture path: String) -> XMPFields? {
-        var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
-        let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(DiskPath(path).fileURL() as CFURL, options) else { return nil }
-        return XMPReader.embedded(in: source)
     }
 
     // MARK: Sidecars read before
