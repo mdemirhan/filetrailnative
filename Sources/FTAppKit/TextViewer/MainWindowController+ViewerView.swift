@@ -38,9 +38,9 @@ extension MainWindowController {
             guard let pane, let viewer else { return nil }
             return Self.viewerDropFolder(at: point, viewer: viewer, content: pane.content)
         }
-        folderPane.onFilesChange = { [weak viewer] paths in
-            guard let viewer else { return }
-            viewer.sidecarsChanged(paths.map { $0.map(\.string) } ?? [])
+        folderPane.onFilesChange = { [weak viewer] paths in viewer?.filmstrip.filesChanged(paths) }
+        folderPane.onPicturesChange = { [weak viewer] paths in
+            viewer?.sidecarsChanged(paths.map(\.string))
         }
         return folderPane
     }
@@ -232,10 +232,12 @@ extension MainWindowController {
         let strip = viewerStrip(of: pane)
         let content = pane.content
         guard let lead = viewerLead(of: pane) else {
-            // Selected after the list has settled, not in the middle of the change that left nothing selected.
+            // Selected after the list has settled, not in the middle of the change that left nothing selected. The
+            // strip is drawn then, with the file chosen ringed, rather than ringing nothing for that moment.
             if content.selection.gapIndex != nil || !content.droppedByWrite.isEmpty {
-                selectFileSoon(in: pane)
-            } else if !viewer.isDirty {
+                return selectFileSoon(in: pane)
+            }
+            if !viewer.isDirty {
                 // Edits not saved of a file gone from the strip stay on screen, nothing selected (`selectFileSoon`).
                 viewer.showNothingSelected(folderHasFiles: strip.hasFiles)
             }
@@ -335,7 +337,7 @@ extension MainWindowController {
                 if viewer.isDirty, let shown = viewer.path,
                     pane.content.position(of: shown) == nil || gone.contains(DiskPath(shown))
                 {
-                    return
+                    return self.showStrip(of: viewer, in: pane)
                 }
                 // Still shown in the strip (not going, nor hidden by the filters, which selecting it would take off).
                 if let shown = viewer.path, pane.content.position(of: shown) != nil, !gone.contains(DiskPath(shown)) {

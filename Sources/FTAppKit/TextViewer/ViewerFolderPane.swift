@@ -15,9 +15,14 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     var onChange: (_ itemsChanged: Bool) -> Void = { _ in }
     /// The details of items changed (their tags, or a drag over them): the strip draws them again; nil for any item.
     var onDetailsChange: (Set<DiskPath>?) -> Void = { _ in }
-    /// The files of the folder changed on disk (another app saved or turned them), their date and size or not: their
-    /// pictures are made again. Not for a change of their tags alone (`onDetailsChange`).
+    /// The files at these paths (nil: any) may have changed on disk though their entries did not, as a change on disk
+    /// named them: the filmstrip checks its previews of them against the files, the old ones shown meanwhile. The
+    /// pictures shown aren't read again for it: a file another app touched without changing it (its tags, its other
+    /// attributes, a write of File Trail's own heard again) would cost a picture made again and drawn again for nothing.
     var onFilesChange: (Set<DiskPath>?) -> Void = { _ in }
+    /// The files at these paths changed on disk, by their date or size (another app saved or turned them): their
+    /// pictures are made again.
+    var onPicturesChange: (Set<DiskPath>) -> Void = { _ in }
     /// The folder files dragged over the Viewer view at a point (the window's coordinates) would go into: one in the
     /// strip, or the one whose card shows; nil for the folder shown.
     var dropFolder: (NSPoint) -> DirectoryEntry? = { _ in nil }
@@ -57,6 +62,9 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     func syncSelection() { onChange(false) }
 
     func filesChanged(paths: Set<DiskPath>?) { onFilesChange(paths) }
+
+    /// The files at `paths` changed on disk, by their date or size: their pictures are made again.
+    func picturesChanged(paths: Set<DiskPath>) { onPicturesChange(paths) }
 
     func clipboardMarksChanged() {}
 

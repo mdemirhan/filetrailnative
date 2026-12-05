@@ -43,6 +43,78 @@ import Testing
         }
     }
 
+    // Items came or went in the folder shown (Move to Trash, Undo, another app's file): the previews of those still
+    // listed stay, not dropped to be asked for anew, and the file that was shown stays where it was on screen; the
+    // strip of another folder starts over, the file shown in its middle.
+    @Test func itemsComingAndGoingKeepThePreviewsOfTheOthersAndTheirPlace() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        func pictures(_ names: [String], in folder: URL) throws -> [FilmstripItem] {
+            try names.map { name in
+                let url = folder.appending(path: name)
+                try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
+                return FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: [])
+            }
+        }
+        let items = try pictures((0..<40).map { String(format: "%02d.jpg", $0) }, in: folder.url)
+        let step = FilmstripView.place + FilmstripView.gap
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.height))
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 20)
+        let near = Set(items[17..<24].map(\.path))
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.isSuperset(of: near) })
+        let place = strip.placeRect(of: 20).minX
+        // One before the file shown goes: the others keep their previews, and the file shown its place on screen.
+        var fewer = items
+        fewer.remove(at: 18)
+        strip.show(fewer, current: 19)
+        #expect(strip.previewPaths.isSuperset(of: near.subtracting([items[18].path])))
+        #expect(!strip.previewPaths.contains(items[18].path))
+        #expect(strip.placeRect(of: 19).minX == place)
+        // It comes back (Undo): the others still have theirs.
+        strip.show(items, current: 20)
+        #expect(strip.previewPaths.isSuperset(of: near.subtracting([items[18].path])))
+        #expect(strip.placeRect(of: 20).minX == place)
+        // Another folder: nothing of the first is kept, and its file shown is in the middle.
+        let other = try TemporaryDirectory()
+        defer { other.remove() }
+        let others = try pictures((0..<40).map { String(format: "o%02d.jpg", $0) }, in: other.url)
+        strip.show(others, current: 20)
+        #expect(strip.previewPaths.isDisjoint(with: Set(items.map(\.path))))
+        let middle = strip.placeRect(of: 20).midX
+        #expect(abs(middle - strip.shownRect.midX) <= 1, "\(middle) in \(strip.shownRect)")
+    }
+
+    // A name that left the folder and came back as another file (one moved to the Trash, another put in its place):
+    // its preview is checked against the file now there, not the one kept of the file that left.
+    @Test func aNameThatComesBackAsAnotherFileHasItsOwnPreview() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        var items: [FilmstripItem] = []
+        for index in 0..<4 {
+            let url = folder.url.appending(path: "\(index).jpg")
+            try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
+            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+        }
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.height))
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 0)
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
+        func isRed(_ index: Int) -> Bool {
+            guard let image = strip.drawnPicture(at: index).cgImage(forProposedRect: nil, context: nil, hints: nil),
+                let color = TestPictures.middleColor(of: image)
+            else { return false }
+            return color.red > color.blue && color.red > color.green
+        }
+        #expect(!isRed(2))
+        strip.show(items.filter { $0.path != items[2].path }, current: 0)
+        try await Task.sleep(for: .milliseconds(50))
+        try TestPictures.writeJPEG(
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
+        strip.show(items, current: 0)
+        #expect(await waitUntil(timeout: .seconds(60)) { isRed(2) })
+    }
+
     // The previews of places scrolled far away from are let go: the previews' cache keeps them under its budget, and
     // the strip keeps only those of the places it shows.
     @Test func thePreviewsOfPlacesScrolledAwayFromAreLetGo() async throws {

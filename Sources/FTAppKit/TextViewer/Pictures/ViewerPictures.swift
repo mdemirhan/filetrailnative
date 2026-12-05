@@ -770,6 +770,8 @@ final class ViewerPictures {
 
     /// Items are being given their places: a picture drawn at once is placed once all have theirs.
     private var placingSeveral = false
+    /// The pictures coming into slots that show another, or none, until they are asked for: by their panels.
+    private var picturesComing: [ObjectIdentifier: String] = [:]
     /// A click on the place of the item at a path: it becomes the lead.
     var onPlaceClick: (String) -> Void = { _ in }
     /// A click on "and N more…": the next page.
@@ -837,20 +839,15 @@ final class ViewerPictures {
         }
         let used = own.map { $0 ?? free.removeFirst() }
         severalSlots = used + free
-        var comingIn: [PictureSlot] = []
-        // Counted before any is read, so a picture coming in is made for a place its size, not the stage's.
+        // Counted before any is read, so a picture coming in before the stage has a size is made for a place as large
+        // as one of those coming, not the stage's.
         placesComing = entries.count + (more > 0 ? 1 : 0)
-        placingSeveral = true
-        for (slot, path) in zip(used, pictures) where slot.path.map({ !samePath($0, path) }) ?? true {
-            // Another picture in this slot: not placed yet, so it is made for a place as large as one of those
-            // coming, and is put in its place at once rather than sliding from the last picture's.
+        // Another picture in a slot is put in its place at once rather than sliding from the last picture's.
+        let comingIn = zip(used, pictures).filter { slot, path in slot.path.map { !samePath($0, path) } ?? true }
+        for (slot, path) in comingIn {
             slot.panel.frame = .zero
-            slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: .opening, scale: 1)
-            slot.confirmWithDisk()
-            comingIn.append(slot)
+            picturesComing[ObjectIdentifier(slot.panel)] = path
         }
-        placingSeveral = false
-        for slot in free where slot.path != nil { slot.clear() }
         // The tiles: those shown already kept, with their previews; the others made.
         var nextTiles: [DiskPath: ItemTileView] = [:]
         var places: [SeveralPlace] = []
@@ -877,8 +874,23 @@ final class ViewerPictures {
         stage.onLaidOut = { [weak self] in self?.placesLaidOut() }
         stage.slidesNextLayout = slides
         stage.showSeveral(places)
+        // Laid out before the pictures coming in are asked for, each at the shape kept of it where one is (shown
+        // before, or made ahead): each is made for its own place rather than a guess at one, which a picture kept
+        // already meets at once, and the places don't move as the pictures come.
+        placingSeveral = true
+        stage.placeNow()
+        picturesComing = [:]
+        // One of no shape known yet is made for a place as large as one of those coming, as its shape may give it a
+        // larger place than the square it was laid out as: placed once its shape is read.
+        for (slot, path) in comingIn where loader.versions(of: path)?.header == nil { slot.panel.frame = .zero }
+        for (slot, path) in comingIn {
+            slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: .opening, scale: 1)
+            slot.confirmWithDisk()
+        }
+        placingSeveral = false
+        for slot in free where slot.path != nil { slot.clear() }
         // Those coming in drawn at once, from memory, open as the others show with Sync Pictures on.
-        for slot in comingIn where slot.drawn != nil { openSynced(slot) }
+        for (slot, _) in comingIn where slot.drawn != nil { openSynced(slot) }
         stage.needsLayout = true
         keepWanted()
         onChange()
@@ -899,6 +911,12 @@ final class ViewerPictures {
         for place in placesShown {
             switch place {
             case .picture(let panel):
+                // A picture coming in has the shape kept of it, upright, as it opens; one shown, its own, turned.
+                if let coming = picturesComing[ObjectIdentifier(panel)] {
+                    let size = loader.versions(of: coming)?.header?.pixelSize
+                    items.append(.picture(aspect: size.map { Double($0.width / max(1, $0.height)) }))
+                    continue
+                }
                 let slot = severalSlots.first { $0.panel === panel }
                 let aspect = slot?.header.map { header -> Double in
                     let shown = slot?.imageView.rotation.turned(header.pixelSize) ?? header.pixelSize
@@ -940,6 +958,8 @@ final class ViewerPictures {
 
     /// The places were laid out again: a picture whose place grew past what it was made for is made again larger.
     private func placesLaidOut() {
+        // Laid out before the pictures coming in are asked for: those shown are asked for nothing larger yet.
+        guard !placingSeveral else { return }
         for slot in severalPictures { slot.roomMayHaveGrown() }
         // One size of navigator for every picture shown, by the smallest place (the owner, 2026-12-05).
         let sides: [CGFloat] = severalPictures.map { slot in

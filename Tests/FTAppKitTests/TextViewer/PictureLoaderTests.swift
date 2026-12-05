@@ -501,6 +501,51 @@ private final class HeldWork: @unchecked Sendable {
         loader.stopListening("/a.jpg", token)
     }
 
+    // A picture kept made for a smaller room, asked for in a larger one (several shown, then one of them alone): the
+    // one asking hears the smaller at once, to draw until the larger is made, rather than nothing; asked for as
+    // changed on disk, it hears nothing of what was kept.
+    @Test func aPictureMadeSmallerStandsInUntilTheLargerIsMade() async throws {
+        let held = Gate()
+        let calls = Order()
+        let small = try #require(TestPictures.image(width: 8, height: 6, color: .red))
+        let large = try #require(TestPictures.image(width: 16, height: 12, color: .blue))
+        let work: PictureLoader.Work = { job in
+            calls.begin(job.path)
+            // The second making, for the larger room, waits until the test has heard what stands in for it.
+            if calls.begun.count == 2 { held.wait() }
+            calls.end()
+            var made = job.kept
+            made.header = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000))
+            made.headerTried = true
+            let longest = PictureDecodeSize.longestSide(of: CGSize(width: 4000, height: 3000), room: job.wants.room)
+            made.rendered = DecodedPicture(image: calls.begun.count == 1 ? small : large, isHDR: false)
+            made.renderTried = true
+            made.longestSide = longest
+            made.modified = Date(timeIntervalSince1970: 1)
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let place = PictureWants(embedded: true, rendered: true, room: CGSize(width: 400, height: 300), hdr: false)
+        loader.load("/a.jpg", wants: place, ahead: false)
+        #expect(await loaded(loader, "/a.jpg") { $0.renderTried } != nil)
+        var heard: [PictureVersions] = []
+        let token = loader.load("/a.jpg", wants: wants(), ahead: false) { heard.append($0) }
+        // Heard at once, before the larger is made: the smaller.
+        #expect(heard.count == 1 && heard.first?.rendered?.image === small)
+        held.open()
+        #expect(await waitUntil { heard.last?.rendered?.image === large }, "\(heard.count) heard")
+        loader.stopListening("/a.jpg", token)
+
+        // Changed on disk: nothing of the file as it was is heard.
+        var heardChanged: [PictureVersions] = []
+        let room = PictureWants(embedded: true, rendered: true, room: CGSize(width: 3200, height: 2000), hdr: false)
+        let changed = loader.load("/a.jpg", wants: room, modified: Date(timeIntervalSince1970: 2), ahead: false) {
+            heardChanged.append($0)
+        }
+        #expect(heardChanged.isEmpty)
+        loader.stopListening("/a.jpg", changed)
+    }
+
     // A picture no one waits for any more isn't made again once it changed: only the file shown and those listened
     // to are.
     @Test func aPictureChangedWhileItIsMadeAheadIsLeft() async throws {

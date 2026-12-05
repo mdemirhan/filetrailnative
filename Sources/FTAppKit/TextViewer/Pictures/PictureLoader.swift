@@ -16,6 +16,9 @@ struct PictureVersions: @unchecked Sendable {
     var longestSide = 0
     /// The file's date when it was read: one changed since is read again.
     var modified: Date?
+    /// What was made for a smaller room, handed to a slot to draw until the picture for its room is made
+    /// (`PictureLoader.load`): nothing is asked of it (a part, a whole), and the picture made takes its place whole.
+    var standsIn = false
 
     /// Neither the picture nor the embedded JPEG could be made: not a picture the viewer reads.
     var isUnreadable: Bool { headerTried && header == nil }
@@ -516,12 +519,19 @@ final class PictureLoader {
                 pending[index].ahead = true
             }
         }
-        if var kept = cache.read(key) {
+        // What was made for a smaller room, shown meanwhile to the one asking now, as a step back shows what is kept.
+        var standIn: PictureVersions?
+        if let kept = cache.read(key) {
             let longest = Self.longestSide(kept.header, room: wants.room)
             let changed = modified != nil && kept.modified != nil && modified != kept.modified
             if changed || (kept.headerTried && kept.longestSide < longest && kept.header != nil) {
-                // Changed on disk, or made for a smaller screen: made again.
-                kept = PictureVersions()
+                // Changed on disk, or made for a smaller screen: made again. The smaller is the same file's, and is
+                // drawn until the larger comes rather than nothing (several shown, then one of them alone); one
+                // changed on disk is not, and nothing of it is drawn.
+                if !changed, kept.rendered != nil || kept.embedded != nil {
+                    standIn = kept
+                    standIn?.standsIn = true
+                }
                 forget(path)
             }
         }
@@ -531,7 +541,7 @@ final class PictureLoader {
             token = listenerCount
             listeners[key, default: [:]][listenerCount] = onChange
             if takesWholes { wholeTakers[key, default: []].insert(listenerCount) }
-            if let kept = cache.peek(key) { onChange(kept) }
+            if let kept = cache.peek(key) ?? standIn { onChange(kept) }
         }
         schedule(path, wants: wants, ahead: ahead)
         return token

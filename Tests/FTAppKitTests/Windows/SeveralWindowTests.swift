@@ -279,6 +279,85 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Moved to the Trash and brought back by Undo, the pictures shown together come back at once, from what was
+        // kept of them, each in its place from the first: none is read again, and the places don't move as they come.
+        @Test func undoBringsThemBackAtOnceInTheirPlaces() async throws {
+            try await undoBringsThemBack(sidecars: false)
+        }
+
+        // As above, of pictures with XMP sidecars, folded into them: the sidecars going and coming with their pictures
+        // aren't a change of the sidecars that would have the pictures read again.
+        @Test func undoBringsPicturesWithSidecarsBackAtOnce() async throws {
+            try await undoBringsThemBack(sidecars: true)
+        }
+
+        private func undoBringsThemBack(sidecars: Bool) async throws {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let writes = try harness.writeOperations()
+            defer { withExtendedLifetime(writes) {} }
+            let (tab, pictures) = try await folder(
+                harness, count: 4, others: sidecars ? ["01.xmp", "02.xmp", "03.xmp"] : [])
+            let chosen = Array(pictures.prefix(3))
+            if sidecars {
+                #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "01.xmp")) != nil })
+            }
+            let viewer = try await show(chosen, in: tab)
+            let window = try #require(tab.window)
+            let drawn = viewer.pictures.severalPictures.map { $0.drawn?.image }
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !tab.isWriteLocked && selected(tab) == [pictures[3]] && !viewer.showsSeveral })
+            tab.perform(.undo)
+            #expect(await waitUntil { Set(selected(tab)) == Set(chosen) && viewer.showsSeveral })
+            let slots = viewer.pictures.severalPictures
+            #expect(slots.map(\.path) == chosen)
+            #expect(slots.allSatisfy { $0.drawn != nil && $0.header != nil }, "drawn at once, from what was kept")
+            let placed = slots.map(\.panel.frame)
+            window.layoutIfNeeded()
+            #expect(slots.map(\.panel.frame) == placed, "in their places from the first")
+            // The folder read again for the change on disk the write made, as the watcher would.
+            tab.activePane.reload(
+                changedPaths: pictures + (sidecars ? ["01.xmp", "02.xmp", "03.xmp"].map { real(harness, $0) } : []))
+            // A picture made again would be drawn anew in a few milliseconds: each is still the one drawn before.
+            try await Task.sleep(for: .milliseconds(800))
+            #expect(zip(slots, drawn).allSatisfy { $0.drawn?.image === $1 }, "none made again")
+            await harness.close()
+        }
+
+        // A change on disk that names the pictures shown together without changing them (their tags, a write of File
+        // Trail's own heard again) reads none of them again, nor takes away their shapes and stars meanwhile.
+        @Test func aChangeThatNamesThemWithoutChangingThemReadsNoneAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 3)
+            let viewer = try await show(pictures, in: tab)
+            let slots = viewer.pictures.severalPictures
+            let drawn = slots.map { $0.drawn?.image }
+            // Read again for a change on disk naming them, the folder as it was (an echo of a write's own).
+            tab.activePane.reload(changedPaths: pictures)
+            // A picture read again would be made and drawn anew in a few milliseconds.
+            try await Task.sleep(for: .milliseconds(800))
+            #expect(zip(slots, drawn).allSatisfy { $0.drawn?.image === $1 }, "none read again")
+            #expect(slots.allSatisfy { $0.versions.headerTried && $0.header != nil }, "their shapes and stars kept")
+        }
+
+        // A picture shown with others read again (its sidecar changed): its shape and stars stay until it is read anew,
+        // so its place doesn't fall back to a square for a moment.
+        @Test func aPictureReadAgainKeepsItsShapeMeanwhile() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, pictures) = try await folder(harness, count: 2, width: 600, height: 200)
+            let viewer = try await show(pictures, in: tab)
+            let slot = try #require(viewer.pictures.severalPictures.first)
+            let placed = slot.panel.frame
+            slot.readAgain()
+            #expect(slot.header?.pixelSize == CGSize(width: 600, height: 200))
+            try #require(tab.window).layoutIfNeeded()
+            #expect(slot.panel.frame == placed)
+            #expect(await waitUntil { slot.versions.headerTried })
+            #expect(slot.header?.pixelSize == CGSize(width: 600, height: 200))
+        }
+
         // Every place shows its tags, not the lead's alone: a tag key tags every item shown.
         @Test func everyPlaceShowsItsTags() async throws {
             let harness = try ExplorerHarness.windowless()

@@ -186,6 +186,13 @@ final class PictureStageView: NSView {
         shownChanged()
     }
 
+    /// The places laid out now, where the stage has a size, rather than at the next layout: before the pictures
+    /// coming in are asked for, so each is made for its own place.
+    func placeNow() {
+        guard showsSeveral, !bounds.isEmpty else { return }
+        layOutSeveral(in: bounds)
+    }
+
     /// Two pictures side by side.
     var comparing = false {
         didSet { if comparing != oldValue { shownChanged() } }

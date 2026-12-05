@@ -192,17 +192,50 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The pictures of a folder read again whose sidecars changed: those of each sidecar among `changedPaths` (nil:
     /// every sidecar's) before and now, and those whose sidecars came or went, of `among` alone where it is given (the
     /// only pictures whose pairing may have changed).
+    ///
+    /// With `stayed`, the items listed both before and now, a folder's listing read again: only pictures among them
+    /// count, as one that left or came (moved to the Trash with its sidecars, brought back by Undo) has nothing on
+    /// screen to draw again, and what was made of it is of the same sidecars; and a sidecar named counts only where
+    /// its date or size changed, or where it has neither (a link), as a change on disk may merely name it (another
+    /// app's tags, a write of File Trail's own heard again).
     static func picturesTouched(
-        by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil
+        by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil,
+        stayed: Set<DiskPath>? = nil
     ) -> Set<DiskPath> {
         var touched = Set<DiskPath>()
         let changed = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
-        for sidecars in [before, now] where changed?.isEmpty != true {
-            for (sidecar, pictures) in sidecars.picturesOf where changed?.contains(sidecar) != false {
-                touched.formUnion(pictures)
+        if let stayed {
+            struct Stamp: Equatable {
+                let modifiedMs: Int64?
+                let sizeBytes: Int64?
+            }
+            func stamps(_ sidecars: ListingSidecars) -> [DiskPath: Stamp] {
+                var stamps: [DiskPath: Stamp] = [:]
+                for entries in sidecars.byPicture.values {
+                    for entry in entries {
+                        stamps[DiskPath(entry.path)] = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
+                    }
+                }
+                return stamps
+            }
+            if changed?.isEmpty != true {
+                let (was, isNow) = (stamps(before), stamps(now))
+                for (sidecar, pictures) in now.picturesOf where changed?.contains(sidecar) != false {
+                    // One that came or went is a pairing that changed, below.
+                    guard let stampBefore = was[sidecar], let stamp = isNow[sidecar] else { continue }
+                    guard stamp != stampBefore || (stamp.modifiedMs == nil && stamp.sizeBytes == nil) else { continue }
+                    touched.formUnion(pictures.lazy.filter { stayed.contains($0) })
+                }
+            }
+        } else {
+            for sidecars in [before, now] where changed?.isEmpty != true {
+                for (sidecar, pictures) in sidecars.picturesOf where changed?.contains(sidecar) != false {
+                    touched.formUnion(pictures)
+                }
             }
         }
-        for picture in among ?? Set(before.byPicture.keys).union(now.byPicture.keys) {
+        for picture in among ?? Set(before.byPicture.keys).union(now.byPicture.keys)
+        where stayed?.contains(picture) != false {
             let was = Set((before.byPicture[picture] ?? []).map(\.path))
             let isNow = Set((now.byPicture[picture] ?? []).map(\.path))
             if was != isNow { touched.insert(picture) }
@@ -660,6 +693,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         }
         let sidecarsBefore = sidecars
+        let wholeBefore = listedWhole
         listedWhole = whole
         sidecars = found
         // A listing is read again as it is now: what was read of a sidecar with no time and size (a link) holds no
@@ -667,9 +701,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         forgetUnstampedNames()
         narrowSharedSidecars()
         // The pictures whose sidecars changed on disk, came or went: their stars, turn and mark are of their sidecars,
-        // so they are drawn again too, though the pictures themselves didn't change.
-        let picturesTouched =
-            sameFolder ? Self.picturesTouched(by: changedPaths, before: sidecarsBefore, now: sidecars) : []
+        // so they are drawn again too, though the pictures themselves didn't change. Of pictures listed before and now
+        // only: one moved to the Trash with its sidecars, or brought back with them by Undo, keeps what was made of it.
+        let picturesTouched: Set<DiskPath>
+        if sameFolder, !sidecarsBefore.isEmpty || !sidecars.isEmpty {
+            let listedNow = Set(whole.lazy.map { DiskPath($0.path) })
+            let stayed = Set(wholeBefore.lazy.map { DiskPath($0.path) }.filter { listedNow.contains($0) })
+            picturesTouched = Self.picturesTouched(
+                by: changedPaths, before: sidecarsBefore, now: sidecars, stayed: stayed)
+        } else {
+            picturesTouched = []
+        }
         // The items shown: without the sidecars while the pane folds them into their pictures.
         let newEntries = foldedListing
         endLoading()
@@ -759,6 +801,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // stays where it was scrolled sideways: the column whose header was clicked stays in view.
             let keptLeft = sameFolder && !keepingScroll && pane is ListViewController ? pane?.scrollPosition.left : nil
             reloadPane(scrollToTop: !keepingScroll)
+            // The Viewer's strip keeps the previews of the same folder's items as it is drawn again (a list drawn whole
+            // asks for each anew): with nothing said of what changed, they are checked against their files.
+            if sameFolder, changedPaths == nil { viewerPane?.filesChanged(paths: nil) }
             if let keptLeft, let top = pane?.scrollPosition.top { pane?.scrollPosition = (top, keptLeft) }
         } else {
             pane?.refresh(paths: changedSet)
@@ -770,9 +815,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             onSidecarsChanged?(picturesTouched.map(\.string))
         }
         // The Viewer view draws again the pictures whose files another app changed (saved, turned), not those whose
-        // tags or details alone did, which a re-read of a picture would cost for nothing.
+        // tags or details alone did, nor those a change on disk merely named (`filesChanged` above), which a re-read of
+        // a picture would cost for nothing.
         if let viewerPane, !touched.subtracting(picturesTouched).isEmpty {
-            viewerPane.filesChanged(paths: touched.subtracting(picturesTouched))
+            viewerPane.picturesChanged(paths: touched.subtracting(picturesTouched))
         }
         pane?.syncSelection()
         if let memory { pane?.scrollPosition = (memory.scrollTop, memory.scrollLeft) }

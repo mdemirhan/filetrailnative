@@ -103,10 +103,12 @@ final class ItemTileView: NSView {
             }
             // The last told is the one shown: a stand-in still being cut gives way to the picture made.
             self.trimming?.cancel()
+            self.trimming = nil
+            // One with no clear margin to cut is shown at once: told at once, from what the store keeps, it is in its
+            // shape before the places are first drawn, rather than an icon's place for a moment.
+            guard !picture.isOpaque else { return self.showPreview(picture) }
             self.trimming = Task { [weak self] in
-                let part =
-                    picture.isOpaque
-                    ? picture : await Task.detached(priority: .userInitiated) { picture.drawnPart() }.value
+                let part = await Task.detached(priority: .userInitiated) { picture.drawnPart() }.value
                 guard let self, !Task.isCancelled else { return }
                 self.trimming = nil
                 self.showPreview(part)

@@ -161,11 +161,21 @@ final class FilmstripView: NSView {
     /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle. `members`:
     /// the places of the rest of the selection.
     func show(_ items: [FilmstripItem], current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
-        // Other items: a new list, its previews asked for anew and the file shown in its middle. The same items with
-        // other tags: their dots drawn again, the previews and the scroll kept.
+        // Other items: a new list. Of the same folder (items came or went, another order, a filter), the previews of
+        // the items still listed stay, and the file that was shown stays where it was on screen; of another, its
+        // previews are asked for anew and the file shown is in its middle. The same items with other tags: their dots
+        // drawn again, the previews and the scroll kept.
         let changed = !items.elementsEqual(strip.items) { $0.path == $1.path && $0.icon == $1.icon }
+        var anchor: (path: String, offset: CGFloat)?
+        var sameFolder = false
         if changed {
-            strip.items = items
+            let before = strip.items
+            if let shown = strip.current, before.indices.contains(shown) {
+                anchor = (before[shown].path, strip.rect(of: shown).minX - scroll.contentView.bounds.minX)
+            }
+            let listedBefore = Set(before.lazy.map(\.path))
+            sameFolder = items.contains { listedBefore.contains($0.path) }
+            strip.show(items, sameFolder: sameFolder)
             listsShown += 1
         } else if items != strip.items {
             strip.retag(all: items)
@@ -176,12 +186,23 @@ final class FilmstripView: NSView {
         strip.selectMark = selectMark
         if changed {
             layoutStrip()
-            centerCurrent()
+            if sameFolder, scroll.contentView.bounds.width > 0, !centersOnLayout {
+                if let anchor, let place = items.firstIndex(where: { $0.path == anchor.path }) {
+                    move(to: strip.rect(of: place).minX - anchor.offset, animated: false)
+                }
+                followCurrent()
+            } else {
+                centerCurrent()
+            }
         } else if moved {
             followCurrent()
         }
         strip.askForShown()
     }
+
+    /// The files at `paths` (nil: any) may have changed on disk though nothing listed of them did: their previews are
+    /// checked against them again, the ones kept shown until then.
+    func filesChanged(_ paths: Set<DiskPath>?) { strip.picturesChanged(paths) }
 
     /// Rings `current` among the files shown already, and the rest of the selection at `members`, the strip moving only as
     /// the current one nears an edge: a step costs the same in a folder of thousands.
@@ -315,13 +336,41 @@ private final class FilmstripStrip: NSView {
             guard !retagging else { return }
             tags = [:]
             dropMark = nil
-            previews = [:]
             for handle in loads.values { handle.cancel() }
             loads = [:]
             for handle in iconLoads.values { handle.cancel() }
             iconLoads = [:]
-            listing = NSObject()
+            guard keepsListing else {
+                previews = [:]
+                listing = NSObject()
+                return
+            }
+            // The same folder: the previews of the items still listed stay, checked against their files as the
+            // folder's changes say (`picturesChanged`), not each again as for a folder read anew.
+            // One of another kind at the same path (a file replaced by a folder) has none of the old one's.
+            let before = Dictionary(oldValue.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
+            let listed = Set(items.lazy.filter { before[$0.path] == $0.icon }.map(\.path))
+            previews = previews.filter { listed.contains($0.key) }
         }
+    }
+
+    /// Items given anew of the folder shown already, whose previews stay (`show(_:sameFolder:)`).
+    private var keepsListing = false
+
+    /// Shows `next`: of the folder shown already (`sameFolder`), keeping the previews of the items still listed;
+    /// otherwise as a new list, each preview asked for anew and checked against its file.
+    func show(_ next: [FilmstripItem], sameFolder: Bool) {
+        // An item that came, of a name not listed before or listed as another kind, may be another file than one
+        // that had that name (one moved to the Trash and another put in its place): its preview kept is checked
+        // against it, as for a folder read anew.
+        if sameFolder {
+            let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
+            let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
+            if !came.isEmpty { store.markChanged(came) }
+        }
+        keepsListing = sameFolder
+        items = next
+        keepsListing = false
     }
     var iconStore: FileIconStore?
     var current: Int? {
@@ -423,19 +472,27 @@ private final class FilmstripStrip: NSView {
 
     /// The previews of `changed` are asked for again: those on screen now, the old ones shown until the new come, and
     /// the others once they come on screen.
-    func picturesChanged(_ changed: Set<DiskPath>) {
-        // Their files didn't change, only what is beside them: the previews kept are checked again all the same.
+    func picturesChanged(_ changed: Set<DiskPath>?) {
+        // Their files didn't change, only what is beside them: the previews kept are checked again all the same. Nil:
+        // any file may have, and the strip keeps previews only of the places shown, which are asked for again.
         store.markChanged(changed)
-        for (path, handle) in loads where changed.contains(DiskPath(path)) {
+        func isChanged(_ path: String) -> Bool { changed?.contains(DiskPath(path)) ?? true }
+        for (path, handle) in loads where isChanged(path) {
             handle.cancel()
             loads[path] = nil
         }
         let range = shownRange
-        for (index, item) in items.enumerated() where !range.contains(index) && changed.contains(DiskPath(item.path)) {
-            previews[item.path] = nil
+        if let changed {
+            for (index, item) in items.enumerated()
+            where !range.contains(index) && changed.contains(DiskPath(item.path)) {
+                previews[item.path] = nil
+            }
+        } else {
+            let shown = Set(items[range].lazy.map(\.path))
+            previews = previews.filter { shown.contains($0.key) }
         }
         let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
-        for index in range where changed.contains(DiskPath(items[index].path)) {
+        for index in range where isChanged(items[index].path) {
             let item = items[index]
             loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
                 [weak self] picture in

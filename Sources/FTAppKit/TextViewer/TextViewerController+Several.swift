@@ -28,6 +28,9 @@ extension TextViewerController {
         if samePage {
             pictures.leadAmongShown(state.leadPath)
         } else {
+            // The room under each place for its caption, before the places are laid out (`lookSeveral` sets it again).
+            let (captions, place) = placeCaptions()
+            pictures.stage.captionBelow = PlaceOverlay.captionHeight(captions, place: place)
             pictures.showSeveral(entries, lead: state.leadPath, more: state.more, slides: !begins)
         }
         lookSeveral()

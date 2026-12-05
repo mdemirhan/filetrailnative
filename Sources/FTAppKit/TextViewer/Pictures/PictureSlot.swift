@@ -31,11 +31,20 @@ final class PictureSlot {
     private(set) var path: String?
     private(set) var versions = PictureVersions() {
         // The stars come with the header: in Compare's caption and the info over the picture.
-        didSet { if versions.header?.rating != oldValue.header?.rating { ratingChanged() } }
+        didSet {
+            let before = (oldValue.header ?? headerBefore)?.rating
+            if versions.headerTried { headerBefore = nil }
+            if header?.rating != before { ratingChanged() }
+        }
     }
 
+    /// The header of the picture as it was before it was read again (`readAgain`), until its header is read anew: its
+    /// shape, stars and facts stay meanwhile, so the places of several shown don't fall back to a square for a moment
+    /// and the stars don't blink out.
+    private var headerBefore: PictureHeader?
+
     private func ratingChanged() {
-        panel.caption.rating = versions.header?.rating
+        panel.caption.rating = header?.rating
         showInfo()
     }
     private var token: Int?
@@ -234,7 +243,8 @@ final class PictureSlot {
     /// rendering nor an embedded JPEG.
     var cannotDraw: Bool { versions.isUnreadable || cannotShow }
 
-    var header: PictureHeader? { versions.header }
+    /// The picture's header: as read, or while it is read again, as it was before.
+    var header: PictureHeader? { versions.header ?? headerBefore }
 
     /// The picture shown read again, its zoom kept, and the version it showed (the RAW rendered for a part of
     /// one of several shown at 100%, the embedded JPEG J chose): what its sidecars say changed (its stars, its turn).
@@ -292,7 +302,11 @@ final class PictureSlot {
         if !again { prefersEmbedded = rawFiles == .embeddedOnly }
         if again, let path { loader.forget(path) }
         self.path = path
+        // Read again, the same file keeps its shape and stars until they are read anew; another file has none yet.
+        let ratingShown = header?.rating
+        headerBefore = again ? header : nil
         versions = PictureVersions()
+        if header?.rating != ratingShown { ratingChanged() }
         if again {
             opening = nil
         } else {
@@ -301,7 +315,8 @@ final class PictureSlot {
             imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
             panel.hideNavigator()
         }
-        panel.histogram.histogram = nil
+        // Read again, the histogram of the picture still drawn stays until the new one is drawn and measured.
+        if !again { panel.histogram.histogram = nil }
         guard let path else { return }
         // What is kept already is heard of at once, before the loader gives back the token: shown and given up in
         // that moment (a picture ImageIO can't read is Quick Look's), the slot stops listening, and hears no more.
@@ -406,8 +421,9 @@ final class PictureSlot {
 
     private func arrived(_ made: PictureVersions) {
         // Never less than was had: a file read again from its start, once let go from the budget, keeps what was
-        // drawn of it meanwhile.
-        versions = made.adding(versions)
+        // drawn of it meanwhile. What stood in for the picture until it was made for this room gives way to it whole:
+        // a smaller RAW rendering kept would say the RAW is rendered already.
+        versions = versions.standsIn ? made : made.adding(versions)
         if madeAgainIfChanged() { return }
         // RAW Only, and the RAW couldn't be rendered: its embedded JPEG, not read until now, shows in its place.
         if isUnsupported, !versions.embeddedTried, let path {
@@ -570,6 +586,8 @@ final class PictureSlot {
     /// (`partResolution`), so it takes what the screen does, not what the picture does. Fitted with More, the whole is
     /// asked for after a rest.
     private func settled() {
+        // A picture standing in, made for a smaller room, has nothing asked of it: the one for this room is coming.
+        guard !versions.standsIn else { return }
         guard let path, let header = versions.header, let drawn, imageView.window != nil else { return }
         if header.isRaw, drawn.image !== versions.rendered?.image { return }
         // An animation plays in the picture's layer, which a still part drawn over it would stop.
@@ -700,7 +718,7 @@ final class PictureSlot {
     /// Asks for the whole once the picture drawn has rested, unless it is shown or asked for, or can have none: a step
     /// or another picture before then asks for none.
     private func askWholeAfterRest() {
-        guard restWork == nil, wantsWholeAtRest, let path, let header = versions.header, let drawn,
+        guard !versions.standsIn, restWork == nil, wantsWholeAtRest, let path, let header = versions.header, let drawn,
             mayBeWhole(header, drawn)
         else { return }
         if let shown = partShown, shown.image === drawn.image, shown.isWhole { return }
@@ -1093,7 +1111,7 @@ final class PictureSlot {
     private func showInfo() {
         guard tools.info else { return }
         panel.info.show(
-            name: label.name, rating: versions.header?.rating, facts: versions.header?.facts ?? PictureFacts(),
+            name: label.name, rating: header?.rating, facts: header?.facts ?? PictureFacts(),
             tags: label.tags, tagNames: label.tagNames)
     }
 }
