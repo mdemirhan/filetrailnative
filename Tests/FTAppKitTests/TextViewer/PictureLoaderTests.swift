@@ -989,17 +989,17 @@ private final class HeldWork: @unchecked Sendable {
         #expect(ran == [1, 5, 6] && taken == [1, 5])
     }
 
-    // The Viewer view's strip: worked out from a list, kept for that list only, every item a place, the files the
-    // arrows stop at and the pictures among them; a step goes over folders, and nothing selected finds the file that
-    // took the place of those that went.
-    @Test func theStripIsKeptForItsListAndStepsOverFolders() {
-        var list = ["a.jpg", "Sub", "notes.txt", "b.dng", "c.png", "Zed"].map { name in
-            ContentModelTests.entry(name, kind: name == "Sub" || name == "Zed" ? .directory : .file)
+    // The Viewer view's strip: worked out from a list, kept for that list only, every item a place the arrows stop
+    // at, folders too (the owner, 2026-12-06), the files among them read ahead and the pictures among those; nothing
+    // selected finds the item that took the place of those that went.
+    @Test func theStripIsKeptForItsListAndStepsThroughEveryItem() {
+        var list = ["a.jpg", "Sub", "notes.txt", "b.dng", "c.png", "Zed.jpg"].map { name in
+            ContentModelTests.entry(name, kind: name == "Sub" || name == "Zed.jpg" ? .directory : .file)
         }
         let strip = ViewerStrip(list)
-        #expect(strip.count == 6 && strip.fileCount == 4)
+        #expect(strip.count == 6 && strip.items.count == 6)
         #expect(strip.files == ["/f/a.jpg", "/f/notes.txt", "/f/b.dng", "/f/c.png"])
-        #expect(strip.pictures == ["/f/a.jpg", "/f/b.dng", "/f/c.png"])
+        #expect(strip.pictures == ["/f/a.jpg", "/f/b.dng", "/f/c.png"], "a folder named as a picture is none")
         #expect(strip.isOf(list))
         let copy = list
         #expect(strip.isOf(copy))
@@ -1008,17 +1008,22 @@ private final class HeldWork: @unchecked Sendable {
         #expect(!strip.isOf(list))
         #expect(!strip.isOf(Array(copy.reversed())))
         #expect(strip.fileRank(at: 0) == 0 && strip.fileRank(at: 1) == nil && strip.fileRank(at: 2) == 1)
-        #expect(strip.file(from: 0, by: 1) == "/f/notes.txt", "over the folder")
-        #expect(strip.file(from: 0, by: 2) == "/f/b.dng")
-        #expect(strip.file(from: 4, by: 1) == nil, "past the last file, a folder only")
-        #expect(strip.file(from: 2, by: -1) == "/f/a.jpg")
-        #expect(strip.picture(from: 0, by: 1) == "/f/b.dng", "over the text")
+        #expect(strip.item(from: 0, by: 1) == "/f/Sub", "the folder a stop")
+        #expect(strip.item(from: 0, by: 2) == "/f/notes.txt")
+        #expect(strip.item(from: 4, by: 1) == "/f/Zed.jpg")
+        #expect(strip.item(from: 5, by: 1) == nil, "past the end")
+        #expect(strip.item(from: 2, by: -1) == "/f/Sub")
+        #expect(strip.picture(from: 0, by: 1) == "/f/b.dng", "over the folder and the text")
+        #expect(strip.picture(from: 4, by: 1) == nil, "the folder named as a picture passed over")
         #expect(strip.picture(from: 0, by: -1) == nil)
-        #expect(strip.endFile(last: true) == "/f/c.png" && strip.endFile(last: false) == "/f/a.jpg")
-        #expect(strip.file(near: nil) == "/f/a.jpg")
-        #expect(strip.file(near: 1) == "/f/notes.txt", "the folder passed over")
-        #expect(strip.file(near: 5) == "/f/c.png", "from the end, the one before")
-        #expect(ViewerStrip([ContentModelTests.entry("Sub", kind: .directory)]).file(near: 0) == nil)
+        #expect(strip.endItem(last: true) == "/f/Zed.jpg" && strip.endItem(last: false) == "/f/a.jpg")
+        #expect(strip.item(near: nil) == "/f/a.jpg")
+        #expect(strip.item(near: 1) == "/f/Sub", "a folder takes the place too")
+        #expect(strip.item(near: 9) == "/f/Zed.jpg", "from the end, the one before")
+        #expect(strip.item(near: 1, skipping: [DiskPath("/f/Sub")]) == "/f/notes.txt", "one going passed over")
+        #expect(strip.item(near: 5, skipping: [DiskPath("/f/Zed.jpg")]) == "/f/c.png")
+        #expect(ViewerStrip([ContentModelTests.entry("Sub", kind: .directory)]).item(near: 0) == "/f/Sub")
+        #expect(ViewerStrip([]).item(near: 0) == nil)
     }
 
     // A step through a folder of thousands goes from the item shown, the list told apart without going through it: a
@@ -1033,7 +1038,7 @@ private final class HeldWork: @unchecked Sendable {
         let (found, steps) = CPUTime.measureThread { () -> Int in
             var found = 0
             for step in 0..<1_000 where strip.isOf(list) {
-                if strip.file(from: step, by: 1) == list[step + 1].path { found += 1 }
+                if strip.item(from: step, by: 1) == list[step + 1].path { found += 1 }
                 if strip.picture(from: step * 3, by: 1) == list[step * 3 + 3].path { found += 1 }
             }
             return found

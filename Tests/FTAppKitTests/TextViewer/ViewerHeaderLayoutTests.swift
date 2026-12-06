@@ -321,7 +321,7 @@ struct ViewerHeaderLayoutTests {
         for (index, previous, next) in [(0, false, true), (5, true, true), (39, true, false)] {
             header.update(state("abc.txt", index, of: 40))
             #expect(button("previous")?.isEnabled == previous && button("next")?.isEnabled == next)
-            #expect(item("Previous File")?.isEnabled == previous && item("Next File")?.isEnabled == next)
+            #expect(item("Previous Item")?.isEnabled == previous && item("Next Item")?.isEnabled == next)
         }
     }
 

@@ -75,8 +75,8 @@ extension ExplorerWindowlessTests {
         }
 
         // View ▸ as Viewer (⌘6) with nothing selected selects nothing, as no view's key does, and says so (the owner,
-        // 2026-12-05); → selects the first file, folders passed over. A folder of folders alone shows nothing large,
-        // and its strip the folders.
+        // 2026-12-05); → selects the first item, a folder too (2026-12-06). A folder of folders alone says nothing is
+        // selected, as any folder does, its strip the folders.
         @Test func asViewerWithNothingSelectedSaysSo() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -89,8 +89,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.showsNothing && viewer.messageTitle == "No Selection" })
             #expect(pane.content.selection.isEmpty && viewer.path == nil)
             #expect(tab.stepFile(by: 1, beeps: false))
-            #expect(await waitUntil { pane.content.selection.paths == [real(harness, "note.txt")] })
-            #expect(await waitUntil { viewer.path == real(harness, "note.txt") })
+            #expect(await waitUntil { pane.content.selection.paths == [real(harness, "Alpha")] })
+            #expect(await waitUntil { viewer.shownCard == .folder })
             let checked = ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
                 .first { $0.id == AppCommand.viewAsViewer.rawValue }?.checked
             #expect(checked == true)
@@ -99,17 +99,17 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
             #expect(tab.shownViewMode == .viewer, "going to another folder keeps the Viewer view")
 
-            // A folder of folders alone: nothing large, the Viewer's own words for it, the strip its folders.
+            // A folder of folders alone: nothing selected, as in any folder, the strip its folders.
             try FileManager.default.createDirectory(
                 atPath: real(harness, "Beta/Inner"), withIntermediateDirectories: true)
             tab.go(to: real(harness, "Beta"))
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "Beta/Inner")) != nil })
             let inBeta = try self.viewer(tab)
-            #expect(await waitUntil { inBeta.path == nil && inBeta.messageTitle == "No Files Here" })
+            #expect(await waitUntil { inBeta.path == nil && inBeta.messageTitle == "No Selection" })
         }
 
-        // A filter nothing matches is said by the pane alone: the viewer's "No Files Here" gives way to it rather than
-        // being drawn under it, and comes back where the filter leaves folders alone.
+        // A filter nothing matches is said by the pane alone: the viewer's own words give way to it rather than being
+        // drawn under them, and come back where the filter leaves a folder, which can be selected.
         @Test func aFilterNothingMatchesIsSaidOnceInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -125,7 +125,7 @@ extension ExplorerWindowlessTests {
 
             pane.content.setFilter("Alpha")
             #expect(await waitUntil { pane.content.container.stateView.kind == .none })
-            #expect(viewer.messageTitle == "No Files Here", "a folder alone: the Viewer's own words again")
+            #expect(viewer.messageTitle == "No Selection", "a folder alone: the Viewer's own words again")
         }
 
         // Another view from the Viewer keeps the selection, and its edits not saved are asked about first.
@@ -145,7 +145,7 @@ extension ExplorerWindowlessTests {
         // MARK: The strip is the list
 
         // The strip shows every item of the list, folders too, in its order: a new order reorders it, and the bar
-        // counts the files.
+        // counts every item.
         @Test func theStripIsTheListInItsOrder() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -157,7 +157,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.filmstrip.items.map(\.path) == pane.content.entryPaths)
             #expect(viewer.filmstrip.items.count == 10)
             #expect(viewer.filmstrip.current == (try place("p1.jpg", harness, tab)))
-            #expect(viewer.position.map { $0.index == 1 && $0.count == 7 } == true, "note.txt first of seven files")
+            #expect(viewer.position.map { $0.index == 4 && $0.count == 10 } == true, "p1.jpg fifth of ten items")
             #expect(tab.canPerform(.sortByName) && tab.canPerform(.toggleFoldersFirst))
             tab.perform(.sortByName)
             // Z to A, the folders still first: t.txt now comes before note.txt.
@@ -174,8 +174,9 @@ extension ExplorerWindowlessTests {
 
         // MARK: Stepping
 
-        // → and ← select the next and previous file alone, folders passed over, and stop at the ends.
-        @Test func arrowsStepOverFoldersAndStopAtTheEnds() async throws {
+        // → and ← select the next and previous item alone, folders too, as a list's arrows do (the owner, 2026-12-06),
+        // a folder showing its card, and stop at the ends; ⇧← runs the selection over a folder too.
+        @Test func arrowsStopAtFoldersAndAtTheEnds() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
@@ -186,12 +187,20 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.shownCard == .folder })
             #expect(tab.stepFile(by: 1, beeps: false))
             #expect(pane.content.selection.paths == [real(harness, "note.txt")])
-            #expect(!tab.stepFile(by: -1, beeps: false), "no file before the first, the folders passed over")
+            #expect(await waitUntil { viewer.path == real(harness, "note.txt") })
+            #expect(tab.stepFile(by: -1, beeps: false), "back to the folder before")
+            #expect(pane.content.selection.paths == [real(harness, "Gamma")])
+            #expect(await waitUntil { viewer.shownCard == .folder })
             #expect(tab.stepFile(by: 1, toEnd: true, beeps: false))
             #expect(pane.content.selection.paths == [real(harness, "t.txt")])
             #expect(!tab.canStepFile(by: 1))
             #expect(tab.stepFile(by: -1, toEnd: true, beeps: false))
-            #expect(pane.content.selection.paths == [real(harness, "note.txt")])
+            #expect(pane.content.selection.paths == [real(harness, "Alpha")])
+            #expect(!tab.canStepFile(by: -1))
+            pane.content.select(paths: [real(harness, "note.txt")])
+            #expect(await waitUntil { viewer.path == real(harness, "note.txt") })
+            #expect(tab.extendViewerSelection(forward: false, in: pane))
+            #expect(Set(names(pane.content.selection.paths)) == ["Gamma", "note.txt"])
         }
 
         // With several selected, they show together, and → and ← move the lead among every one of them, a folder too,
@@ -265,8 +274,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Beta")) })
             #expect(tab.shownViewMode == .viewer)
             let inside = try #require(tab.viewerInView)
-            // Nothing selected in the folder opened, as in every view: the Viewer says so, and → shows its first file.
+            // Nothing selected in the folder opened, as in every view: the Viewer says so, and → selects its first
+            // item, its folder, then the file after it.
             #expect(await waitUntil { inside.showsNothing && inside.messageTitle == "No Selection" })
+            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(await waitUntil { inside.shownCard == .folder })
             #expect(tab.stepFile(by: 1, beeps: false))
             #expect(await waitUntil { inside.path.map(NodePath.basename) == "in.txt" })
             // Back is a folder step, to the folder before, the Viewer view kept.
@@ -469,7 +481,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isDirty && tab.viewerInView === viewer)
         }
 
-        // Select All selects every file the strip shows, the file shown leading, and the Viewer shows them together;
+        // Select All selects every item the strip shows, folders too, the file shown leading, and the Viewer shows them
+        // together;
         // Deselect All selects nothing, as in a list, and the Viewer says so; Invert Selection the rest, then every item
         // but the one selected.
         @Test func selectAllDeselectAndInvertInTheViewer() async throws {
@@ -485,7 +498,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.editSelectAll)
             #expect(
                 names(pane.content.selection.paths) == [
-                    "note.txt", "p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg", "t.txt",
+                    "Alpha", "Beta", "Gamma", "note.txt", "p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg", "t.txt",
                 ])
             #expect(pane.content.selection.leadPath == real(harness, "p2.jpg"))
             #expect(await waitUntil { viewer.showsSeveral && viewer.severalLead == real(harness, "p2.jpg") })
@@ -711,9 +724,8 @@ extension ExplorerWindowlessTests {
             #expect(!tab.textFieldKeepsKey(try commandArrow(up: true)))
         }
 
-        // ⇧→ over a card (an archive's) extends the selection to the next file, as a list's ⇧ and an arrow do; over
-        // ⇧→ over a card (an archive's) extends the selection to the next file, as a list's ⇧ and an arrow do, and ⇧←
-        // takes it back, the run the list's from the card; over text the keys are the text's.
+        // ⇧→ over a card (an archive's) extends the selection to the next item, as a list's ⇧ and an arrow do, and ⇧←
+        // takes it back, the run the list's from the card.
         @Test func shiftArrowExtendsOverACard() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -731,9 +743,45 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.shownBodyIsPicture })
             #expect(viewer.runPictureCommand(.viewerExtendSelectionLeft))
             #expect(names(pane.content.selection.paths) == ["o.zip"])
-            pane.content.select(paths: [real(harness, "note.txt")])
-            #expect(await waitUntil { viewer.isText })
-            #expect(!viewer.pictureCommandApplies(.viewerExtendSelectionRight), "over text the keys are the text's")
+        }
+
+        // ⇧→ and ⇧← over text being read extend the selection, as ← and → step over every kind of file, with the
+        // keyboard in the text too (2026-12-06; before, they selected text); text being edited keeps them.
+        @Test func shiftArrowExtendsOverTextBeingRead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let note = real(harness, "note.txt")
+            pane.content.select(paths: [note])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.isText && viewer.path == note })
+            let window = try #require(tab.window)
+            window.makeFirstResponder(viewer.textView)
+            #expect(viewer.textHasKeyboard && !viewer.textView.isEditable)
+            func shiftArrow(right: Bool) throws -> NSEvent {
+                let key = String(UnicodeScalar(UInt16(right ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey))!)
+                return try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [.shift, .function, .numericPad],
+                        timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: key,
+                        charactersIgnoringModifiers: key, isARepeat: false, keyCode: right ? 124 : 123))
+            }
+            #expect(viewer.pictureCommandApplies(.viewerExtendSelectionRight))
+            #expect(tab.viewerPagesKey(try shiftArrow(right: true)))
+            let after = try #require(pane.content.position(of: note)).advanced(by: 1)
+            let next = try #require(pane.content.entries.indices.contains(after) ? pane.content.entries[after] : nil)
+            #expect(Set(pane.content.selection.paths) == [note, next.path])
+            #expect(viewer.textView.selectedRange().length == 0, "no text selected")
+            #expect(tab.viewerPagesKey(try shiftArrow(right: false)))
+            #expect(pane.content.selection.paths == [note])
+            // Text being edited keeps them, to select in it.
+            #expect(await waitUntil { viewer.isText && viewer.path == note })
+            viewer.setEditing(true)
+            #expect(await waitUntil { window.firstResponder === viewer.textView && viewer.textView.isEditable })
+            #expect(!tab.viewerPagesKey(try shiftArrow(right: true)))
+            #expect(pane.content.selection.paths == [note])
         }
 
         // Two pictures selected compare from the Viewer view whatever shows, a text leading too, as from a list.

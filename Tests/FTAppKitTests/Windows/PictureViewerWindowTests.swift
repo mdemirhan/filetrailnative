@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
                         charactersIgnoringModifiers: ignoring, isARepeat: false, keyCode: keyCode))
             }
             // As NSApplication gives a key: offered to the window's views as a key equivalent first (the viewer takes
-            // Next File's there), then sent to the window if none took it.
+            // Next Item's there), then sent to the window if none took it.
             let down = try event(.keyDown)
             if !window.performKeyEquivalent(with: down) { window.sendEvent(down) }
             tab.viewerKeyUp(try event(.keyUp))
@@ -346,14 +346,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { candidate.drawn != nil })
             #expect(!candidate.panel.isHidden && candidate.panel.caption.stringValue == "Candidate: 2.jpg")
             #expect(viewer.pictures.main.panel.caption.stringValue == "Select: 1.jpg")
-            // The bar names the candidate, which the arrows step, with its place among the folder's files.
+            // The bar names the candidate, which the arrows step, with its place among the folder's items.
             func barSays(_ id: String) -> String? {
                 (identified("textViewer.\(id)", in: viewer.view).first as? NSTextField)?.stringValue
             }
             #expect(barSays("name") == "2.jpg")
-            let files = tab.viewerStrip(of: tab.activePane).files
-            let place = try #require(files.firstIndex(of: real(harness, "2.jpg")))
-            #expect(barSays("position") == "\(place + 1) of \(files.count)")
+            let items = tab.viewerStrip(of: tab.activePane).items
+            let place = try #require(items.firstIndex(of: real(harness, "2.jpg")))
+            #expect(barSays("position") == "\(place + 1) of \(items.count)")
 
             // → steps the candidate through the pictures, past the text file, and stops at the last; ← back, past the
             // select, stops at the first.
@@ -529,7 +529,7 @@ extension ExplorerWindowlessTests {
             #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
 
             // The candidate stepped to the last picture: S stops there, as → does, the two left as they are, and its
-            // button and right-click item are dimmed, as Next File's are at the last file; ⇧S makes the last the
+            // button and right-click item are dimmed, as Next Item's are at the last file; ⇧S makes the last the
             // select.
             // The bar's button, out of the bar by default and so hidden, takes its state all the same.
             let header = try #require(identified("textViewer.header", in: viewer.view).first)
@@ -1263,8 +1263,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(tab.activePane)
             // Text in Read: a picture's tools don't apply, the menu has none of them and the bar no buttons for them;
-            // the filmstrip is every file's.
-            for command in TextViewerController.pictureCommands where command != .viewerFilmstrip {
+            // the filmstrip and Extend Selection are every file's.
+            let everyFiles = TextViewerController.extendSelectionCommands.union([.viewerFilmstrip])
+            for command in TextViewerController.pictureCommands where !everyFiles.contains(command) {
                 #expect(!viewer.pictureCommandApplies(command), "\(command)")
             }
             #expect(viewer.pictureCommandApplies(.viewerFilmstrip))
@@ -1282,7 +1283,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A function key Settings gave to a viewer command works while text is edited: it types nothing there, so
-        // the text doesn't keep it. Next File's F5 steps on from the file in Edit, Close Viewer's F6 closes it.
+        // the text doesn't keep it. Next Item's F5 steps on from the file in Edit, Close Viewer's F6 closes it.
         @Test func aFunctionKeyGivenToAViewerCommandWorksWhileTextIsEdited() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1313,7 +1314,7 @@ extension ExplorerWindowlessTests {
 
         // The bar's menus hold what applies to the file shown: under a picture the Picture menu has its tools, Compare's
         // moves, Sync Pictures and Extend Selection, the turn and what RAW files show, and ⋯ the zoom with the faces;
-        // under text ⋯ has text's items and there is no Picture menu; for both ⋯ has the filmstrip, Show Next File After
+        // under text ⋯ has text's items and there is no Picture menu; for both ⋯ has the filmstrip, Show Next Item After
         // a Tag Key, which Settings keeps, and Show in Toolbar. The filmstrip is every file's: it shows under text as
         // under a picture, and F hides and shows it there too.
         @Test func theMenuHoldsWhatAppliesAndTheFilmstripIsEveryFiles() async throws {
@@ -1343,7 +1344,7 @@ extension ExplorerWindowlessTests {
             let pictureItems = titles()
             #expect(
                 pictureItems == [
-                    "", "Next File", "Previous File", "Zoom In", "Zoom Out", "Zoom to 25%", "Zoom to 50%",
+                    "", "Next Item", "Previous Item", "Zoom In", "Zoom Out", "Zoom to 25%", "Zoom to 50%",
                     "Actual Size", "Zoom to 200%", "Zoom to Fit", "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit",
                     "Zoom to Next Face or Subject", "Zoom to Previous Face or Subject", "Zoom to Focus Point",
                     "Filmstrip", "Show Next File After a Tag Key", "Toolbar", "Close Viewer",
@@ -1453,7 +1454,7 @@ extension ExplorerWindowlessTests {
             }
         }
 
-        // First File and Last File go to the ends of the folder, from a key given in Settings → Shortcuts (a letter on
+        // First Item and Last Item go to the ends of the folder, from a key given in Settings → Shortcuts (a letter on
         // its own is the viewer's) and from the palette, which dims the one that has nowhere to go; Zoom to 200%, 50%
         // and 25% show the picture at those scales, from a key, the palette or ⋯, and are dimmed at them.
         @Test func firstAndLastFileAndTheTwoZoomsRunFromTheirCommands() async throws {
@@ -1485,11 +1486,11 @@ extension ExplorerWindowlessTests {
             #expect(abs(slot.imageView.scale - 0.25) < 0.001)
             #expect(tab.paletteKeyCommandCanRun(.viewerZoom25) == false)
 
-            // The folder's files, the harness's own among them, as the viewer steps through them.
-            let files = tab.viewerStrip(of: tab.activePane).files
-            let (first, last) = (try #require(files.first), try #require(files.last))
+            // The folder's items, the harness's own among them, folders too, as the viewer steps through them.
+            let items = tab.viewerStrip(of: tab.activePane).items
+            let (first, last) = (try #require(items.first), try #require(items.last))
             #expect(first != b && last != b)
-            // L, given to Last File, as the window hands a key to the viewer (`sendEvent`), never sent through it.
+            // L, given to Last Item, as the window hands a key to the viewer (`sendEvent`), never sent through it.
             let l = try #require(
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,

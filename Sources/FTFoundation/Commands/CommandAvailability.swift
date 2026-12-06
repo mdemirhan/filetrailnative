@@ -23,8 +23,8 @@ public enum EntryKind: String, Codable, CaseIterable, Sendable, Hashable {
     /// A file, or a link to one.
     public var isEditableFile: Bool { self == .file || self == .symlinkFile }
 
-    /// What the viewer has a stop for: a file, an app or another package, a link to a file, or an alias not known to
-    /// lead to a folder. Folders are passed over.
+    /// What the viewer shows as a file: a file, an app or another package, a link to a file, or an alias not known to
+    /// lead to a folder. A folder shows its card.
     public var isViewerFile: Bool { isEditableFile || self == .bundle || self == .alias }
 
     /// A link to a folder is not measured, and the folder it points to is not counted twice.

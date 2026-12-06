@@ -258,7 +258,7 @@ extension MainWindowController {
             }
             if !viewer.isDirty {
                 // Edits not saved of a file gone from the strip stay on screen, nothing selected (`selectFileSoon`).
-                viewer.showNothingSelected(folderHasFiles: strip.hasFiles)
+                viewer.showNothingSelected(folderHasItems: strip.count > 0)
             }
             showStrip(of: viewer, in: pane)
             return
@@ -337,8 +337,8 @@ extension MainWindowController {
         viewer.lookSeveral()
     }
 
-    /// Nothing selected in the Viewer view: once the change that left nothing selected is over, the file that took
-    /// the place of those that went is selected, or the one before it from the end, or the list's first file.
+    /// Nothing selected in the Viewer view: once the change that left nothing selected is over, the item that took
+    /// the place of those that went is selected, or the one before it from the end, or the list's first item.
     /// Those a write let go of (Move to Trash), still listed until the folder is read again, are passed over.
     private func selectFileSoon(in pane: BrowserPane) {
         let gone = pane.content.droppedByWrite
@@ -367,13 +367,13 @@ extension MainWindowController {
                     return pane.content.select(paths: [shown])
                 }
                 let strip = self.viewerStrip(of: pane)
-                guard let file = strip.file(near: pane.content.selection.gapIndex, skipping: gone) else {
-                    // No file left (the last moved to the Trash, or the filters hiding every one, folders left): the
-                    // Viewer says nothing is selected, the item gone no longer on screen.
-                    viewer.showNothingSelected(folderHasFiles: strip.hasFiles)
+                guard let item = strip.item(near: pane.content.selection.gapIndex, skipping: gone) else {
+                    // Nothing left (the last moved to the Trash, or the filters hiding every item): the Viewer says so,
+                    // the item gone no longer on screen.
+                    viewer.showNothingSelected(folderHasItems: strip.count > 0)
                     return self.showStrip(of: viewer, in: pane)
                 }
-                pane.content.select(paths: [file])
+                pane.content.select(paths: [item])
             }
         }
     }
@@ -421,8 +421,8 @@ extension MainWindowController {
     }
 
     /// The filmstrip shows the list, the lead ringed in the accent and the rest of the selection more lightly; the
-    /// bar says where the file shown is among the folder's files, or among the selected ones; the files on either
-    /// side of it are made ahead, those the way the last step went first.
+    /// bar says where the item shown is among the folder's items, or among the selected ones; the files on either
+    /// side of a file shown are made ahead, those the way the last step went first.
     func showStrip(of viewer: TextViewerController, in pane: BrowserPane) {
         let content = pane.content
         let strip = viewerStrip(of: pane)
@@ -441,33 +441,35 @@ extension MainWindowController {
         if let selectMark, selectMark != current { members.insert(selectMark) }
         viewer.showFilmstrip(strip, current: current, members: members, selectMark: selectMark)
         showViewerStatus(of: pane)
-        // "3 of 12", or with several selected "2 of 5 selected": among the files the arrows step through. Compare's
-        // candidate stepping through the folder's pictures, its select and it the selection, says its place in the
-        // folder.
+        // "3 of 12", or with several selected "2 of 5 selected": among the items the arrows step through, folders
+        // too. Compare's candidate stepping through the folder's pictures, its select and it the selection, says its
+        // place in the folder.
         let stepsAmongSelection = viewer.isComparing ? compareStepsAmongSelection(in: pane) : selected.count > 1
-        // Several shown say their lead's place themselves: the selected files aren't sorted for nothing.
-        let selectedFiles =
-            stepsAmongSelection && !viewer.showsSeveral ? strip.placedFiles(among: selected, in: content) : nil
-        let leadIndex = selectedFiles.flatMap { ViewerStrip.index(ofPlace: current, in: $0) }
+        // Several shown say their lead's place themselves: the selected items aren't sorted for nothing.
+        let selectedItems =
+            stepsAmongSelection && !viewer.showsSeveral ? strip.placedItems(among: selected, in: content) : nil
         if let several = viewer.several, viewer.showsSeveral {
             // Several shown: the lead's place among every item selected, as ← and → go through them.
             viewer.position = (several.lead, several.selected.count)
             viewer.positionIsOfSelection = true
-        } else if lead != nil, let files = selectedFiles {
-            viewer.position = leadIndex.map { ($0, files.count) }
+        } else if lead != nil, let items = selectedItems {
+            viewer.position = ViewerStrip.index(ofPlace: current, in: items).map { ($0, items.count) }
             viewer.positionIsOfSelection = true
         } else {
-            viewer.position = current.flatMap { strip.fileRank(at: $0) }.map { ($0, strip.fileCount) }
+            viewer.position = current.map { ($0, strip.count) }
             viewer.positionIsOfSelection = false
         }
         guard !viewer.showsSeveral, let current else {
             viewer.labelPicture()
             return
         }
-        // Ahead in the direction the last step went, and behind, as far as Settings → General says.
+        // Ahead in the direction the last step went, and behind, as far as Settings → General says: the files around
+        // a file shown, folders passed over, as there is nothing of a folder to read ahead.
         let memory = preferences.memoryForSpeed
+        let selectedFiles = selectedItems?.filter { strip.fileRank(at: $0.place) != nil }
         let around = selectedFiles?.map(\.path) ?? strip.files
-        let index = selectedFiles == nil ? strip.fileRank(at: current) : leadIndex
+        let index =
+            selectedFiles.map { ViewerStrip.index(ofPlace: current, in: $0) } ?? strip.fileRank(at: current)
         viewer.prepareAhead(
             index.map {
                 PictureNeighbours.around(
@@ -498,12 +500,12 @@ extension MainWindowController {
 
     // MARK: Stepping
 
-    /// Next File and Previous File (→ and ←, the bar's arrows), First File and Last File: the selection moves to the
-    /// next or previous file of the list, folders passed over, the file selected alone; with several selected, the
-    /// lead moves among the selected files, the selection kept, or with several shown among every item shown, across
-    /// their pages. In Compare the candidate steps, past the select. Nothing selected, → selects the first file and ←
-    /// the last. At an end the key beeps, as a list's arrows stop at its ends. False when it didn't step; `beeps` false
-    /// for a step tried quietly.
+    /// Next Item and Previous Item (→ and ←, the bar's arrows), First Item and Last Item: the selection moves to the
+    /// next or previous item of the list, folders too, as a list's arrows go (the owner, 2026-12-06), selected alone;
+    /// with several selected, the lead moves among them, the selection kept, or with several shown among every item
+    /// shown, across their pages. In Compare the candidate steps, past the select. Nothing selected, → selects the
+    /// first item and ← the last. At an end the key beeps, as a list's arrows stop at its ends. False when it didn't
+    /// step; `beeps` false for a step tried quietly.
     @discardableResult
     func stepFile(by step: Int, toEnd: Bool = false, beeps: Bool = true) -> Bool {
         guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }),
@@ -518,7 +520,7 @@ extension MainWindowController {
         return true
     }
 
-    /// Whether Next File (`step` 1) or Previous File (-1) would step now, as `stepFile` would: for the command palette,
+    /// Whether Next Item (`step` 1) or Previous Item (-1) would step now, as `stepFile` would: for the command palette,
     /// which dims it where it wouldn't.
     func canStepFile(by step: Int, toEnd: Bool = false) -> Bool {
         guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }) else {
@@ -560,21 +562,21 @@ extension MainWindowController {
             guard let target, !samePath(target, several.leadPath) else { return nil }
             return Self.leading(selection, with: target)
         }
-        // Nothing selected: the first file, or the last, as a list's arrows begin.
+        // Nothing selected: the first item, or the last, as a list's arrows begin.
         guard let lead = viewerLead(of: pane) else {
-            return strip.endFile(last: step < 0).map { .single($0) }
+            return strip.endItem(last: step < 0).map { .single($0) }
         }
         if selection.paths.count > 1 {
-            let files = strip.placedFiles(among: selection.paths, in: content)
-            // From a lead that isn't a file (a folder selected with them), the first or the last file.
+            let items = strip.placedItems(among: selection.paths, in: content)
+            // From a lead the list no longer shows, the first or the last.
             let index =
-                ViewerStrip.index(ofPlace: content.position(of: lead), in: files) ?? (step > 0 ? -1 : files.count)
-            let target = toEnd ? (step > 0 ? files.count - 1 : 0) : index + step
-            guard files.indices.contains(target), target != index else { return nil }
-            return Self.leading(selection, with: files[target].path)
+                ViewerStrip.index(ofPlace: content.position(of: lead), in: items) ?? (step > 0 ? -1 : items.count)
+            let target = toEnd ? (step > 0 ? items.count - 1 : 0) : index + step
+            guard items.indices.contains(target), target != index else { return nil }
+            return Self.leading(selection, with: items[target].path)
         }
         guard let place = content.position(of: lead),
-            let target = toEnd ? strip.endFile(last: step > 0) : strip.file(from: place, by: step),
+            let target = toEnd ? strip.endItem(last: step > 0) : strip.item(from: place, by: step),
             !samePath(target, lead)
         else { return nil }
         return .single(target)
@@ -673,14 +675,14 @@ extension MainWindowController {
 
     // MARK: Selecting in the Viewer
 
-    /// ⌘A in the Viewer view: every file the strip shows, the file shown leading.
+    /// ⌘A in the Viewer view: every item the strip shows, folders too, as in every view, the item shown leading.
     func selectAllInViewer(of pane: BrowserPane) {
         let content = pane.content
         content.applyPendingFilter()
-        let files = viewerStrip(of: pane).files
-        guard !files.isEmpty else { return }
-        let lead = viewerLead(of: pane).flatMap { lead in files.first { samePath($0, lead) } } ?? files[0]
-        changeViewerSelection(in: pane, to: ContentSelection(paths: files, anchorPath: files[0], leadPath: lead))
+        let items = viewerStrip(of: pane).items
+        guard !items.isEmpty else { return }
+        let lead = viewerLead(of: pane).flatMap { lead in items.first { samePath($0, lead) } } ?? items[0]
+        changeViewerSelection(in: pane, to: ContentSelection(paths: items, anchorPath: items[0], leadPath: lead))
     }
 
     /// Deselect All in the Viewer view: nothing selected, as in every view, which the Viewer says (the owner,
@@ -690,21 +692,20 @@ extension MainWindowController {
         changeViewerSelection(in: pane, to: .empty)
     }
 
-    /// Invert Selection in the Viewer view: the items not selected, the first file among them leading; with every
-    /// item selected, nothing, as Deselect All leaves it.
+    /// Invert Selection in the Viewer view: the items not selected, the first among them leading; with every item
+    /// selected, nothing, as Deselect All leaves it.
     func invertSelectionInViewer(of pane: BrowserPane) {
         let content = pane.content
         content.applyPendingFilter()
         var next = content.selection.inverted(entryPaths: content.entryPaths)
         guard !next.isEmpty else { return deselectAllInViewer(of: pane) }
-        if let file = viewerStrip(of: pane).files(among: next.paths, in: content).first { next.leadPath = file }
+        if let first = viewerStrip(of: pane).items(among: next.paths, in: content).first { next.leadPath = first }
         changeViewerSelection(in: pane, to: next)
     }
 
-    /// ⇧→ and ⇧←: the selection runs from its anchor to the next or previous file from its lead, as a list's ⇧ and an
-    /// arrow do (the owner, 2026-12-05): of any kind, folders passed over as the arrows pass them, and with no count
-    /// but the folder's; the Viewer shows what is selected. Nothing selected, the first file or the last. False at an
-    /// end.
+    /// ⇧→ and ⇧←: the selection runs from its anchor to the next or previous item from its lead, as a list's ⇧ and an
+    /// arrow do (the owner, 2026-12-05): of any kind, folders too (2026-12-06), and with no count but the folder's; the
+    /// Viewer shows what is selected. Nothing selected, the first item or the last. False at an end.
     @discardableResult
     func extendViewerSelection(forward: Bool, in pane: BrowserPane) -> Bool {
         guard viewerOfView(in: pane) != nil else { return false }
@@ -712,20 +713,11 @@ extension MainWindowController {
         let strip = viewerStrip(of: pane)
         let selection = content.selection
         guard let lead = viewerLead(of: pane), let place = content.position(of: lead) else {
-            guard let first = strip.endFile(last: !forward) else { return false }
+            guard let first = strip.endItem(last: !forward) else { return false }
             changeViewerSelection(in: pane, to: .single(first))
             return true
         }
-        let way = forward ? 1 : -1
-        var target = strip.file(from: place, by: way)
-        // Back toward the anchor the run ends at it, whatever kind of item it is (a folder ⇧→ began on), not past it.
-        if let anchor = selection.anchorPath, let anchorPlace = content.position(of: anchor),
-            anchorPlace != place, (anchorPlace - place).signum() == way,
-            target.flatMap({ content.position(of: $0) }).map({ ($0 - anchorPlace).signum() == way }) ?? true
-        {
-            target = anchor
-        }
-        guard let target else { return false }
+        guard let target = strip.item(from: place, by: forward ? 1 : -1) else { return false }
         changeViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
         return true
     }
@@ -920,7 +912,7 @@ extension MainWindowController {
     }
 
     /// Whether Make Select would move Compare's two now: where it wouldn't, its button and menu items are dimmed, as
-    /// Next File's are at the last file.
+    /// Next Item's are at the last item.
     func canMakeSelect(in pane: BrowserPane) -> Bool { compareMoved(.makeSelect, in: pane) != nil }
 
     /// Compare's select and candidate after `move` in `pane`; nil outside Compare or where the move has nowhere to go.
@@ -1020,19 +1012,22 @@ extension MainWindowController {
     }
 }
 
-/// The items of the list the Viewer view shows, in its order: the filmstrip's places, the files among them the arrows
-/// step to, and the pictures Compare steps to. Worked out once for each list, so that a step, Compare's step and the
-/// bar's state cost the same in a folder of thousands as in one of ten.
+/// The items of the list the Viewer view shows, in its order: the filmstrip's places, which the arrows step through,
+/// folders too, as a list's arrows do; the files among them, which are read ahead; and the pictures Compare steps to.
+/// Worked out once for each list, so that a step, Compare's step and the bar's state cost the same in a folder of
+/// thousands as in one of ten.
 @MainActor
 final class ViewerStrip {
     /// The list they were worked out from, kept so that a list made anew is told apart from it (`isOf`).
     private let list: [DirectoryEntry]
-    /// For each item, its place among the files, or -1 for one the arrows pass over (a folder).
+    /// For each item, its place among the files, or -1 for a folder.
     private let ranks: [Int]
-    /// The files' paths, in the list's order.
+    /// The files' paths, in the list's order: what is read ahead of a step.
     let files: [String]
     /// The pictures among the files, in their order.
     private(set) lazy var pictures: [String] = files.filter(PictureReader.isPicture(path:))
+    /// Every item's path, in the list's order: what the arrows step through.
+    private(set) lazy var items: [String] = list.map(\.path)
     /// What the filmstrip shows of each item.
     private(set) lazy var filmstripItems: [FilmstripItem] = list.map {
         FilmstripItem(path: $0.path, icon: $0.iconEntry, tagColors: tagColors($0))
@@ -1059,7 +1054,7 @@ final class ViewerStrip {
         ranks.reserveCapacity(list.count)
         var files: [String] = []
         for entry in list {
-            if Self.isStop(entry) {
+            if Self.isFile(entry) {
                 ranks.append(files.count)
                 files.append(entry.path)
             } else {
@@ -1070,12 +1065,9 @@ final class ViewerStrip {
         self.files = files
     }
 
-    /// What the arrows stop at: a file, an app or another package, a link to a file, or an alias not known to lead to
-    /// a folder. Folders are passed over.
-    static func isStop(_ entry: DirectoryEntry) -> Bool { entry.kind.isViewableFile || entry.kind == .alias }
+    /// A file, an app or another package, a link to a file, or an alias not known to lead to a folder: not a folder.
+    static func isFile(_ entry: DirectoryEntry) -> Bool { entry.kind.isViewableFile || entry.kind == .alias }
 
-    var hasFiles: Bool { !files.isEmpty }
-    var fileCount: Int { files.count }
     var count: Int { list.count }
 
     /// Whether these were worked out from `other`: the same array, not merely an equal one, which takes no longer to
@@ -1087,24 +1079,15 @@ final class ViewerStrip {
             }
     }
 
-    /// The place among the files of the item at `index` of the list; nil for one passed over.
+    /// The place among the files of the item at `index` of the list; nil for a folder.
     func fileRank(at index: Int) -> Int? {
         ranks.indices.contains(index) && ranks[index] >= 0 ? ranks[index] : nil
     }
 
-    /// The file `step` files from the item at `index` of the list, folders passed over; nil past an end.
-    func file(from index: Int, by step: Int) -> String? {
-        guard step != 0 else { return nil }
-        var at = index + step.signum()
-        var left = abs(step)
-        while list.indices.contains(at) {
-            if ranks[at] >= 0 {
-                left -= 1
-                if left == 0 { return list[at].path }
-            }
-            at += step.signum()
-        }
-        return nil
+    /// The item `step` items from the one at `index` of the list; nil past an end.
+    func item(from index: Int, by step: Int) -> String? {
+        guard step != 0, list.indices.contains(index + step) else { return nil }
+        return list[index + step].path
     }
 
     /// The picture after (`step` 1) or before (-1) the item at `index` of the list; nil past an end.
@@ -1117,8 +1100,8 @@ final class ViewerStrip {
         return nil
     }
 
-    /// The first or last file of the list.
-    func endFile(last: Bool) -> String? { last ? files.last : files.first }
+    /// The first or last item of the list.
+    func endItem(last: Bool) -> String? { last ? list.last?.path : list.first?.path }
 
     /// The place of `path` in the list, by its bytes; a walk through it, for an item that left the list since.
     func place(of path: String) -> Int? { list.firstIndex { samePath($0.path, path) } }
@@ -1132,41 +1115,29 @@ final class ViewerStrip {
         list[..<max(0, min(index, list.count))].lazy.map(\.path).last(where: matches)
     }
 
-    /// The file that took the place of those that left from `gap` (how many items came before them), or the one
-    /// before it at the end; the first file with no gap.
+    /// The item that took the place of those that left from `gap` (how many items came before them), or the one
+    /// before it at the end; the first item with no gap.
     /// `gone`: items going (a write let go of them), still listed until the folder is read again, which `gap` doesn't
     /// count and which are passed over.
-    func file(near gap: Int?, skipping gone: Set<DiskPath> = []) -> String? {
+    func item(near gap: Int?, skipping gone: Set<DiskPath> = []) -> String? {
         guard gone.isEmpty else {
-            var staying = 0
-            var last: String?
-            for (index, entry) in list.enumerated() where !gone.contains(DiskPath(entry.path)) {
-                if ranks[index] >= 0 {
-                    if staying >= (gap ?? 0) { return entry.path }
-                    last = entry.path
-                }
-                staying += 1
-            }
-            return last
+            let staying = list.lazy.filter { !gone.contains(DiskPath($0.path)) }.map(\.path)
+            return staying.dropFirst(gap ?? 0).first ?? staying.last
         }
-        guard let gap, !list.isEmpty else { return files.first }
-        let from = min(max(gap, 0), list.count - 1)
-        if let at = (from..<list.count).first(where: { ranks[$0] >= 0 }) { return list[at].path }
-        if let at = (0..<from).last(where: { ranks[$0] >= 0 }) { return list[at].path }
-        return nil
+        guard let gap, !list.isEmpty else { return list.first?.path }
+        return list[min(max(gap, 0), list.count - 1)].path
     }
 
-    /// The files among `paths`, in the list's order.
-    func files(among paths: [String], in content: ContentPaneController) -> [String] {
-        placedFiles(among: paths, in: content).map(\.path)
+    /// The items among `paths`, in the list's order.
+    func items(among paths: [String], in content: ContentPaneController) -> [String] {
+        placedItems(among: paths, in: content).map(\.path)
     }
 
-    /// The files among `paths` with their places in the list, in the list's order: what a step finds its place in by
-    /// the place of the file it is on (`index(ofPlace:in:)`), never comparing paths one by one, as a selection may hold
-    /// thousands.
-    func placedFiles(among paths: [String], in content: ContentPaneController) -> [(path: String, place: Int)] {
+    /// The items among `paths` with their places in the list, in the list's order: what a step finds its place in by
+    /// the place of the item it is on (`index(ofPlace:in:)`), never comparing paths one by one, as a selection may
+    /// hold thousands.
+    func placedItems(among paths: [String], in content: ContentPaneController) -> [(path: String, place: Int)] {
         paths.compactMap { path in content.position(of: path).map { (path: path, place: $0) } }
-            .filter { fileRank(at: $0.place) != nil }
             .sorted { $0.place < $1.place }
     }
 
@@ -1177,7 +1148,9 @@ final class ViewerStrip {
 
     /// The pictures among `paths` with their places, in the list's order.
     func placedPictures(among paths: [String], in content: ContentPaneController) -> [(path: String, place: Int)] {
-        placedFiles(among: paths, in: content).filter { PictureReader.isPicture(path: $0.path) }
+        placedItems(among: paths, in: content).filter {
+            fileRank(at: $0.place) != nil && PictureReader.isPicture(path: $0.path)
+        }
     }
 
     /// Where the item at `place` is among `placed`, in the list's order: found by halving, nil for none.

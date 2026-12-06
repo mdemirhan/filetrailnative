@@ -34,7 +34,7 @@ final class ViewerHeaderView: NSView {
         var zoomPresets: [ShortcutCommandID: Bool]?
         /// Find… is in the menu: for the text, and for a PDF.
         var canFind = false
-        /// The keys chosen in Settings → Shortcuts for Save, Next File, Previous File and the zoom, as the menu writes
+        /// The keys chosen in Settings → Shortcuts for Save, Next Item, Previous Item and the zoom, as the menu writes
         /// them.
         var keys = Keys()
         /// The picture's tools in the bar: nil for a file that isn't a picture, whose bar stays as it was.
@@ -277,8 +277,8 @@ final class ViewerHeaderView: NSView {
         ratingLabel.setAccessibilityLabel("Rating")
         addSubview(ratingLabel)
 
-        configure(previousButton, symbol: "arrow.left", tip: "Previous File", action: #selector(previous))
-        configure(nextButton, symbol: "arrow.right", tip: "Next File", action: #selector(next))
+        configure(previousButton, symbol: "arrow.left", tip: "Previous Item", action: #selector(previous))
+        configure(nextButton, symbol: "arrow.right", tip: "Next Item", action: #selector(next))
         previousButton.setAccessibilityIdentifier("textViewer.previous")
         nextButton.setAccessibilityIdentifier("textViewer.next")
         configure(closeButton, symbol: "xmark", tip: "Close Viewer", action: #selector(close))
@@ -599,8 +599,8 @@ final class ViewerHeaderView: NSView {
         nextButton.isEnabled = next.position.map { $0.index < $0.count - 1 } ?? false
         positionLabel.isHidden = previousButton.isHidden
         // The keys the buttons have now, chosen in Settings.
-        previousButton.toolTip = Tooltips.format("Previous File", shortcutLabel: next.keys.previous)
-        nextButton.toolTip = Tooltips.format("Next File", shortcutLabel: next.keys.next)
+        previousButton.toolTip = Tooltips.format("Previous Item", shortcutLabel: next.keys.previous)
+        nextButton.toolTip = Tooltips.format("Next Item", shortcutLabel: next.keys.next)
         if let position = next.position {
             positionLabel.stringValue =
                 "\(FormatLocale.count(position.index + 1)) of \(FormatLocale.count(position.count))"
@@ -752,8 +752,8 @@ final class ViewerHeaderView: NSView {
         bar.separate()
         let atLast = state.position.map { $0.index >= $0.count - 1 } ?? true
         let atFirst = state.position.map { $0.index <= 0 } ?? true
-        bar.add("Next File", .next, key: state.keys.next, enabled: !atLast)
-        bar.add("Previous File", .previous, key: state.keys.previous, enabled: !atFirst)
+        bar.add("Next Item", .next, key: state.keys.next, enabled: !atLast)
+        bar.add("Previous Item", .previous, key: state.keys.previous, enabled: !atFirst)
         if state.canFind {
             bar.separate()
             bar.add("Find…", .find, key: "⌘F")
@@ -1248,7 +1248,7 @@ final class ViewerConflictBar: NSView {
 /// What the viewer shows in place of a file: no file in the folder, a file too large, one that can't be read.
 final class ViewerMessageView: NSView {
     enum Kind {
-        /// The Viewer view on a folder with no file in it, folders alone.
+        /// The Viewer view on a folder with nothing in it.
         case noFiles
         /// The Viewer view with nothing selected, as every view shows nothing selected (the owner, 2026-12-05).
         case noSelection
@@ -1296,11 +1296,11 @@ final class ViewerMessageView: NSView {
         case .noFiles:
             icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
             title.stringValue = "No Files Here"
-            detail.stringValue = "Open a folder in the strip below to see its files."
+            detail.stringValue = "This folder is empty."
         case .noSelection:
             icon.image = NSImage(systemSymbolName: "square.dashed", accessibilityDescription: nil)
             title.stringValue = "No Selection"
-            detail.stringValue = "Choose an item in the strip, or press → for the first file and ← for the last."
+            detail.stringValue = "Choose an item in the strip, or press → for the first item and ← for the last."
         case .tooLarge(let name, let size):
             icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
             title.stringValue = "“\(name)” is too large to view here"

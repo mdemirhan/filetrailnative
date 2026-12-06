@@ -65,7 +65,7 @@ extension MainWindowController {
         var paths: [String]
         /// The pane whose items they are: the active pane.
         weak var pane: BrowserPane?
-        /// The Viewer view's viewer, which steps to the next file.
+        /// The Viewer view's viewer, which steps to the next item.
         weak var viewer: TextViewerController?
         /// How many times that viewer had been put away when the key was pressed: once more, and it is another Viewer
         /// view's.
@@ -73,7 +73,7 @@ extension MainWindowController {
         /// The item after the last one tagged in the list as it showed them, and the one before the first.
         var after: String?
         var before: String?
-        /// The key was pressed in the Viewer view: the next file is shown when the viewer's setting says so.
+        /// The key was pressed in the Viewer view: the next item is shown when the viewer's setting says so.
         var inViewer = false
     }
 
@@ -94,7 +94,7 @@ extension MainWindowController {
             guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
                 return nil
             }
-            let neighbors = Self.neighbors(of: paths, in: viewerStrip(of: activePane).files)
+            let neighbors = Self.neighbors(of: paths, in: viewerStrip(of: activePane).items)
             return TagKeyTarget(
                 paths: paths, pane: activePane, viewer: viewer, viewerPutAway: viewer.timesPutAway,
                 after: neighbors.after, before: neighbors.before, inViewer: paths.count == 1)

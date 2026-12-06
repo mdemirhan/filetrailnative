@@ -139,7 +139,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.selection.paths == [real(harness, "b.json")])
         }
 
-        // Under a filter, typed or pinned, Next File steps only through the files it shows, and the filter stays:
+        // Under a filter, typed or pinned, Next Item steps only through the files it shows, and the filter stays:
         // stepping to a file it hid would select that file, which takes the filter away.
         @Test func nextFileStepsOnlyThroughWhatTheFilterShowsAndKeepsIt() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -1540,7 +1540,7 @@ extension ExplorerWindowlessTests {
             #expect(field.isEnabled)
         }
 
-        // Save File, Next File and Previous File are the viewer's keys as Settings → Shortcuts has them.
+        // Save File, Next Item and Previous Item are the viewer's keys as Settings → Shortcuts has them.
         @Test func theViewersKeysAreTheOnesChosenInSettings() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1567,7 +1567,7 @@ extension ExplorerWindowlessTests {
                 return window.performKeyEquivalent(with: event)
             }
 
-            // The key it had before is no longer Next File; the one chosen is.
+            // The key it had before is no longer Next Item; the one chosen is.
             _ = try press("]", 30, [.command, .option])
             #expect(viewer.path == a)
             #expect(try press("n", 45, [.command, .option]))
@@ -1647,8 +1647,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(pane)
             #expect(viewer.textHasKeyboard)
-            #expect(identified("textViewer.next", in: viewer.view).first?.toolTip == "Next File (→)")
-            #expect(identified("textViewer.previous", in: viewer.view).first?.toolTip == "Previous File (←)")
+            #expect(identified("textViewer.next", in: viewer.view).first?.toolTip == "Next Item (→)")
+            #expect(identified("textViewer.previous", in: viewer.view).first?.toolTip == "Previous Item (←)")
 
             try arrow(right: true)
             #expect(await waitUntil { viewer.path == b && viewer.isText }, "\(shown(viewer))")

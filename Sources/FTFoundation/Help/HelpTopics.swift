@@ -1198,14 +1198,14 @@ extension HelpContent {
             "Show the selected file in the Viewer, over a strip of the folder"),
         HelpShortcutItem(group: .reading, .command(.saveViewerFile), "Save the file the viewer shows, in its pane"),
         HelpShortcutItem(
-            group: .reading, .command(.nextViewerFile), "Select the next file of the folder, in the Viewer"),
+            group: .reading, .command(.nextViewerFile), "Select the next item of the folder, in the Viewer"),
         HelpShortcutItem(
             group: .reading, .command(.previousViewerFile),
-            "Select the previous file of the folder, in the Viewer"),
+            "Select the previous item of the folder, in the Viewer"),
         HelpShortcutItem(
-            group: .reading, .command(.firstViewerFile), "Select the first file of the folder, in the Viewer"),
+            group: .reading, .command(.firstViewerFile), "Select the first item of the folder, in the Viewer"),
         HelpShortcutItem(
-            group: .reading, .command(.lastViewerFile), "Select the last file of the folder, in the Viewer"),
+            group: .reading, .command(.lastViewerFile), "Select the last item of the folder, in the Viewer"),
         HelpShortcutItem(
             group: .reading, .command(.closeViewer), "Leave the Viewer for the view the pane was in before"),
         HelpShortcutItem(

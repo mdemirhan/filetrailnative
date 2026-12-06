@@ -2,7 +2,7 @@
 import Foundation
 
 /// The files the viewer makes ready ahead of a step: the one after and the one before the file shown, the way it was
-/// last stepped first, going round the folder's end as Next and Previous File do.
+/// last stepped first, going round the folder's end as Next and Previous Item do.
 public enum PictureNeighbours {
     /// The places among `count` files to make ready around `index`: `ahead` of it in the direction the last step went
     /// (`forward`: to the next file), nearest first, then `behind` it, nearest first, going round at the ends. None of

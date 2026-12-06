@@ -135,7 +135,9 @@ extension ExplorerWindowlessTests {
             var seen: [String] = []
             for (index, name) in files.enumerated() {
                 #expect(await waitUntil { showsAsItShould(viewer, name) }, "\(name) shows \(viewer.fileName ?? "")")
-                #expect(viewer.position.map { $0.index == index && $0.count == files.count } == true)
+                // Its place among every item, the folders listed first too.
+                let place = pane.content.position(of: real(harness, name))
+                #expect(viewer.position.map { $0.index == place && $0.count == pane.content.entries.count } == true)
                 seen.append(viewer.fileName ?? "")
                 if index < files.count - 1 { #expect(tab.stepFile(by: 1, beeps: false)) }
             }

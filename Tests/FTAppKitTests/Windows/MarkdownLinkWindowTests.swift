@@ -107,7 +107,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.shownViewMode == .viewer)
         }
 
-        // Another file starts at its top, by a link or by Next File, wherever the Preview of the one before was
+        // Another file starts at its top, by a link or by Next Item, wherever the Preview of the one before was
         // scrolled to.
         @Test func anotherFileShownStartsAtItsTop() async throws {
             let harness = try ExplorerHarness.windowless()

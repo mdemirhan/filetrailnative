@@ -92,7 +92,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onClose: () -> Void = {}
     var onPrevious: () -> Void = {}
     var onNext: () -> Void = {}
-    /// First File (false) or Last File (true).
+    /// First Item (false) or Last Item (true).
     var onStepToEnd: (_ last: Bool) -> Void = { _ in }
     /// Follow turned on or off, with two panes.
     var onFollowChange: (Bool) -> Void = { _ in }
@@ -134,8 +134,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A link clicked in Markdown's Preview to a file or a folder, a web page or an email address: the window's to
     /// open. One to a heading of the file shown is the viewer's own.
     var onLink: (MarkdownLink) -> Void = { _ in }
-    /// The command of the app's own keys a key press is, if any: the page keys move the text; Save, Next File and
-    /// Previous File are the viewer's.
+    /// The command of the app's own keys a key press is, if any: the page keys move the text; Save, Next Item and
+    /// Previous Item are the viewer's.
     var commandForKey: (NSEvent) -> ShortcutCommandID? = { _ in nil }
     /// A command's key as Settings → Shortcuts has it, written as the menus write it ("⌘S"), for the ⋯ menu.
     var keyLabel: (ShortcutCommandID) -> String? = { ShortcutDisplay.defaults.label($0) }
@@ -1119,19 +1119,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// file shown (a link followed once the disk says where it goes) checks it is still the one.
     var showingNumber: Int { loadNumber }
 
-    /// Nothing is selected in the Viewer view: it says so, or that the folder has no file where it has none (the owner,
-    /// 2026-12-05). Said once, not again at each change while nothing is selected. Edits not saved are the caller's to
-    /// ask about first.
-    func showNothingSelected(folderHasFiles: Bool) {
-        guard !showsNothing || nothingSaysNoSelection != folderHasFiles || path != nil else { return }
+    /// Nothing is selected in the Viewer view: it says so, or that the folder has nothing in it where it has nothing
+    /// (the owner, 2026-12-05). Said once, not again at each change while nothing is selected. Edits not saved are the
+    /// caller's to ask about first.
+    func showNothingSelected(folderHasItems: Bool) {
+        guard !showsNothing || nothingSaysNoSelection != folderHasItems || path != nil else { return }
         // Compare has nothing left to compare: it ends, not left on behind the message.
         if isComparing { endCompareQuietly() }
         leaveSeveral()
         forgetFileShown()
         path = nil
-        showMessage(folderHasFiles ? .noSelection : .noFiles)
+        showMessage(folderHasItems ? .noSelection : .noFiles)
         showsNothing = true
-        nothingSaysNoSelection = folderHasFiles
+        nothingSaysNoSelection = folderHasItems
         refreshChrome()
     }
 
@@ -1762,7 +1762,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// A key pressed while the keyboard is in the viewer, before the view with it sees the key: the picture's tools'
-    /// letters, Next File and Previous File (← and →) for every kind of file, and the file's own sideways movement
+    /// letters, Next Item and Previous Item (← and →) for every kind of file, and the file's own sideways movement
     /// (⌥← and ⌥→); text being edited and the find bar keep the keys they type and move the caret with. With the
     /// keyboard in a PDF, a picture, a movie or Quick Look's preview, the app's page and half-page keys move the
     /// pages, ↑ and ↓ step a presentation's slides, Space plays and pauses a movie, Tab goes on to the next pane and Esc
@@ -1786,11 +1786,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if !self.zoom(zoom) { NSSound.beep() }
             return true
         }
-        // ⇧→ and ⇧←: the selection grows or shrinks by one file at each press, held down too, as ← and → step, the
+        // ⇧→ and ⇧←: the selection grows or shrinks by one item at each press, held down too, as ← and → step, the
         // items shown with it; at an end the key beeps. Over text being edited they go on to the text.
         if let command, Self.extendSelectionCommands.contains(command) {
             guard hasKeyboard, !keyStaysWithText(event), pictureCommandApplies(command) else { return false }
-            runPictureCommand(command)
+            if !runPictureCommand(command), !event.isARepeat { NSSound.beep() }
             return true
         }
         // The picture's tools, for every file: a tool that doesn't apply beeps.
@@ -1804,7 +1804,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             if !event.isARepeat, !runBarCommand(command) { NSSound.beep() }
             return true
         }
-        // Next File and Previous File, ← and →, from whatever shows the file: before a movie or Quick Look's preview
+        // Next Item and Previous Item, ← and →, from whatever shows the file: before a movie or Quick Look's preview
         // can take the key for something else.
         if let step = fileStep(command, event), hasKeyboard {
             step()
@@ -1834,7 +1834,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             onTab()
             return true
         case .forward where flags.isEmpty, .back where flags.isEmpty:
-            // Where ← and → aren't Next and Previous File (Settings gave those other keys), they step a PDF's page or
+            // Where ← and → aren't Next and Previous Item (Settings gave those other keys), they step a PDF's page or
             // a document's slide, and move what is wider than the pane sideways.
             let forward = Self.pageStep(event) == .forward
             switch shownBody {
@@ -1909,7 +1909,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerZoom200,
     ]
 
-    /// Whether one of `barCommands` would act now: First File and Last File, Read or Edit for
+    /// Whether one of `barCommands` would act now: First Item and Last Item, Read or Edit for
     /// text, Follow where the bar has it, the zooms where they change what shows.
     func barCommandApplies(_ command: ShortcutCommandID) -> Bool {
         switch command {
@@ -2001,7 +2001,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// Next File or Previous File, if `command` is one of them and the key is the viewer's now: a
+    /// Next Item or Previous Item, if `command` is one of them and the key is the viewer's now: a
     /// key text uses for itself (← and → move the caret) stays with text being edited, the file's in Edit or the find
     /// bar's. Not while several show, whose arrows move the lead (`severalKey`): the key goes on to it.
     private func fileStep(_ command: ShortcutCommandID?, _ event: NSEvent) -> (() -> Void)? {
@@ -2015,7 +2015,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return keyStaysWithText(event) ? nil : step
     }
 
-    /// ⌘S, ⌘F, Next File and Previous File, while the keyboard is in the viewer. Save File's
+    /// ⌘S, ⌘F, Next Item and Previous Item, while the keyboard is in the viewer. Save File's
     /// key, which may be a letter on its own, stays with text being edited that types it, as every viewer command's
     /// does. With nothing to save it does nothing in Edit, as an editor's Save does, and beeps in Read.
     private func handleKey(_ event: NSEvent) -> Bool {

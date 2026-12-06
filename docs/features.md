@@ -274,7 +274,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   It works over search results too.
 - **A quick look with `Space`**: `Space` (Open in Viewer), and Return or a double-click set to Show in Viewer, show the selection in the Viewer without changing the pane's or the folder's view, and `Esc` goes back to the view you were in.
   Quick Look stays on `⌘Y` (or give `Space` to Quick Look in Settings → Shortcuts).
-- **Selecting is looking**: `→` and `←` select the next and previous file, of any kind, folders passed over; `⇧→` and `⇧←` extend the selection; with several selected, they show together and the arrows move among them ("3 of 12 selected"). With nothing selected the Viewer says so, and `→` shows the first file.
+- **Selecting is looking**: `→` and `←` select the next and previous item, of any kind, folders too, as in every view; `⇧→` and `⇧←` extend the selection, over text being read too; with several selected, they show together and the arrows move among them ("3 of 12 selected"). With nothing selected the Viewer says so, and `→` shows the first item.
   `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before), and Back and Forward go between folders, as in every view.
 - **The filmstrip is the list**: the same items in the same order, after your filters, hidden files and sidecars, the selection ringed.
   Click, `⌘`-click and `⇧`-click select as in a list (a click on one of several selected selects it alone); folders are in it too, and a folder selected shows a card with how many items it holds and Open, which goes inside, staying in the Viewer.

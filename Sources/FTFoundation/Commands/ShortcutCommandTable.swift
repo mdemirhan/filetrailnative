@@ -837,13 +837,13 @@ extension ShortcutCommands {
         // are theirs only there (`ShortcutCommands.isViewerOnlyKey`), and text being edited keeps them.
         ShortcutCommandDefinition(id: .saveViewerFile, label: "Save File", group: .viewer, defaults: ["Cmd+S"]),
         ShortcutCommandDefinition(
-            id: .nextViewerFile, label: "Next File", group: .viewer, defaults: ["Right", "Cmd+Option+]"]),
+            id: .nextViewerFile, label: "Next Item", group: .viewer, defaults: ["Right", "Cmd+Option+]"]),
         ShortcutCommandDefinition(
-            id: .previousViewerFile, label: "Previous File", group: .viewer, defaults: ["Left", "Cmd+Option+["]),
+            id: .previousViewerFile, label: "Previous Item", group: .viewer, defaults: ["Left", "Cmd+Option+["]),
         // What the viewer's bar does with a click, and Esc, for a key of one's own: none to begin with (the owner,
         // 2026-12-04). Esc still closes the viewer whatever Close Viewer is given.
-        ShortcutCommandDefinition(id: .firstViewerFile, label: "First File", group: .viewer, defaults: []),
-        ShortcutCommandDefinition(id: .lastViewerFile, label: "Last File", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .firstViewerFile, label: "First Item", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .lastViewerFile, label: "Last Item", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .closeViewer, label: "Close Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerEditing, label: "Read or Edit", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerFollow, label: "Follow", group: .viewer, defaults: []),

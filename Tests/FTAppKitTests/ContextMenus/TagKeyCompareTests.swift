@@ -58,9 +58,9 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         let bar = pane.content.contentShell.pathBarRow
         #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
         #expect(await waitUntil { bar.fileStatus?.hasPrefix("400 × 300") == true }, "\(bar.fileStatus ?? "none")")
-        // The palette's Next File and Previous File are on where a step would go: the first file has none before it.
+        // The palette's Next Item and Previous Item are on where a step would go: before the first file, a folder.
         #expect(tab.paletteKeyCommandCanRun(.nextViewerFile) == true)
-        #expect(tab.paletteKeyCommandCanRun(.previousViewerFile) == false)
+        #expect(tab.paletteKeyCommandCanRun(.previousViewerFile) == true)
         tab.perform(.compare)
         let candidate = viewer.pictures.candidate.imageView
         #expect(

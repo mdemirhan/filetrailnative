@@ -188,12 +188,12 @@
           {
             "group": "reading",
             "shortcut": "Right",
-            "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+            "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
           },
           {
             "group": "reading",
             "shortcut": "Left",
-            "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+            "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
           },
           {
             "group": "photos",
@@ -1018,12 +1018,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -1640,12 +1640,12 @@
           {
             "group": "reading",
             "shortcut": "Right",
-            "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+            "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
           },
           {
             "group": "reading",
             "shortcut": "Left",
-            "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+            "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
           },
           {
             "group": "photos",
@@ -2458,12 +2458,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -3458,12 +3458,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -4495,12 +4495,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -5512,12 +5512,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -6584,12 +6584,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 }
               ],
               "topic": "reading",
@@ -7526,12 +7526,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -8555,12 +8555,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -9611,12 +9611,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -10615,12 +10615,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -11678,12 +11678,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -12724,12 +12724,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -13774,12 +13774,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -14815,12 +14815,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -15813,12 +15813,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",
@@ -16924,12 +16924,12 @@
                 {
                   "group": "reading",
                   "shortcut": "Right",
-                  "description": "Select the next file of the folder, in the Viewer (Cmd+Option+] also works)"
+                  "description": "Select the next item of the folder, in the Viewer (Cmd+Option+] also works)"
                 },
                 {
                   "group": "reading",
                   "shortcut": "Left",
-                  "description": "Select the previous file of the folder, in the Viewer (Cmd+Option+[ also works)"
+                  "description": "Select the previous item of the folder, in the Viewer (Cmd+Option+[ also works)"
                 },
                 {
                   "group": "reading",

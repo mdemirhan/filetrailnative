@@ -812,9 +812,10 @@ extension ExplorerWindowlessTests {
 
         // MARK: What goes on around them
 
-        // Every file moved to the Trash, folders left: nothing is selected, and the Viewer says so, the items gone no
-        // longer on screen.
-        @Test func noFileLeftSaysNothingIsSelected() async throws {
+        // Every file moved to the Trash, folders left: the folder before them is selected, as the item that takes
+        // their place is (2026-12-06; before, nothing, folders being passed over), its card shown and the items gone
+        // no longer on screen.
+        @Test func noFileLeftSelectsTheFolderBefore() async throws {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()
             let writes = try harness.writeOperations()
@@ -824,8 +825,10 @@ extension ExplorerWindowlessTests {
             let viewer = try await show(files, in: tab)
             tab.perform(.trashSelection)
             #expect(await waitUntil { files.allSatisfy { !FileManager.default.fileExists(atPath: $0) } })
-            #expect(await waitUntil { !tab.isWriteLocked && selected(tab).isEmpty })
-            #expect(await waitUntil { viewer.showsNothing && !viewer.showsSeveral })
+            #expect(await waitUntil { !tab.isWriteLocked && selected(tab).count == 1 })
+            let folder = try #require(selected(tab).first)
+            #expect(tab.activePane.content.listedEntry(at: folder)?.isDirectoryLike == true, "\(folder)")
+            #expect(await waitUntil { viewer.shownCard == .folder && !viewer.showsSeveral })
             #expect(viewer.pictures.pathsShown.isEmpty)
             tab.perform(.undo)
             #expect(await waitUntil { files.allSatisfy { FileManager.default.fileExists(atPath: $0) } })

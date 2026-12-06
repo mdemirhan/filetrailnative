@@ -577,16 +577,12 @@ extension MainWindowController {
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
             return self.extendViewerSelection(forward: forward, in: pane)
         }
-        // Over a picture, Compare's or several shown, a card (a folder's, an app's) and nothing selected: over text or a
-        // PDF ⇧→ and ⇧← are theirs, extending a selection of text, and a movie's and a document's are their own.
+        // Over every kind of item, as ← and → step: text being read and a PDF too. Text being edited and the find bar
+        // keep the keys, which select in them (`keyStaysWithText`). Nothing selected, one item is enough to begin.
         viewer.canExtendSelection = { [weak self, weak pane, weak viewer] in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return false }
-            let files = self.viewerStrip(of: pane).fileCount
-            // A folder's card isn't one of the files, nor is nothing selected: one file is enough to extend to.
-            if viewer.shownCard == .folder || viewer.path == nil { return files > 0 }
-            guard viewer.shownCard != nil || viewer.shownBodyIsPicture || viewer.showsSeveral || viewer.isComparing
-            else { return false }
-            return files > 1
+            let items = self.viewerStrip(of: pane).count
+            return viewer.path == nil && viewer.shownCard != .folder ? items > 0 : items > 1
         }
         viewer.onCompareMove = { [weak self, weak pane, weak viewer] move in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
