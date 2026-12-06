@@ -456,7 +456,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         body.addSubview(pictures.stage)
         body.addSubview(quickLook)
         quickLook.isHidden = true
-        body.onMenu = { [weak self] event in self?.fileContextMenu(at: event.locationInWindow) }
+        // Inside Select Area's area, Copy Area leads the menu, as the text's items lead it over text.
+        body.onMenu = { [weak self] event in
+            self?.fileContextMenu(
+                adding: self?.pictures.areaMenu(atWindowPoint: event.locationInWindow), at: event.locationInWindow)
+        }
         quickLook.pageFind.onFindChange = { [weak self] in self?.findChanged() }
         quickLook.textFind.onFindChange = { [weak self] in self?.findChanged() }
         previewFind.onFindChange = { [weak self] in self?.findChanged() }
@@ -569,14 +573,17 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read or
-    /// a PDF with some of it selected, in a picture with some of its text selected (Live Text), or in Quick Look's
+    /// a PDF with some of it selected, in a picture with an area drawn on it (Select Area) or some of its text
+    /// selected (Live Text), or in Quick Look's
     /// preview, which copies what its document has selected. Over a picture with none of its text selected, a movie or
     /// a sound, and text or a PDF with nothing selected, Copy copies the file, as Cut does; Copy Image copies a
     /// picture's pixels.
     var copiesWhatIsSelected: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
         if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
-        if responder.isDescendant(of: pictures.stage), pictures.hasTextSelected { return true }
+        if responder.isDescendant(of: pictures.stage), pictures.hasAreaSelected || pictures.hasTextSelected {
+            return true
+        }
         if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
             return pdfView.currentSelection?.string?.isEmpty == false
         }
@@ -936,13 +943,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Esc. With the keyboard in the source's find bar it closes the bar only; with text selected in the picture (Live
-    /// Text) it clears the selection only. In Edit it goes to Read, keeping the keyboard; in Compare it ends Compare.
+    /// Text) or an area drawn on it (Select Area) it clears the selection or the area only. In Edit it goes to Read, keeping the keyboard; in Compare it ends Compare.
     /// Otherwise, one item shown or several, it leaves the Viewer view for the view before it, the selection kept:
     /// several shown are no level of their own (the owner, 2026-12-05).
     private func cancel() -> Bool {
         if closeTextFind() { return true }
-        // Text selected in the picture (Live Text): cleared first, and that is all.
-        if shownBody == .image, pictures.clearTextSelection() { return true }
+        // Text selected in the picture (Live Text), or an area drawn on it (Select Area): cleared first, and that is
+        // all.
+        if shownBody == .image, pictures.clearTextSelection() || pictures.clearArea() { return true }
         if pictures.isComparing {
             endCompare()
         } else if isEditing {
@@ -1888,8 +1896,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
         .viewerHistogram,
         .viewerExposureWarnings,
-        .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerLiveText,
-        .viewerCopyPictureText, .viewerNavigator, .viewerCompare, .viewerMakeSelect, .viewerSwapCompare,
+        .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerZoomTool,
+        .viewerSelectArea, .viewerLiveText, .viewerCopyPictureText, .viewerNavigator, .viewerCompare, .viewerMakeSelect,
+        .viewerSwapCompare,
         .viewerSyncPictures, .viewerExtendSelectionRight, .viewerExtendSelectionLeft, .viewerFilmstrip,
         .viewerRotateRight,
         .viewerRotateLeft,

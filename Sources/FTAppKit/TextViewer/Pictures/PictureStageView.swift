@@ -10,6 +10,8 @@ final class PicturePanel: NSView {
     let marks = PictureMarksView()
     /// Live Text's text found in the picture, over it and its marks, under the panels drawn over its corners.
     let text = PictureTextView()
+    /// Select Area's area on the picture, over its text and marks, under the panels drawn over its corners.
+    let area = PictureAreaView()
     let scores = PictureScoresView()
     let histogram = PictureHistogramView()
     let info = PictureInfoView()
@@ -34,11 +36,12 @@ final class PicturePanel: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [imageView, marks, text, info, histogram, scores, navigator, caption, overlay] as [NSView] {
+        for view in [imageView, marks, text, area, info, histogram, scores, navigator, caption, overlay] as [NSView] {
             addSubview(view)
         }
         marks.picture = imageView
         text.picture = imageView
+        area.picture = imageView
         scores.isHidden = true
         overlay.isHidden = true
         histogram.isHidden = true
@@ -69,6 +72,7 @@ final class PicturePanel: NSView {
             : NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - captionBelow))
         marks.frame = imageView.frame
         text.frame = imageView.frame
+        area.frame = imageView.frame
         info.frame = bounds
         overlay.frame = bounds
         placeOverlay()
@@ -85,6 +89,7 @@ final class PicturePanel: NSView {
     func pictureMoved() {
         marks.pictureMoved()
         text.pictureMoved()
+        area.pictureMoved()
         if scores.isLine { placeScores() }
     }
 

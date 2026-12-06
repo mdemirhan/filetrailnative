@@ -388,9 +388,12 @@
                     path.hasPrefix("/") ? path : "\(sidebar.model.homePath)/\(path)", part: part, count: count,
                     more: more, still: still, sidebar: sidebar,
                     window: window)
-            case .picture(let action, let at, let to, let count, let item):
+            case .picture(let action, let at, let to, let count, let item, let modifiers, let milliseconds, let ofShown):
                 guard let viewer = currentController?.activePane.viewer else { return Outcome(.failed, "no viewer") }
-                return await picture(action, at: at, to: to, count: count, item: item, viewer: viewer, window: window)
+                guard let flags = KeyEvents.modifiers(modifiers) else { return Outcome(.failed, "unknown modifier") }
+                return await picture(
+                    action, at: at, to: to, count: count, item: item, modifiers: flags, milliseconds: milliseconds,
+                    ofShown: ofShown, viewer: viewer, window: window)
             case .viewerOpening(let name, let milliseconds):
                 guard let controller = currentController else { return Outcome(.failed, "no explorer window") }
                 return await ViewerOpeningProbe.run(

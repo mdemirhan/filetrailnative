@@ -1334,9 +1334,10 @@ extension ExplorerWindowlessTests {
             let liveText = PictureTextReader.isSupported ? ["Live Text", "Copy Text in Picture"] : []
             #expect(
                 picture == [
-                    "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture",
+                    "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
+                    "Embedded JPEG", "Zoom Tool", "Select Area",
                 ] + liveText + [
-                    "Navigator", "Embedded JPEG", "Focus Point", "Zoom to Focus Point", "Scores", "Compare",
+                    "Focus Point", "Zoom to Focus Point", "Scores", "Compare",
                     "Make Select", "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
                     "Rotate Left", "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
@@ -2323,7 +2324,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.pictureCommandApplies(.viewerLiveText))
             #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
             try press("t", 17, in: tab)
-            #expect(viewer.settings.pictureTools.liveText)
+            #expect(viewer.settings.pictureTools.pointer == .liveText)
             #expect(await waitUntil { slot.pictureText != nil })
             let text = try #require(slot.pictureText)
             #expect(text.contains("HARBOR STREET MARKET") && text.contains("OPEN EVERY SATURDAY"))
@@ -2576,7 +2577,7 @@ extension ExplorerWindowlessTests {
             window.makeFirstResponder(overlay)
             #expect(viewer.keyboardInPictureText)
             try press("t", 17, in: tab)
-            #expect(!viewer.settings.pictureTools.liveText && text.isHidden)
+            #expect(viewer.settings.pictureTools.pointer != .liveText && text.isHidden)
             #expect(window.firstResponder === slot.imageView.keyboardView)
             // On again, in the text again, and a step to the next file: the keyboard stays the viewer's.
             try press("t", 17, in: tab)
@@ -2798,9 +2799,9 @@ extension ExplorerWindowlessTests {
             let viewer = try open(real(harness, "a.gif"), in: tab)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
-            tab.updatePreferences { $0.textViewerSettings.pictureTools.liveText = true }
+            tab.updatePreferences { $0.textViewerSettings.pictureTools.pointer = .liveText }
             var settings = viewer.settings
-            settings.pictureTools.liveText = true
+            settings.pictureTools.pointer = .liveText
             viewer.settings = settings
             #expect(slot.isAnimated && !slot.showsLiveText)
             #expect(!viewer.pictureCommandApplies(.viewerLiveText))

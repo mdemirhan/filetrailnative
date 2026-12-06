@@ -43,14 +43,14 @@ extension TextViewerController {
         return pictures.applies(command, canCompare: command == .viewerCompare && canCompare())
     }
 
-    /// Runs a picture tool's command: Z, ⇧Z, ⇧A, J, H, E, ⌃P, A, Q, I, T, C, L, R and ⇧R, ⇧→ and ⇧←, the navigator,
-    /// the filmstrip and Copy Text in Picture. False when it doesn't apply now, for the key to beep.
+    /// Runs a picture tool's command: Z, ⇧Z, ⇧A, J, H, E, ⌃P, A, Q, I, M, T, C, L, R and ⇧R, ⇧→ and ⇧←, the Zoom
+    /// tool, the navigator, the filmstrip and Copy Text in Picture. False when it doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
         switch command {
         case .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores,
-            .viewerInfo, .viewerLiveText, .viewerFilmstrip, .viewerSyncPictures:
+            .viewerInfo, .viewerZoomTool, .viewerSelectArea, .viewerLiveText, .viewerFilmstrip, .viewerSyncPictures:
             guard let tool = PictureTool.allCases.first(where: { $0.command == command }) else { return false }
             var next = settings
             next.pictureTools[tool].toggle()
@@ -196,7 +196,7 @@ extension TextViewerController {
         }
         return ViewerHeaderView.PictureBar(
             on: on, enabled: enabled, badge: pictures.badge?.text, rendering: pictures.isRendering,
-            several: pictures.showsSeveral,
+            several: pictures.showsSeveral, alone: !pictures.showsSeveral && !pictures.isComparing,
             liveText: !pictures.showsSeveral && !pictures.isComparing && PictureTextReader.isSupported)
     }
 

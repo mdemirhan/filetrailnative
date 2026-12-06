@@ -59,11 +59,10 @@ final class FolderViewPopover {
     static let directionWidth = 110.0
     static let leftPopUpWidth = 140.0
     static let leftDirectionWidth = 100.0
-    /// Where a view's lines' names start: under its checkbox's title; and the most lines a view has (the Viewer's and
-    /// a preview view's four), the room for which, as a line with a pop-up measures, the panel keeps whichever view
-    /// shows.
+    /// Where a view's lines' names start: under its checkbox's title; and the most lines a view has (the Viewer's
+    /// five), the room for which, as a line with a pop-up measures, the panel keeps whichever view shows.
     static let lineIndent = 20.0
-    static let mostLines = 4.0
+    static let mostLines = 5.0
     /// Between the View's pop-up and the view the Viewer closes to.
     static let closesToGap = 16.0
 
@@ -884,7 +883,7 @@ final class FolderViewPopover {
     }
 
     /// The Viewer's lines: the background behind its pictures, how its strip shows sidecar files,
-    /// whether a text opens to be read or edited, and the picture tools shown. Follow is how two panes go together,
+    /// whether a text opens to be read or edited, the picture tools shown and the pointer tool. Follow is how two panes go together,
     /// not the folder's: a tab view keeps it.
     private func viewerLines(_ look: ViewerKeeps, pane: BrowserPane, kept: Bool) -> [NSView] {
         let backgrounds = PictureBackground.allCases
@@ -921,10 +920,24 @@ final class FolderViewPopover {
             }
         }
         ViewOptionsControls.show(shown, in: tools)
-        for control in [background, sidecars, editing, tools] { control.isEnabled = kept }
+        let pointers = ViewOptionsControls.pointerTools
+        let pointer = popUp(
+            pointers.map(\.label), selected: pointers.firstIndex(of: shown.pointer) ?? 0, width: Self.popUpWidth
+        ) { [weak pane] index in
+            guard pointers.indices.contains(index) else { return }
+            pane?.setFolderViewValue(.viewer) { keeps in
+                var next = keeps.viewer?.pictureTools ?? shown
+                next.pointer = pointers[index]
+                keeps.viewer?.pictureTools = next
+            }
+        }
+        pointer.setAccessibilityIdentifier("folderViewPopover.pointerTool")
+        pointer.setAccessibilityLabel("Pointer Tool")
+        for control in [background, sidecars, editing, tools, pointer] { control.isEnabled = kept }
         return [
             lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept),
             lineRow("Read or Edit", editing, kept: kept), lineRow("Picture Tools", tools, kept: kept),
+            lineRow("Pointer Tool", pointer, kept: kept),
         ]
     }
 

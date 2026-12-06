@@ -722,8 +722,8 @@ enum FolderViewText {
         return parts.joined(separator: " \u{00B7} ")
     }
 
-    /// The Viewer's: "on Black · sidecars folded · Read · Filmstrip, Info", with Follow where a tab view keeps it
-    /// (`follows`). Three picture tools or more are counted.
+    /// The Viewer's: "on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool", with Follow where a tab view
+    /// keeps it (`follows`). Three picture tools or more are counted; the pointer tool is named where there is one.
     static func viewer(_ keeps: ViewerKeeps, follows: Bool? = nil) -> String {
         var parts = ["on \(keeps.background.title)"]
         if keeps.sidecars == .fold { parts.append("sidecars folded") }
@@ -734,6 +734,7 @@ enum FolderViewText {
             parts.append(
                 on.isEmpty
                     ? "no picture tools" : on.count > 2 ? "\(on.count) picture tools" : on.joined(separator: ", "))
+            if let pointer = tools.pointer.tool { parts.append(pointer.label) }
         }
         return parts.joined(separator: " \u{00B7} ")
     }

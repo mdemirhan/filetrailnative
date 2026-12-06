@@ -160,6 +160,36 @@
             return true
         }
 
+        /// A drag that takes `milliseconds`, a step every frame of a 60 Hz display, each step handled before the next
+        /// is sent, then held a moment at its end before the release: as a hand drags, so what follows the pointer
+        /// over time (a picture moved while the drag is past its edge) is seen.
+        static func drag(
+            from start: NSPoint, to end: NSPoint, in window: NSWindow, modifiers: NSEvent.ModifierFlags,
+            milliseconds: Int
+        ) async -> Bool {
+            guard let down = event(.leftMouseDown, at: start, in: window, modifiers: modifiers),
+                let up = event(.leftMouseUp, at: end, in: window, modifiers: modifiers)
+            else { return false }
+            comeForward(window)
+            movePointer(to: start, in: window)
+            NSApp.sendEvent(down)
+            let steps = max(2, milliseconds / 16)
+            for step in 1...steps {
+                let fraction = Double(step) / Double(steps)
+                let point = NSPoint(
+                    x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction)
+                guard let move = event(.leftMouseDragged, at: point, in: window, modifiers: modifiers) else {
+                    return false
+                }
+                NSApp.sendEvent(move)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            NSApp.sendEvent(up)
+            movePointer(to: end, in: window)
+            return true
+        }
+
         static func drag(
             from start: NSPoint, to end: NSPoint, in window: NSWindow, modifiers: NSEvent.ModifierFlags
         ) async -> Bool {

@@ -321,6 +321,11 @@ enum ViewOptionsControls {
         return pullDown
     }
 
+    /// The Pointer Tool pop-up's choices: every pointer tool, Live Text only on a Mac that reads text in pictures.
+    @MainActor static var pointerTools: [PointerTool] {
+        PointerTool.allCases.filter { $0 != .liveText || PictureTextReader.isSupported }
+    }
+
     /// `pullDown`, made by `pictureToolsPullDown`, shows `shown`: its title, its tooltip and its items' ticks.
     static func show(_ shown: PictureToolsShown, in pullDown: NSPopUpButton) {
         let tools = PictureToolsShown.rows

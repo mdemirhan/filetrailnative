@@ -449,6 +449,15 @@ extension MainWindowController {
                 .success, title: CopyContents.copiedTitle(.text),
                 message: "\(FormatLocale.count(lines)) \(lines == 1 ? "line" : "lines")")
         }
+        // Copy of Select Area's area says what it took, or that it couldn't.
+        viewer.pictures.onCopiedArea = { [weak self] size in
+            if let size {
+                _ = self?.notifications?.toasts.push(
+                    .success, title: CopyContents.copiedAreaTitle, message: CopyContents.copiedAreaMessage(size))
+            } else {
+                _ = self?.notifications?.toasts.push(.info, title: CopyContents.areaNotCopiedTitle, message: nil)
+            }
+        }
         viewer.onClose = { [weak self, weak pane] in
             guard let self, let pane else { return }
             Task { await self.closeViewer(in: pane) }

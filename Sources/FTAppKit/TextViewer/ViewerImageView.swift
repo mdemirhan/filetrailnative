@@ -3,8 +3,8 @@ import FTFoundation
 
 /// A picture the viewer shows, in the middle of the pane: shrunk to fit as it opens and never enlarged, then zoomed in
 /// and out, at its actual size (its pixels as points, as a browser shows it) or fitted to the pane, enlarged if small.
-/// The arrows glide a picture larger than the pane; a click zooms to the zoom last chosen at the point clicked and back, and a drag
-/// moves a picture larger than the pane. It is drawn by layers from pictures made off the main thread: the picture
+/// The arrows glide a picture larger than the pane; a double-click zooms to the zoom last chosen at the point clicked and back
+/// (a single click with the Zoom tool), ⇧ to 100% and back, and a drag moves a picture larger than the pane. It is drawn by layers from pictures made off the main thread: the picture
 /// at the screen's size, a part at its own pixels over it once zoomed past that, and the exposure warnings over both,
 /// all turned together as the picture is rotated for viewing.
 final class ViewerImageView: NSScrollView {
@@ -12,7 +12,7 @@ final class ViewerImageView: NSScrollView {
     var onChange: () -> Void = {}
     /// The scale or the place shown changed, by anything: the navigator and the part at its own pixels follow.
     var onViewChange: () -> Void = {}
-    /// The person changed the scale or the place shown (a click, a drag, a scroll, a pinch, a hold, a key, the
+    /// The person changed the scale or the place shown (a double-click, a drag, a scroll, a pinch, a hold, a key, the
     /// navigator), not a layout or another picture following: what it was just before, what it was as the gesture
     /// began (a zoom comes as several changes, the scale and then the place), and whether ⌥ was held as the gesture
     /// began, which does the other way from Sync Pictures for that gesture. A key never takes ⌥.
@@ -115,11 +115,10 @@ final class ViewerImageView: NSScrollView {
         canvas.onKey = { [weak self] event in self?.key(event) ?? false }
         canvas.onPress = { [weak self] in self?.onPress() }
         canvas.selectedText = { [weak self] in self?.selectedText() }
+        canvas.copiesArea = { [weak self] in self?.copiesArea() ?? false }
         canvas.pasteboard = { [weak self] in self?.pasteboard ?? .general }
-        canvas.onClick = { [weak self] point, inverts in
-            guard let self, self.clickZooms else { return }
-            self.byUser(inverts: inverts) { self.zoomToggle(at: point) }
-        }
+        canvas.onClick = { [weak self] point, press in self?.clicked(at: point, press) }
+        canvas.cursor = { [weak self] in self?.cursor }
         canvas.onDrag = { [weak self] delta, inverts in
             guard let self else { return }
             self.byUser(inverts: inverts) { self.drag(by: delta) }
@@ -150,6 +149,8 @@ final class ViewerImageView: NSScrollView {
     var onPress: () -> Void = {}
     /// The text selected in the picture (Live Text), which Copy takes in place of the picture; nil with none.
     var selectedText: () -> String? = { nil }
+    /// Copy with an area drawn on the picture (Select Area): true where it copies the area.
+    var copiesArea: () -> Bool = { false }
     /// Where Copy puts the picture or its text selected: the clipboard; a test gives its own.
     var pasteboard = NSPasteboard.general
 
@@ -184,6 +185,39 @@ final class ViewerImageView: NSScrollView {
             x: min(one.x, other.x) * size.width, y: min(one.y, other.y) * size.height,
             width: abs(one.x - other.x) * size.width, height: abs(one.y - other.y) * size.height)
         return convert(turned, from: canvas)
+    }
+
+    // MARK: Select Area's pixels
+
+    /// The point of the picture under `point` of `view`, in the pixels of the picture as it shows (turned as it is),
+    /// from its top left: outside the picture where `point` is.
+    func shownPixel(at point: NSPoint, of view: NSView) -> CGPoint {
+        canvas.convert(point, from: view)
+    }
+
+    /// `rect`, in the pixels of the picture as it shows, where it is drawn in `view` now.
+    func rect(ofShownPixels rect: CGRect, in view: NSView) -> NSRect {
+        view.convert(rect, from: canvas)
+    }
+
+    /// `rect`, in the pixels of the picture as it shows, in its upright pixels: where it is in the file's own picture.
+    func uprightPixels(ofShown rect: CGRect) -> CGRect {
+        canvas.uprightRect(of: rect, pixelSize: pixelSize, rotation: rotation)
+    }
+
+    /// A click Select Area's area passes on, at `point` of `view`: a double-click zooms there as on the picture.
+    func areaClicked(at point: NSPoint, of view: NSView, count: Int, inverts: Bool, shift: Bool) {
+        clicked(
+            at: canvas.convert(point, from: view), PictureCanvas.Press(count: count, inverts: inverts, shift: shift))
+    }
+
+    /// Moves the picture by `delta` points on screen, as a drag past the pane's edge does while an area is drawn: the
+    /// person's move, as near as the picture's edges allow; false when it moved not at all.
+    @discardableResult
+    func autoscroll(byScreen delta: CGPoint) -> Bool {
+        let before = contentView.bounds.origin
+        byUser { move(byScreen: delta) }
+        return contentView.bounds.origin != before
     }
 
     /// Shows `picture`, `pixelSize` pixels upright, as it opens, or at `kept`, the zoom the picture before it had; the
@@ -283,7 +317,7 @@ final class ViewerImageView: NSScrollView {
             Self.scales.upperBound)
     }
 
-    /// The zoom last chosen in the pane (the owner, 2026-12-04): what Z, a click, the holds and the faces zoom to.
+    /// The zoom last chosen in the pane (the owner, 2026-12-04): what Z, a double-click, the holds and the faces zoom to.
     /// Nil: none chosen yet, 100%.
     var lastZoom: () -> CGFloat? = { nil }
     /// A zoom chosen by hand, above the picture fitted: ⌘+ and ⌘−, a pinch, Zoom to 50%, 200% or 100%.
@@ -291,7 +325,7 @@ final class ViewerImageView: NSScrollView {
     /// The place last zoomed to in the pane, the middle of what showed as a share of the picture (the owner,
     /// 2026-12-04): where Z zooms with the pointer off the picture. Nil: none yet, the middle.
     var lastPlace: () -> CGPoint? = { nil }
-    /// The picture came to rest zoomed in, at this middle (a Z, a click, a drag, a face), not held.
+    /// The picture came to rest zoomed in, at this middle (a Z, a double-click, a drag, a face), not held.
     var onPlaceRested: (CGPoint) -> Void = { _ in }
 
     /// Zooms to `scale` at `point` of the picture (in its points), or with none at the place last zoomed to in the
@@ -337,10 +371,58 @@ final class ViewerImageView: NSScrollView {
         }
     }
 
-    /// Whether a click zooms, as it does on every picture shown, one alone or several (each also made the lead).
-    var clickZooms = true
+    /// What a press on the picture does (the owner, 2026-12-06): with no tool, Live Text's (away from its text) and
+    /// Select Area's (whose area takes the presses before they reach here), a double-click zooms; with Zoom, a single
+    /// click does, a double-click counting once. Several shown and Compare have Zoom or none.
+    var pointerTool = PointerTool.none {
+        didSet {
+            guard pointerTool != oldValue else { return }
+            cursorZoomsOut = nil
+            canvas.window?.invalidateCursorRects(for: canvas)
+        }
+    }
 
-    /// Z, and a click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
+    /// A click at `point` of the picture, in its points: a double-click zooms (Zoom to Fit or Last Zoom, as Z), with ⇧
+    /// to 100% or fit (as ⌃Z); with the Zoom tool a click does, the second click of a double-click doing nothing more,
+    /// so a double-click zooms once with every tool. The first click of a double-click has done what a click does (the
+    /// keyboard, the lead among several), so nothing waits to see whether a second comes.
+    private func clicked(at point: NSPoint, _ press: PictureCanvas.Press) {
+        guard image != nil, press.count > 0 else { return }
+        let zooms = pointerTool == .zoom ? press.count % 2 == 1 : press.count % 2 == 0
+        guard zooms else { return }
+        byUser(inverts: press.inverts) {
+            if press.shift {
+                actualSizeToggle(at: point)
+            } else {
+                zoomToggle(at: point)
+            }
+        }
+    }
+
+    /// Whether a click with the Zoom tool would fit the picture rather than zoom in, as `toggleZoom` decides.
+    private var clickFits: Bool { fit == .none || abs(scale - zoomTarget) < 0.001 }
+
+    /// The pointer over the picture: with the Zoom tool the system's zoom in, or zoom out where a click would fit; else
+    /// the open hand over a picture larger than the pane, which a drag moves; nil for the arrow.
+    private var cursor: NSCursor? {
+        if pointerTool == .zoom, image != nil { return clickFits ? .zoomOut : .zoomIn }
+        return isLargerThanPane ? .openHand : nil
+    }
+
+    /// What the Zoom tool's pointer showed when its place was last set: told again only when that changes, not at every
+    /// step of a scroll.
+    private var cursorZoomsOut: Bool?
+
+    /// The Zoom tool's pointer follows a zoom made another way (Z, a key, a pinch).
+    private func zoomCursorMayHaveChanged() {
+        guard pointerTool == .zoom, image != nil else { return }
+        let fits = clickFits
+        guard fits != cursorZoomsOut else { return }
+        cursorZoomsOut = fits
+        canvas.window?.invalidateCursorRects(for: canvas)
+    }
+
+    /// Z, and a double-click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
     /// with none, at the place last zoomed to; zoomed, the picture fits the pane again. A picture smaller than the
     /// pane, which opens at 100%, the zoom it would go to, is enlarged to fit it instead, as Z did before the zoom
     /// last chosen: Z always changes what shows. Z again takes it back as it opens, not to a zoom chosen, so the next
@@ -507,6 +589,7 @@ final class ViewerImageView: NSScrollView {
     private func viewChanged() {
         onViewChange()
         settleSoon()
+        zoomCursorMayHaveChanged()
         let now = view
         defer { lastView = now }
         // The person's change: told with how it was just before, so what follows it can tell a move from a zoom. A key's
@@ -721,10 +804,23 @@ private final class PictureCanvas: NSView {
     var onPress: () -> Void = {}
     /// The text selected in the picture, copied in its place.
     var selectedText: () -> String? = { nil }
+    /// Copies Select Area's area where there is one: true where it did.
+    var copiesArea: () -> Bool = { false }
     /// Where Copy puts what it copies.
     var pasteboard: () -> NSPasteboard = { .general }
-    /// A click at a point of the picture; true with ⌥ held as it was pressed.
-    var onClick: (NSPoint, Bool) -> Void = { _, _ in }
+    /// A click: how many in a row (2 for a double-click), and whether ⌥ and ⇧ were held as it was pressed.
+    struct Press {
+        var count: Int
+        /// ⌥: the other way from Sync Pictures, for what the click does.
+        var inverts: Bool
+        /// ⇧: 100% or fit, in place of the zoom last chosen.
+        var shift: Bool
+    }
+
+    /// A click at a point of the picture.
+    var onClick: (NSPoint, Press) -> Void = { _, _ in }
+    /// The pointer over the picture; nil for the arrow.
+    var cursor: () -> NSCursor? = { nil }
     /// A drag moved the picture by a distance; true with ⌥ held as it was pressed.
     var onDrag: (NSSize, Bool) -> Void = { _, _ in }
     var canDrag: () -> Bool = { false }
@@ -734,6 +830,8 @@ private final class PictureCanvas: NSView {
     var onHold: (HoldPhase, Bool) -> Void = { _, _ in }
     /// ⌥ was held as the mouse was pressed: what the click, the drag or the hold it begins does with Sync Pictures.
     private var pressInverts = false
+    /// ⇧ was held as the mouse was pressed: a zoom it makes goes to 100% or fit.
+    private var pressShift = false
 
     /// The mouse held without moving, the pointer moving while held, and let go; points in the window.
     enum HoldPhase {
@@ -908,6 +1006,7 @@ private final class PictureCanvas: NSView {
         onPress()
         pressedAt = event.locationInWindow
         pressInverts = event.modifierFlags.contains(.option)
+        pressShift = event.modifierFlags.contains(.shift)
         dragged = false
         endHold()
         // Held past a click's length without moving, on a picture fitted: zoomed there while held.
@@ -953,7 +1052,9 @@ private final class PictureCanvas: NSView {
         }
         // Let go after a hold: fitted again, and no click.
         guard !wasHeld, pressedAt != nil, !dragged else { return }
-        onClick(convert(event.locationInWindow, from: nil), pressInverts)
+        onClick(
+            convert(event.locationInWindow, from: nil),
+            Press(count: event.clickCount, inverts: pressInverts, shift: pressShift))
     }
 
     /// The hold waited for, or under way, ends: a picture shown zoomed while held fits again.
@@ -971,11 +1072,13 @@ private final class PictureCanvas: NSView {
     }
 
     override func resetCursorRects() {
-        if canDrag() { addCursorRect(visibleRect, cursor: .openHand) }
+        if let cursor = cursor() { addCursorRect(visibleRect, cursor: cursor) }
     }
 
-    /// Copy: the text selected in the picture where there is some, else the picture as it shows.
+    /// Copy: the area drawn on the picture where there is one, the text selected in it where there is some, else the
+    /// picture as it shows.
     @objc func copy(_ sender: Any?) {
+        if copiesArea() { return }
         let pasteboard = pasteboard()
         if let text = selectedText(), !text.isEmpty {
             pasteboard.clearContents()

@@ -738,7 +738,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Zoom the picture",
                             description:
-                                "{viewerZoom} zooms the picture to the zoom you last chose, where you last zoomed, and back to fit. A click zooms there; hold the mouse down for a loupe. {viewerZoomActual} goes to 100%."
+                                "{viewerZoom} zooms the picture to the zoom you last chose, where you last zoomed, and back to fit. A double-click zooms there, Shift-double-click to 100%; hold the mouse down for a loupe. {viewerZoomActual} goes to 100%."
                         ),
                         HelpRow(
                             label: "Faces",
@@ -764,6 +764,11 @@ extension HelpContent {
                         HelpRow(
                             label: "Info",
                             description: "{viewerInfo} shows the camera, lens, exposure and time over the picture."),
+                        HelpRow(
+                            label: "Pointer tools",
+                            description:
+                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area that Copy copies at the picture’s own pixels, and {viewerLiveText} selects the text in the picture."
+                        ),
                         HelpRow(
                             label: "Live Text",
                             description:
@@ -1251,6 +1256,12 @@ extension HelpContent {
         HelpShortcutItem(
             group: .photos, .command(.viewerInfo),
             "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerZoomTool),
+            "Zoom the picture with a single click, as Z does, until turned off"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerSelectArea),
+            "Draw an area on the picture to copy it at the picture’s own pixels"),
         HelpShortcutItem(
             group: .photos, .command(.viewerLiveText),
             "Select and copy the text in the picture shown, and open its links"),

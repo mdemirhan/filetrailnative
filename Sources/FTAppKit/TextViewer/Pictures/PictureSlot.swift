@@ -213,8 +213,13 @@ final class PictureSlot {
             self?.updateNavigator()
             self?.panel.placeOverlay()
             self?.panel.pictureMoved()
-            // Turned: the text is found again as it shows now. Other moves leave it be; the panel places it.
+            // Turned: the text is found again as it shows now, and Select Area's area, drawn on the picture as it
+            // showed, goes. Other moves leave them be; the panel places them.
             if let self, self.imageView.rotation.quarters != self.liveTextTurn { self.updateLiveText() }
+            if let self, self.imageView.rotation.quarters != self.areaTurn {
+                self.areaTurn = self.imageView.rotation.quarters
+                self.panel.area.clear()
+            }
             // Fitted again: the subject zoomed to is outlined no more.
             if let self, self.imageView.fit != .none { self.subjectShown = nil }
             self?.onViewChange()
@@ -277,6 +282,8 @@ final class PictureSlot {
         middle: CGPoint? = nil, again: Bool = false, handed: HandedWhole? = nil
     ) {
         if let old = self.path { loader.stopListening(old, token) }
+        // Another file: Select Area's area was of the one before.
+        if !again { panel.area.clear() }
         token = nil
         shows += 1
         let number = shows
@@ -575,7 +582,8 @@ final class PictureSlot {
             drawn = picture
             drawnShows = shows
             if header.pixelSize != imageView.pixelSize {
-                // Changed on disk to another size: shown anew at the zoom it had.
+                // Changed on disk to another size: shown anew at the zoom it had, without an area of the size before.
+                panel.area.clear()
                 imageView.show(picture, pixelSize: header.pixelSize, kept: imageView.fit, scale: imageView.scale)
             } else {
                 imageView.replace(picture)
@@ -1459,16 +1467,20 @@ final class PictureSlot {
 
     // MARK: Live Text
 
-    /// Live Text can show over this slot's picture: the picture shown alone (`ViewerPictures`), not one of several or
-    /// one of Compare's two.
-    /// Set as Compare or several shown begin and end: the bars hear of it from them, once they are done.
-    var liveTextApplies = false {
-        didSet { if liveTextApplies != oldValue { updateLiveText(tellingBars: false) } }
+    /// The picture is shown alone (`ViewerPictures`), not as one of several or one of Compare's two: Live Text and
+    /// Select Area can show over it. Set as Compare or several shown begin and end: the bars hear of it from them, once
+    /// they are done.
+    var isShownAlone = false {
+        didSet {
+            guard isShownAlone != oldValue else { return }
+            updateLiveText(tellingBars: false)
+            updatePointer()
+        }
     }
     /// Whether Live Text is on for the picture shown: turned on, shown alone, a still picture (an animation's text
     /// would be its first frame's over every frame), on a Mac that reads text in pictures.
     var showsLiveText: Bool {
-        tools.liveText && liveTextApplies && !isAnimated && PictureTextReader.isSupported
+        tools.pointer == .liveText && isShownAlone && !isAnimated && PictureTextReader.isSupported
     }
     /// Whether the picture shown is an animation (a GIF of several frames): Live Text is off for it.
     var isAnimated: Bool { (header?.frames ?? 1) > 1 }
@@ -1602,9 +1614,25 @@ final class PictureSlot {
     @discardableResult
     func clearTextSelection() -> Bool { panel.text.clearSelection() }
 
+    // MARK: The pointer tool
+
+    /// Whether Select Area is on for the picture shown: chosen, the picture shown alone, a still picture drawn.
+    var showsArea: Bool { tools.pointer == .selectArea && isShownAlone && !isAnimated && drawn != nil }
+    /// The turn Select Area's area was drawn at: turned, it goes.
+    private var areaTurn = 0
+
+    /// What a press on the picture does now: the pointer tool chosen, for the picture shown alone; among several and in
+    /// Compare, Zoom or none, as Live Text and Select Area are the picture's shown alone.
+    private func updatePointer() {
+        let tool = tools.pointer
+        imageView.pointerTool = isShownAlone || tool == .zoom ? tool : .none
+        panel.area.isActive = showsArea
+    }
+
     // MARK: The tools
 
     private func toolsChanged() {
+        updatePointer()
         panel.histogram.isHidden = !tools.histogram || drawn == nil
         panel.info.isHidden = !tools.info || drawn == nil
         showFocus()

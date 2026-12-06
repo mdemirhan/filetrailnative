@@ -68,7 +68,7 @@ final class ViewerPictures {
     var onChange: () -> Void = {}
     /// Where the pointer is, in the window: the ✕ of an item shown with others shows on the one under it. A test gives its own.
     var pointer: () -> NSPoint? = { nil }
-    /// The zoom last chosen in the pane, kept by the pane while the app runs (the owner, 2026-12-04): what Z, a click,
+    /// The zoom last chosen in the pane, kept by the pane while the app runs (the owner, 2026-12-04): what Z, a double-click,
     /// the holds and the faces zoom to. Nil: none chosen yet, 100%.
     var lastZoom: () -> CGFloat? = { nil }
     /// A zoom chosen by hand in any of the pictures, for the pane to keep.
@@ -134,9 +134,12 @@ final class ViewerPictures {
         // Live Text: the picture shown alone, its text found tells the bars; a press elsewhere clears a selection of it,
         // and Copy takes the text selected in place of the picture. Nothing in the bars hangs on the selection: Edit ▸
         // Copy asks when its menu opens.
-        main.liveTextApplies = true
+        main.isShownAlone = true
         main.onTextFound = { [weak self] in self?.onChange() }
         main.imageView.onPress = { [weak self] in self?.main.clearTextSelection() }
+        // Select Area: Copy takes the area drawn first; an area coming or going tells the bars and the menus.
+        main.imageView.copiesArea = { [weak self] in self?.copyArea() ?? false }
+        main.panel.area.onPresenceChange = { [weak self] in self?.onChange() }
         main.imageView.selectedText = { [weak self] in
             guard let text = self?.main.panel.text, text.hasSelection else { return nil }
             return text.selectedText
@@ -443,7 +446,7 @@ final class ViewerPictures {
     var showsTogether: Bool { shownTogether.count >= 2 }
 
     /// The scale or the place `slot` shows changed: the walk through the faces starts over once the picture it is
-    /// guided by fits again (Z, a click, Zoom to Fit).
+    /// guided by fits again (Z, a double-click, Zoom to Fit).
     private func viewChanged(of slot: PictureSlot?) {
         guard let slot, slot === faceGuide, slot.imageView.fit != .none else { return }
         faceWalk = nil
@@ -584,7 +587,7 @@ final class ViewerPictures {
     /// together with the differences kept. A walk of the other kind starts over. None in any picture walked: a beep.
     func zoomToSpot(_ kind: SpotKind, by step: Int) {
         guard let guide = faceGuide, guide.drawn != nil else { return faceBeep() }
-        // Fitted again since (Z, a click): the walk starts over. One of the other kind goes on until this one finds a
+        // Fitted again since (Z, a double-click): the walk starts over. One of the other kind goes on until this one finds a
         // spot to go to (`goToSpot`): a ⇧A that finds no focus point leaves a walk through the faces as it was.
         if guide.imageView.fit != .none { faceWalk = nil }
         // Presses made before the spots are found add up: each is a step, however fast they come; those made for
@@ -602,7 +605,7 @@ final class ViewerPictures {
             guard let self, !Task.isCancelled else { return }
             let steps = self.facePresses
             self.facePresses = 0
-            // Fitted again (Z, a click) while the spots were looked for: the fit stands.
+            // Fitted again (Z, a double-click) while the spots were looked for: the fit stands.
             guard self.faceGuide === guide, paths.elementsEqual(shown.map(\.path), by: Self.same), steps != 0,
                 !zoomed || guide.imageView.fit == .none
             else {
@@ -705,6 +708,11 @@ final class ViewerPictures {
         // Several shown: their pictures zoom and turn together, the navigator, the warnings, focus peaking, the focus
         // point and the scores on each, J on every RAW; the histogram and the info are off.
         if command == .viewerSyncPictures { return showsTogether }
+        // The Zoom tool over any picture shown; Select Area over the picture shown alone, a still one drawn.
+        if command == .viewerZoomTool { return showsPicture }
+        if command == .viewerSelectArea {
+            return !showsSeveral && !isComparing && main.drawn != nil && !main.isAnimated
+        }
         // Live Text is the picture's shown alone: never over several or in Compare, and only once it is drawn.
         if command == .viewerLiveText {
             return !showsSeveral && !isComparing && main.drawn != nil && !main.isAnimated
@@ -740,7 +748,7 @@ final class ViewerPictures {
 
     /// Live Text applies to the picture shown alone only: not over several, nor in Compare.
     private func updateLiveTextApplies() {
-        main.liveTextApplies = !isComparing && !showsSeveral
+        main.isShownAlone = !isComparing && !showsSeveral
     }
 
     /// The text Live Text found in the picture shown alone, every line; nil while none shows.
@@ -751,6 +759,65 @@ final class ViewerPictures {
 
     /// Whether text in the picture shown alone is selected: Copy copies it then, not the file.
     var hasTextSelected: Bool { pictureText != nil && main.panel.text.hasSelection }
+
+    // MARK: Select Area
+
+    /// Whether an area is drawn on the picture shown alone: Copy copies it then, not the file.
+    var hasAreaSelected: Bool { !isComparing && !showsSeveral && main.showsArea && main.panel.area.area != nil }
+
+    /// The area drawn on the picture shown goes; true if there was one (Esc's first step).
+    func clearArea() -> Bool { main.panel.area.clear() }
+
+    /// Told what Copy copied of an area: its size in pixels, as the area said it; nil where it couldn't be made.
+    var onCopiedArea: (CGSize?) -> Void = { _ in }
+    /// The area being made for the clipboard, off the main thread.
+    private var areaCopying: Task<Void, Never>?
+
+    /// Copy with an area drawn: the part of the file under it at its own pixels, turned as it shows, as a PNG on the
+    /// clipboard once made; false with no area. The clipboard is left as it was until then, and a copy asked for
+    /// meanwhile takes the place of the one being made.
+    @discardableResult
+    func copyArea() -> Bool {
+        guard hasAreaSelected, let rect = main.panel.area.area, let path = main.path, let header = main.header
+        else { return false }
+        let upright = main.imageView.uprightPixels(ofShown: rect).integral
+        let rotation = main.imageView.rotation
+        let url = DiskPath(path).url(isDirectory: false)
+        let pasteboard = self.pasteboard
+        areaCopying?.cancel()
+        areaCopying = Task { [weak self] in
+            let png = await PictureWork.run {
+                PictureAreaCopy.image(url, header: header, upright: upright, rotation: rotation)
+                    .flatMap(PictureAreaCopy.png)
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.areaCopying = nil
+            guard let png else { return self.onCopiedArea(nil) }
+            pasteboard.clearContents()
+            pasteboard.setData(png, forType: .png)
+            self.onCopiedArea(rect.size)
+        }
+        return true
+    }
+
+    /// Whether an area is being made for the clipboard, for a test.
+    var isCopyingArea: Bool { areaCopying != nil }
+
+    /// The menu's own items for a right-click at `point`, in the window: Copy Area inside the area drawn; nil
+    /// elsewhere.
+    func areaMenu(atWindowPoint point: NSPoint) -> NSMenu? {
+        let view = main.panel.area
+        guard hasAreaSelected, let frame = view.areaFrame, frame.contains(view.convert(point, from: nil)) else {
+            return nil
+        }
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Copy Area", action: #selector(AreaMenuTarget.copyArea), keyEquivalent: "")
+        item.target = areaMenuTarget
+        menu.addItem(item)
+        return menu
+    }
+
+    private lazy var areaMenuTarget = AreaMenuTarget { [weak self] in self?.copyArea() }
 
     /// Told what Copy Text in Picture copied: its count of lines.
     var onCopiedText: (Int) -> Void = { _ in }
@@ -1201,7 +1268,7 @@ final class ViewerPictures {
             self?.userMoved(slot, before: before, began: began, inverts: inverts)
         }
         slot.onFirstDrawn = { [weak self, weak slot] in self?.severalPictureDrawn(slot) }
-        // A click makes the picture the lead, as it zooms it; a drag moves it, zoomed. A click on the ✕ is the ✕'s
+        // A click makes the picture the lead, and a double-click zooms it too; a drag moves it, zoomed. A click on the ✕ is the ✕'s
         // alone, so taking a picture out never also leads with the one that slides into its place.
         listenForClicks(on: panel)
         panel.overlay.pointer = { [weak self] in self?.pointer() }

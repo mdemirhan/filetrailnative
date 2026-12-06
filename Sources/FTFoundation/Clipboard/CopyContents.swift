@@ -146,6 +146,15 @@ public enum CopyContents {
         kind == .image ? "Copied image" : "Copied text"
     }
 
+    /// The toast once Select Area's area is on the clipboard, with its size in pixels; and where it couldn't be made.
+    public static let copiedAreaTitle = "Copied area"
+    public static let areaNotCopiedTitle = "Couldn\u{2019}t copy the area"
+
+    /// What the toast says of an area copied: its width and height in pixels.
+    public static func copiedAreaMessage(_ size: CGSize) -> String {
+        "\(PictureAreaGeometry.sizeText(size)) pixels"
+    }
+
     /// The toast while a slow disk is read.
     public static let copyingTitle = "Copying\u{2026}"
 

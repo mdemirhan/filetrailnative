@@ -74,32 +74,91 @@ import Testing
         #expect(resolved.viewerCommand(pressed: "Q") == .viewerScores)
     }
 
-    // Live Text is off at first, so a Mac that never turns it on never analyzes a picture; kept with the other tools,
-    // read back off from settings saved before it, listed in Tab View Options after the info. T is the viewer's own,
-    // and Copy Text in Picture has no key (the owner, 2026-12-05).
-    @Test func liveTextIsOffAtFirstAndKept() throws {
+    // No pointer tool at first, so a Mac that never turns Live Text on never analyzes a picture; one at a time, each
+    // turning the one before off (the owner, 2026-12-06); kept with the other tools, but on a line of its own in Tab
+    // View Options and Folder View Options, not in the Picture Tools pull-down. T is Live Text's, M Select Area's, and
+    // the Zoom tool and Copy Text in Picture have no key.
+    @Test func pointerToolIsOneAtATimeAndKept() throws {
         let shown = PictureToolsShown()
-        #expect(!shown.liveText && !shown[.liveText])
-        let before = try JSONDecoder().decode(
-            PictureToolsShown.self,
-            from: Data(#"{"histogram":true,"focusPoint":true,"scores":false,"info":true}"#.utf8))
-        #expect(before.histogram && before.focusPoint && before.info && !before.liveText && before.filmstrip)
+        #expect(shown.pointer == .none)
+        #expect(![PictureTool.zoomTool, .selectArea, .liveText].contains { shown[$0] })
         var on = shown
+        on[.zoomTool] = true
+        #expect(on.pointer == .zoom && on[.zoomTool])
+        // Another turns the one on off; turning off one that isn't on changes nothing.
+        on[.selectArea] = true
+        #expect(on.pointer == .selectArea && !on[.zoomTool] && on[.selectArea])
+        on[.liveText] = false
+        #expect(on.pointer == .selectArea)
+        on[.selectArea] = false
+        #expect(on.pointer == .none)
         on[.liveText] = true
-        #expect(on.liveText)
-        let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(on))
-        #expect(PictureToolsShown.sanitize(saved) == on)
+        #expect(on.pointer == .liveText)
+        // Saved and read back, both ways the app reads settings.
+        for pointer in PointerTool.allCases {
+            var each = shown
+            each.pointer = pointer
+            let data = try JSONEncoder().encode(each)
+            #expect(try JSONDecoder().decode(PictureToolsShown.self, from: data) == each)
+            #expect(PictureToolsShown.sanitize(try JSONDecoder().decode(JSONNode.self, from: data)) == each)
+        }
+        // The pull-down lists the tools that stay on, never a pointer tool.
         let titles = PictureToolsShown.rows.map(\.title)
-        #expect(titles.firstIndex(of: "Live Text") == titles.firstIndex(of: "Info over Picture").map { $0 + 1 })
+        #expect(!titles.contains("Live Text") && !titles.contains("Zoom Tool") && !titles.contains("Select Area"))
         #expect(on.summary.contains("live text") && !shown.summary.contains("live text"))
+        var zoom = shown
+        zoom.pointer = .zoom
+        #expect(zoom.summary == "filmstrip, navigator, sync, zoom tool")
+        // A pane's change of the pointer tool reaches the app's, the tools another pane turned on meanwhile kept; a change
+        // of another tool leaves the app's pointer tool as it is.
         var app = shown
         app.focusPoint = true
-        #expect(on.changes(from: shown, appliedTo: app).liveText && on.changes(from: shown, appliedTo: app).focusPoint)
-        #expect(PictureTool.liveText.label == "Live Text" && PictureTool.liveText.symbol == "text.viewfinder")
+        #expect(on.changes(from: shown, appliedTo: app).pointer == .liveText)
+        #expect(on.changes(from: shown, appliedTo: app).focusPoint)
+        app.pointer = .zoom
+        var histogram = shown
+        histogram.histogram = true
+        #expect(histogram.changes(from: shown, appliedTo: app).pointer == .zoom)
+        #expect(PictureTool.zoomTool.symbol == "plus.magnifyingglass")
+        #expect(PictureTool.selectArea.symbol == "rectangle.dashed")
+        #expect(PictureTool.liveText.symbol == "text.viewfinder")
+        #expect(PointerTool.allCases.compactMap(\.tool).allSatisfy { $0.pointer?.tool == $0 })
+        #expect(PointerTool.allCases.map(\.label) == ["None", "Zoom", "Select Area", "Live Text"])
         let resolved = ShortcutCommands.defaultResolved
         #expect(resolved.viewerCommand(pressed: "T") == .viewerLiveText)
+        #expect(resolved.viewerCommand(pressed: "M") == .viewerSelectArea)
+        #expect(ShortcutCommands.definition(.viewerZoomTool).defaults.isEmpty)
         #expect(ShortcutCommands.definition(.viewerCopyPictureText).defaults.isEmpty)
         #expect(ShortcutCommands.definition(.viewerCopyPictureText).label == "Copy Text in Picture")
+    }
+
+    // Settings saved before the pointer tools said Live Text on or off: on is Live Text still, off no pointer tool, and
+    // a pointer tool a later version adds is none; one saved with neither takes the defaults given.
+    @Test func pointerToolIsReadFromLiveTextSavedBefore() throws {
+        func decoded(_ json: String) throws -> PictureToolsShown {
+            try JSONDecoder().decode(PictureToolsShown.self, from: Data(json.utf8))
+        }
+        func sanitized(_ json: String, defaults: PictureToolsShown = PictureToolsShown()) throws -> PictureToolsShown {
+            PictureToolsShown.sanitize(
+                try JSONDecoder().decode(JSONNode.self, from: Data(json.utf8)), defaults: defaults)
+        }
+        let before = try decoded(#"{"histogram":true,"focusPoint":true,"scores":false,"info":true}"#)
+        #expect(before.histogram && before.focusPoint && before.info && before.pointer == .none && before.filmstrip)
+        #expect(try decoded(#"{"liveText":true}"#).pointer == .liveText)
+        #expect(try decoded(#"{"liveText":false}"#).pointer == .none)
+        #expect(try decoded(#"{"liveText":true,"pointer":"zoom"}"#).pointer == .zoom)
+        #expect(try decoded(#"{"pointer":"lasso"}"#).pointer == .none)
+        #expect(try sanitized(#"{"liveText":true}"#).pointer == .liveText)
+        #expect(try sanitized(#"{"pointer":"selectArea","liveText":true}"#).pointer == .selectArea)
+        #expect(try sanitized(#"{"pointer":7}"#).pointer == .none)
+        var zoom = PictureToolsShown()
+        zoom.pointer = .zoom
+        #expect(try sanitized(#"{"histogram":true}"#, defaults: zoom).pointer == .zoom)
+        #expect(try sanitized(#"{"liveText":false}"#, defaults: zoom).pointer == .none)
+        // An earlier version's written Live Text isn't written again: the pointer tool says it.
+        let written = try JSONDecoder().decode(
+            JSONNode.self, from: JSONEncoder().encode(try decoded(#"{"liveText":true}"#)))
+        #expect(written.object?["liveText"] == nil && written.object?["pointer"]?.string == "liveText")
     }
 
     @Test func eachToolHasItsNameSymbolAndCommand() {

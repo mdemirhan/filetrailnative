@@ -89,8 +89,10 @@ final class ViewerHeaderView: NSView {
         /// Several pictures shown together, over which the histogram and the info are off and Compare's moves don't
         /// apply: no button of theirs shows.
         var several = false
-        /// Live Text applies to what shows: one picture alone, not several or Compare's two, on a Mac that reads text
-        /// in pictures. Its buttons show only then.
+        /// One picture shows alone, not several or Compare's two: Select Area's button shows only then.
+        var alone = false
+        /// Live Text applies to what shows: one picture alone, on a Mac that reads text in pictures. Its buttons show
+        /// only then.
         var liveText = false
     }
 
@@ -104,9 +106,11 @@ final class ViewerHeaderView: NSView {
     /// them.
     static let pictureMenuGroups: [[ShortcutCommandID]] = [
         [
-            .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerLiveText,
-            .viewerCopyPictureText, .viewerNavigator, .viewerRawPreview,
+            .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
+            .viewerRawPreview,
         ],
+        // The pointer tools, one at a time, and Copy Text in Picture with Live Text.
+        [.viewerZoomTool, .viewerSelectArea, .viewerLiveText, .viewerCopyPictureText],
         [.viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
         [.viewerExtendSelectionRight, .viewerExtendSelectionLeft],
@@ -231,6 +235,8 @@ final class ViewerHeaderView: NSView {
         case .focusPoint: toolButtons[.focusPoint].map { [$0] } ?? []
         case .scores: toolButtons[.scores].map { [$0] } ?? []
         case .info: toolButtons[.info].map { [$0] } ?? []
+        case .zoomTool: toolButtons[.zoomTool].map { [$0] } ?? []
+        case .selectArea: toolButtons[.selectArea].map { [$0] } ?? []
         case .liveText: toolButtons[.liveText].map { [$0] } ?? []
         case .compare: toolButtons[.compare].map { [$0] } ?? []
         case .sync: toolButtons[.sync].map { [$0] } ?? []
@@ -251,9 +257,9 @@ final class ViewerHeaderView: NSView {
     /// clusters. The menus are one of their own.
     private func cluster(_ item: ViewerToolbarItem) -> Int {
         switch item {
-        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .liveText, .copyPictureText,
-            .navigator, .rawPreview:
-            0
+        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview: 0
+        // One control of their own, as one turning the others off.
+        case .zoomTool, .selectArea, .liveText, .copyPictureText: 5
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
         case .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .filmstrip, .nextAfterTagKey: 2
         case .faces, .focusZoom, .zoom: 3
@@ -498,6 +504,9 @@ final class ViewerHeaderView: NSView {
         case .histogram, .info, .makeSelect, .swapCompare: state.pictureBar.map { !$0.several } ?? false
         // One picture alone: not over several, nor in Compare.
         case .liveText, .copyPictureText: state.pictureBar?.liveText == true
+        case .selectArea: state.pictureBar?.alone == true
+        // Over every picture shown, one, several or Compare's.
+        case .zoomTool: state.pictureBar != nil
         case .exposureWarnings, .focusPeaking, .focusPoint, .scores, .rawPreview, .compare:
             state.pictureBar != nil
         // Several shown too.
@@ -1008,17 +1017,19 @@ final class ViewerHeaderView: NSView {
                 return sum + width(of: item.element) + (spaced ? spacing(after: item.element, before: next) : style.gap)
             }
         }
-        // Focus Peaking first, then the buttons Show in Toolbar adds to the default's, Rotate, text's buttons, the
-        // zoom's steps, the faces, the zoom, Source or Preview, the badge, Find, the picture's tools (the focus point
-        // first), Sync Pictures, the filmstrip, Compare, the file's tags with its stars, the place among the folder's
+        // Focus Peaking first, then the Zoom tool (Z and a double-click do what it does), the buttons Show in Toolbar
+        // adds to the default's, Rotate, text's buttons, the zoom's steps, the faces, the zoom, Source or Preview, the
+        // badge, Find, the picture's tools (the focus point first, Select Area and Live Text among them), Sync Pictures, the filmstrip, Compare, the file's tags with its stars, the place among the folder's
         // files and its steps.
         let leftOut: [[NSView]] = [
-            controls(.focusPeaking), controls(.navigator), controls(.rawPreview), controls(.scores),
+            controls(.focusPeaking), controls(.zoomTool), controls(.navigator), controls(.rawPreview),
+            controls(.scores),
             controls(.copyPictureText), controls(.focusZoom), controls(.makeSelect),
             controls(.swapCompare), controls(.extendSelection), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
             controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],
-            [previewSwitch], [spinner, badge], controls(.find), controls(.focusPoint), controls(.liveText),
+            [previewSwitch], [spinner, badge], controls(.find), controls(.focusPoint), controls(.selectArea),
+            controls(.liveText),
             controls(.info),
             controls(.exposureWarnings),
             controls(.histogram), controls(.sync), controls(.filmstrip), controls(.compare), [tagsView, ratingLabel],

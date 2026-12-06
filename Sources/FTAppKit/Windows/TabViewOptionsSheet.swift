@@ -414,12 +414,26 @@ final class TabViewOptionsSheet: SavedViewSheet {
             }
         }
     }
+    private lazy var pointerToolPopUp = popUp(
+        ViewOptionsControls.pointerTools.map(\.label), label: "Pointer Tool", id: "pointerTool"
+    ) { [weak self] index in
+        let pointers = ViewOptionsControls.pointerTools
+        guard pointers.indices.contains(index) else { return }
+        self?.changePane { pane in
+            pane.set(.viewer) { keeps in
+                var shown = keeps.viewer?.pictureTools ?? PictureToolsShown()
+                shown.pointer = pointers[index]
+                keeps.viewer?.pictureTools = shown
+            }
+        }
+    }
     private lazy var viewerLines: [NSView] = [
         plainRow("Background", viewerBackgroundPopUp, indented: true, height: Self.lineHeight),
         plainRow("Sidecar Files", viewerSidecarsPopUp, indented: true, height: Self.lineHeight),
         plainRow("Read or Edit", editPopUp, indented: true, height: Self.lineHeight),
         plainRow("Follow", followPopUp, indented: true, height: Self.lineHeight),
         plainRow("Picture Tools", pictureToolsPullDown, indented: true, height: Self.lineHeight),
+        plainRow("Pointer Tool", pointerToolPopUp, indented: true, height: Self.lineHeight),
     ]
 
     private lazy var viewPage = page(
@@ -799,7 +813,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         shownPreviewLooks = looks
     }
 
-    /// The Viewer's lines: its look, Read or Edit, Follow and the picture tools.
+    /// The Viewer's lines: its look, Read or Edit, Follow, the picture tools and the pointer tool.
     private func refreshViewer(_ pane: TabViewDraft.Pane) {
         let viewer = pane.values.viewer ?? ViewerKeeps()
         viewerBackgroundPopUp.selectItem(at: PictureBackground.allCases.firstIndex(of: viewer.background) ?? 0)
@@ -814,6 +828,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
             ? "On: the Viewer shows the file selected in the \(other) pane. Off: the file selected here."
             : "On: with two panes, the Viewer shows the file selected in the other pane. Off: the file selected here."
         ViewOptionsControls.show(viewer.pictureTools ?? PictureToolsShown(), in: pictureToolsPullDown)
+        let pointer = (viewer.pictureTools ?? PictureToolsShown()).pointer
+        pointerToolPopUp.selectItem(at: ViewOptionsControls.pointerTools.firstIndex(of: pointer) ?? 0)
     }
 
     private func refreshSearchResults(_ pane: TabViewDraft.Pane) {

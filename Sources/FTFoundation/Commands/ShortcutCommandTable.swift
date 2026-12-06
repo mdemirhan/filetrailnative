@@ -243,6 +243,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerFocusPoint
     case viewerScores
     case viewerInfo
+    case viewerZoomTool
+    case viewerSelectArea
     case viewerLiveText
     case viewerCopyPictureText
     case viewerNavigator
@@ -883,6 +885,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerFocusPoint, label: "Focus Point", group: .viewer, defaults: ["A"]),
         ShortcutCommandDefinition(id: .viewerScores, label: "Scores", group: .viewer, defaults: ["Q"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
+        // The pointer tools (the owner, 2026-12-06). Zoom Tool has no key: it is chosen once and left, as the Navigator
+        // is. M is the marquee's key in most picture editors.
+        ShortcutCommandDefinition(id: .viewerZoomTool, label: "Zoom Tool", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerSelectArea, label: "Select Area", group: .viewer, defaults: ["M"]),
         // T for text, a viewer key as H and E are; ⌘T (New Tab) is untouched (the owner, 2026-12-05).
         ShortcutCommandDefinition(id: .viewerLiveText, label: "Live Text", group: .viewer, defaults: ["T"]),
         // No key: none was asked for.

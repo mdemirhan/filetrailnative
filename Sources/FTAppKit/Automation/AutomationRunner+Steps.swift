@@ -306,15 +306,19 @@
 
         // MARK: The picture in the Viewer
 
-        /// The mouse on the picture `viewer` shows alone, at shares of it as drawn: a click, a drag, or the menu a
-        /// right-click would show (found, not shown). The message says what Live Text has selected and found after.
+        /// The mouse on the picture `viewer` shows alone, at shares of it as drawn (past 0 and 1 off its edges), or with
+        /// `ofShown` of the part of it on screen, as a zoomed picture shows: a
+        /// click, a drag (over `milliseconds`, a step a frame, where given), a press held `milliseconds`, or the menu
+        /// a right-click would show (found, not shown), with `modifiers` held. The message says what Live Text has
+        /// selected, Select Area's area and the pointer tool after.
         func picture(
             _ action: String, at: CGPoint, to: CGPoint?, count: Int, item: String? = nil,
+            modifiers: NSEvent.ModifierFlags = [], milliseconds: Int = 0, ofShown: Bool = false,
             viewer: TextViewerController, window: NSWindow
         ) async -> Outcome {
             let slot = viewer.pictures.main
             let picture = slot.imageView
-            let drawn = picture.pictureRect
+            let drawn = ofShown ? picture.pictureFrame : picture.pictureRect
             guard !drawn.isEmpty else { return Outcome(.failed, "no picture drawn") }
             // Shares from the picture's top left, in the image view, a scroll view, which runs down from its top.
             func windowPoint(_ share: CGPoint) -> NSPoint {
@@ -333,7 +337,7 @@
                 PictureTextMenu.removedLast = []
                 PictureTextMenu.closesOnOpen = true
                 defer { PictureTextMenu.closesOnOpen = false }
-                guard await MouseEvents.click(at: start, in: window, count: count, modifiers: []) else {
+                guard await MouseEvents.click(at: start, in: window, count: count, modifiers: modifiers) else {
                     return Outcome(.failed, "could not make the mouse events")
                 }
                 if !PictureTextMenu.openedLast.isEmpty {
@@ -343,7 +347,17 @@
                     }
                 }
             case "drag":
-                guard let to, await MouseEvents.drag(from: start, to: windowPoint(to), in: window, modifiers: [])
+                guard let to else { return Outcome(.failed, "a drag needs \"to\"") }
+                let made =
+                    milliseconds > 0
+                    ? await MouseEvents.drag(
+                        from: start, to: windowPoint(to), in: window, modifiers: modifiers, milliseconds: milliseconds)
+                    : await MouseEvents.drag(from: start, to: windowPoint(to), in: window, modifiers: modifiers)
+                guard made else { return Outcome(.failed, "could not make the mouse events") }
+            case "hold":
+                guard
+                    await MouseEvents.press(
+                        at: start, in: window, holdMilliseconds: max(milliseconds, 400), modifiers: modifiers)
                 else { return Outcome(.failed, "could not make the mouse events") }
             default:
                 guard let event = MouseEvents.event(.rightMouseDown, at: start, in: window) else {
@@ -392,11 +406,16 @@
             try? await Task.sleep(for: .milliseconds(150))
             let text = slot.panel.text
             let selected = text.selectedText.replacingOccurrences(of: "\n", with: " / ")
+            let area = slot.panel.area.area.map {
+                "area \(Int($0.minX)),\(Int($0.minY)) \(PictureAreaGeometry.sizeText($0.size))"
+            }
             return Outcome(
                 .ok,
-                "\(said)\(said.isEmpty ? "" : "; ")selected: \"\(selected)\"; first responder "
+                "\(said)\(said.isEmpty ? "" : "; ")selected: \"\(selected)\"; \(area ?? "no area")"
+                    + (area == nil ? "" : " [\(slot.panel.area.drawnReport)]") + "; pointer "
+                    + "\(picture.pointerTool.rawValue); first responder "
                     + "\(window.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "none"); zoom "
-                    + String(format: "%.2f", picture.scale))
+                    + String(format: "%.2f", picture.scale) + "; fit \(picture.fit)")
         }
 
         // MARK: Dialogs
