@@ -13,13 +13,13 @@ import Testing
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct ViewOptionsControlsTests {
-        /// One control: its id after the window's prefix, the view whose row it is under (nil: a row of its own), the
-        /// value to choose, the setting it changes, and what it reads of the setting's value.
+        /// One control: its id after the window's prefix, the view whose options it is under (nil: a row of its own),
+        /// the value to choose, and the setting it changes (nil: a tab view's Follow, which a folder's view hasn't).
         struct Control: CustomStringConvertible, Sendable {
             let id: String
-            let row: FolderViewSetting?
+            let row: ExplorerViewMode?
             let value: String
-            let setting: FolderViewSetting
+            let setting: FolderViewSetting?
             /// The box that keeps it, checked first where its controls are dimmed until it is.
             var keep: String? = nil
             var description: String { "\(id) → \(value)" }
@@ -36,21 +36,28 @@ extension ExplorerWindowlessTests {
                 Control(id: "direction", row: nil, value: "Descending", setting: .sort),
                 Control(id: "foldersFirst", row: nil, value: "Mixed with Files", setting: .foldersFirst),
                 Control(id: "size.icons", row: .icons, value: "96 pt", setting: .icons),
-                Control(id: "size.compactList", row: .compactList, value: "400 pt", setting: .compactList),
+                Control(id: "size.compactList", row: .list, value: "400 pt", setting: .compactList),
             ]
-            for row in [FolderViewSetting.previewGrid, .previewRows] {
+            for layout in PreviewsLayout.allCases {
+                let row = layout.view
                 controls += [
-                    Control(id: "size.\(row.rawValue)", row: row, value: "320 pt", setting: row),
-                    Control(id: "previewCaptions", row: row, value: "Details", setting: row),
-                    Control(id: "previewBackground", row: row, value: "Neutral Grey", setting: row),
-                    Control(id: "previewSidecars", row: row, value: "Fold into Pictures", setting: row),
+                    Control(
+                        id: "size.\(ViewOptionsPanel.name(of: row))", row: row, value: "320 pt",
+                        setting: .preview(layout, .size)),
+                    Control(id: "previewCaptions", row: row, value: "Details", setting: .preview(layout, .captions)),
+                    Control(
+                        id: "previewBackground", row: row, value: "Neutral Grey", setting: .preview(layout, .background)
+                    ),
+                    Control(
+                        id: "previewSidecars", row: row, value: "Fold into Pictures",
+                        setting: .preview(layout, .sidecars)),
                 ]
             }
             controls += [
-                Control(id: "viewerBackground", row: .viewer, value: "Black", setting: .viewer),
-                Control(id: "viewerSidecars", row: .viewer, value: "Show as Files", setting: .viewer),
-                Control(id: "viewerEditing", row: .viewer, value: "Edit", setting: .viewer),
-                Control(id: "pictureTools", row: .viewer, value: "Histogram", setting: .viewer),
+                Control(id: "viewerBackground", row: .viewer, value: "Black", setting: .viewerBackground),
+                Control(id: "viewerSidecars", row: .viewer, value: "Show as Files", setting: .viewerSidecars),
+                Control(id: "viewerEditing", row: .viewer, value: "Edit", setting: .viewerEditing),
+                Control(id: "pictureTools", row: .viewer, value: "Histogram", setting: .pictureTools),
             ]
             return controls
         }()
@@ -82,10 +89,10 @@ extension ExplorerWindowlessTests {
             }
         }
 
-        private func openRow(_ setting: FolderViewSetting?, in root: NSView) throws {
-            guard let setting else { return }
+        private func openRow(_ mode: ExplorerViewMode?, in root: NSView) throws {
+            guard let mode else { return }
             let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: root).first)
-            if panel.shown != setting { panel.choose(setting) }
+            if panel.shown != mode { panel.choose(mode) }
         }
 
         @Test(arguments: Self.popoverControls)
@@ -105,10 +112,11 @@ extension ExplorerWindowlessTests {
             let saved = try #require(pane.shownFolderView?.saved)
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             try openRow(control.row, in: popover.contentView)
-            let before = FolderViewText.value(control.setting, of: pane.shownKeeps)
+            let setting = try #require(control.setting)
+            let before = FolderViewText.value(setting, of: pane.shownKeeps)
             try choose(control.value, in: "folderViewPopover.\(control.id)", of: popover.contentView)
-            #expect(pane.shownFolderView?.unsaved == [control.setting], "\(control)")
-            #expect(FolderViewText.value(control.setting, of: pane.shownKeeps) != before, "\(control): shows")
+            #expect(pane.shownFolderView?.unsaved == [setting], "\(control)")
+            #expect(FolderViewText.value(setting, of: pane.shownKeeps) != before, "\(control): shows")
             #expect(pane.shownFolderView?.saved == saved, "\(control): the saved view stays")
             // Shown again as chosen.
             popover.refresh()
@@ -135,40 +143,55 @@ extension ExplorerWindowlessTests {
                     id: "foldersFirst", row: nil, value: "Mixed with Files", setting: .foldersFirst,
                     keep: "keep.Folders First"),
                 Control(id: "size.icons", row: .icons, value: "96 pt", setting: .icons, keep: "keepView"),
-                Control(
-                    id: "size.compactList", row: .compactList, value: "400 pt", setting: .compactList,
-                    keep: "keepView"),
+                Control(id: "size.compactList", row: .list, value: "400 pt", setting: .compactList, keep: "keepView"),
             ]
-            for (row, key) in [(FolderViewSetting.previewGrid, "grid"), (.previewRows, "rows")] {
-                let keep = "keepView"
-                controls += [
-                    Control(id: "previewSize.\(key)", row: row, value: "320 pt", setting: row, keep: keep),
-                    Control(id: "previewCaptions.\(key)", row: row, value: "Details", setting: row, keep: keep),
-                    Control(id: "previewBackground.\(key)", row: row, value: "Neutral Grey", setting: row, keep: keep),
-                    Control(
-                        id: "previewSidecars.\(key)", row: row, value: "Fold into Pictures", setting: row, keep: keep),
+            for layout in PreviewsLayout.allCases {
+                let (row, key) = (layout.view, layout.rawValue)
+                let lines: [(String, String, PreviewViewKeeps.Part)] = [
+                    ("previewSize", "320 pt", .size), ("previewCaptions", "Details", .captions),
+                    ("previewBackground", "Neutral Grey", .background),
+                    ("previewSidecars", "Fold into Pictures", .sidecars),
                 ]
+                controls += lines.map { id, value, part in
+                    let setting = FolderViewSetting.preview(layout, part)
+                    return Control(
+                        id: "\(id).\(key)", row: row, value: value, setting: setting, keep: "keep.\(setting.rawValue)")
+                }
             }
             controls += [
-                Control(id: "viewerBackground", row: .viewer, value: "Black", setting: .viewer, keep: "keepView"),
                 Control(
-                    id: "viewerSidecars", row: .viewer, value: "Show as Files", setting: .viewer, keep: "keepView"),
-                Control(id: "readEdit", row: .viewer, value: "Edit", setting: .viewer, keep: "keepView"),
-                Control(id: "follow", row: .viewer, value: "Off", setting: .viewer, keep: "keepView"),
-                Control(id: "pictureTools", row: .viewer, value: "Histogram", setting: .viewer, keep: "keepView"),
+                    id: "viewerBackground", row: .viewer, value: "Black", setting: .viewerBackground,
+                    keep: "keep.viewerBackground"),
+                Control(
+                    id: "viewerSidecars", row: .viewer, value: "Show as Files", setting: .viewerSidecars,
+                    keep: "keep.viewerSidecars"),
+                Control(
+                    id: "readEdit", row: .viewer, value: "Edit", setting: .viewerEditing, keep: "keep.viewerEditing"),
+                Control(id: "follow", row: .viewer, value: "Off", setting: nil, keep: "keep.viewerFollows"),
+                Control(
+                    id: "pictureTools", row: .viewer, value: "Histogram", setting: .pictureTools,
+                    keep: "keep.pictureTools"),
             ]
             return controls
         }()
 
-        /// What a tab view keeps of a pane, for one setting: the part of `PaneKeeps` it is kept in, as it reads.
-        private static func kept(_ setting: FolderViewSetting, _ pane: PaneKeeps?) -> String {
+        /// What a tab view keeps of a pane, for one setting (nil: Follow): the part of `PaneKeeps` it is kept in, as it
+        /// reads.
+        private static func kept(_ setting: FolderViewSetting?, _ pane: PaneKeeps?) -> String {
             guard let pane else { return "nothing" }
+            guard let setting else { return String(describing: pane.viewerFollows) }
+            if let preview = setting.previewPart {
+                var sizes = ViewSizesKeeps()
+                sizes.take(preview.part, of: preview.layout, from: pane.sizes ?? ViewSizesKeeps())
+                return "\(sizes)"
+            }
             switch setting {
             case .view: return "\(String(describing: pane.view.view)) \(String(describing: pane.opensViewer))"
-            case .viewer:
-                return "\(String(describing: pane.view.viewer)) \(String(describing: pane.viewerEditing)) "
-                    + "\(String(describing: pane.viewerFollows)) \(String(describing: pane.pictureTools))"
-            case .icons, .compactList, .previewGrid, .previewRows:
+            case .viewerBackground: return String(describing: pane.view.viewer?.background)
+            case .viewerSidecars: return String(describing: pane.view.viewer?.sidecars)
+            case .viewerEditing: return String(describing: pane.viewerEditing)
+            case .pictureTools: return String(describing: pane.pictureTools)
+            case .icons, .compactList:
                 var sizes = ViewSizesKeeps()
                 if let size = setting.size { sizes.take(size, from: pane.sizes ?? ViewSizesKeeps()) }
                 return "\(sizes)"
@@ -177,6 +200,11 @@ extension ExplorerWindowlessTests {
                 view.take(setting, from: pane.view)
                 return "\(view)"
             }
+        }
+
+        /// Whether the sheet's pane keeps `setting` (nil: Follow).
+        private static func keeps(_ setting: FolderViewSetting?, _ pane: TabViewDraft.Pane) -> Bool {
+            setting.map(pane.kept.contains) ?? pane.keepsFollows
         }
 
         @Test(arguments: Self.sheetControls)
@@ -190,15 +218,15 @@ extension ExplorerWindowlessTests {
             try openRow(control.row, in: sheet)
             if let keep = control.keep {
                 try SheetInput.click("tabViewOptions.\(keep)", in: sheet)
-                #expect(sheet.draft.active.kept.contains(control.setting), "\(control): checked")
+                #expect(Self.keeps(control.setting, sheet.draft.active), "\(control): checked")
             }
             let before = sheet.draft.keeps.pane
             try choose(control.value, in: "tabViewOptions.\(control.id)", of: sheet)
             let after = sheet.draft.keeps.pane
-            #expect(sheet.draft.active.kept.contains(control.setting), "\(control): kept")
+            #expect(Self.keeps(control.setting, sheet.draft.active), "\(control): kept")
             #expect(Self.kept(control.setting, after) != Self.kept(control.setting, before), "\(control): keeps it")
             // Nothing else changes of what it keeps.
-            for setting in FolderViewSetting.allCases where setting != control.setting {
+            for setting in FolderViewSetting.allCases.map(Optional.some) + [nil] where setting != control.setting {
                 #expect(Self.kept(setting, after) == Self.kept(setting, before), "\(control): \(setting)")
             }
             // Shown as chosen.

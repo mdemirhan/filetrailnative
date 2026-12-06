@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
         }
 
         nonisolated private static func previewOptions(_ layout: PreviewsLayout) -> [Option] {
-            let setting = FolderViewSetting.options(of: layout.view)
+            func setting(_ part: PreviewViewKeeps.Part) -> FolderViewSetting { .preview(layout, part) }
             let name = layout.title
             @MainActor func shown(_ tab: MainWindowController, _ pane: BrowserPane) -> String {
                 let preferences = pane.shownPreferences(tab.preferences)
@@ -59,26 +59,26 @@ extension ExplorerWindowlessTests {
             }
             return [
                 Option(
-                    name: "\(name) size", setting: setting,
+                    name: "\(name) size", setting: setting(.size),
                     change: { _, pane in pane.content.onPreviewSizeChanged?(layout, 320) },
                     changeBack: { _, pane in
                         pane.content.onPreviewSizeChanged?(layout, AppPreferenceLimits.previewSizeDefault(layout))
                     }, shown: shown),
                 Option(
-                    name: "\(name) captions", setting: setting,
+                    name: "\(name) captions", setting: setting(.captions),
                     change: changeLook { $0.caption = .details },
                     changeBack: changeLook { $0.caption = PreviewLooks.defaults[layout].caption }, shown: shown),
                 Option(
-                    name: "\(name) caption place", setting: setting,
+                    name: "\(name) caption place", setting: setting(.captions),
                     setUp: { tab, pane in changeLook { $0.caption = .name }(tab, pane) },
                     change: changeLook { $0.captionPlace = .over },
                     changeBack: changeLook { $0.captionPlace = .under }, shown: shown),
                 Option(
-                    name: "\(name) background", setting: setting,
+                    name: "\(name) background", setting: setting(.background),
                     change: changeLook { $0.background = .neutralGrey },
                     changeBack: changeLook { $0.background = .window }, shown: shown),
                 Option(
-                    name: "\(name) sidecars", setting: setting,
+                    name: "\(name) sidecars", setting: setting(.sidecars),
                     change: { _, pane in pane.content.onSidecarModeChanged?(layout, .fold) },
                     changeBack: { _, pane in pane.content.onSidecarModeChanged?(layout, .files) }, shown: shown),
             ]
@@ -167,22 +167,22 @@ extension ExplorerWindowlessTests {
             }
             options += [
                 Option(
-                    name: "Viewer background", setting: .viewer,
+                    name: "Viewer background", setting: .viewerBackground,
                     change: { _, pane in pane.content.onViewerBackgroundChanged?(.black) },
                     changeBack: { _, pane in pane.content.onViewerBackgroundChanged?(.window) },
                     shown: { tab, pane in "\(pane.shownPreferences(tab.preferences).viewerBackground)" }),
                 Option(
-                    name: "Viewer sidecars", setting: .viewer,
+                    name: "Viewer sidecars", setting: .viewerSidecars,
                     change: { _, pane in pane.content.onViewerSidecarsChanged?(.files) },
                     changeBack: { _, pane in pane.content.onViewerSidecarsChanged?(.fold) },
                     shown: { tab, pane in "\(pane.shownPreferences(tab.preferences).viewerSidecars)" }),
                 Option(
-                    name: "Viewer Read or Edit", setting: .viewer, setUp: inViewer,
+                    name: "Viewer Read or Edit", setting: .viewerEditing, setUp: inViewer,
                     change: { _, pane in pane.viewer?.onEditingChosen(true) },
                     changeBack: { _, pane in pane.viewer?.onEditingChosen(false) },
                     shown: { _, pane in "\(pane.viewerDefaults.editing)" }),
                 Option(
-                    name: "Viewer picture tools", setting: .viewer, setUp: inViewer,
+                    name: "Viewer picture tools", setting: .pictureTools, setUp: inViewer,
                     change: { tab, pane in
                         guard let viewer = pane.viewer else { return }
                         var settings = pane.viewerSettings(tab.preferences)
@@ -196,6 +196,36 @@ extension ExplorerWindowlessTests {
                         viewer.onSettingsChange(settings)
                     },
                     shown: { tab, pane in "\(pane.viewerSettings(tab.preferences).pictureTools)" }),
+                Option(
+                    name: "Viewer pointer tool", setting: .pointerTool, setUp: inViewer,
+                    change: { tab, pane in
+                        guard let viewer = pane.viewer else { return }
+                        var settings = pane.viewerSettings(tab.preferences)
+                        settings.pictureTools.pointer = .zoom
+                        viewer.onSettingsChange(settings)
+                    },
+                    changeBack: { tab, pane in
+                        guard let viewer = pane.viewer else { return }
+                        var settings = pane.viewerSettings(tab.preferences)
+                        settings.pictureTools.pointer = .none
+                        viewer.onSettingsChange(settings)
+                    },
+                    shown: { tab, pane in "\(pane.viewerSettings(tab.preferences).pictureTools.pointer)" }),
+                Option(
+                    name: "Viewer RAW files", setting: .rawFiles, setUp: inViewer,
+                    change: { tab, pane in
+                        guard let viewer = pane.viewer else { return }
+                        var settings = pane.viewerSettings(tab.preferences)
+                        settings.rawFiles.show = .rawOnly
+                        viewer.onSettingsChange(settings)
+                    },
+                    changeBack: { tab, pane in
+                        guard let viewer = pane.viewer else { return }
+                        var settings = pane.viewerSettings(tab.preferences)
+                        settings.rawFiles.show = .embeddedThenRaw
+                        viewer.onSettingsChange(settings)
+                    },
+                    shown: { tab, pane in "\(pane.viewerSettings(tab.preferences).rawFiles)" }),
             ]
             return options
         }
@@ -249,11 +279,19 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.changed == true, "\(option)")
             #expect(own(tab, pane) == ownBefore, "\(option): the pane's own settings stay")
             popover.refresh()
-            if FolderViewSetting.eachView.contains(option.setting) {
-                #expect(panel(popover)?.changedMarksForTesting == [option.setting], "\(option): the dot on its icon")
-                #expect(panel(popover)?.keptMarksForTesting == Set(FolderViewSetting.eachView), "\(option)")
-                panel(popover)?.choose(option.setting)
-                #expect(panel(popover)?.showsChangedMark == true, "\(option): the dot by its checkbox")
+            let lineBox = "folderViewPopover.keep.\(option.setting.rawValue)"
+            if let mode = option.setting.ownView {
+                let oneLine = FolderViewSetting.options(of: mode).count == 1
+                #expect(panel(popover)?.changedMarksForTesting == [mode], "\(option): the dot on its icon")
+                #expect(panel(popover)?.keptMarksForTesting == Set(ExplorerViewMode.menuOrder), "\(option)")
+                panel(popover)?.choose(mode)
+                // The dot by the view's checkbox where its one line has none of its own, else by the line's.
+                #expect(panel(popover)?.showsChangedMark == oneLine, "\(option): the dot by its checkbox")
+                if !oneLine {
+                    let box = SheetInput.control(lineBox, in: popover.contentView, as: NSButton.self)
+                    #expect(box?.state == .on, "\(option): its line's checkbox")
+                    #expect(box?.superview?.subviews.contains { $0 is NSImageView } == true, "\(option): its dot")
+                }
             }
             // Changed back by hand: no change.
             option.changeBack(tab, pane)
@@ -275,11 +313,19 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.changed == false, "\(option)")
             #expect(own(tab, pane) != ownUnkept, "\(option): the pane's own changed")
             popover.refresh()
-            if FolderViewSetting.eachView.contains(option.setting), let shown = panel(popover) {
-                if shown.shown != option.setting { shown.choose(option.setting) }
+            if let mode = option.setting.ownView, let shown = panel(popover) {
+                if shown.shown != mode { shown.choose(mode) }
                 let chosen = try #require(panel(popover))
-                #expect(!chosen.showsChangedMark && chosen.keepNoteForTesting == "Follows the pane", "\(option)")
-                #expect(!chosen.keptMarksForTesting.contains(option.setting) && chosen.changedMarksForTesting.isEmpty)
+                #expect(!chosen.showsChangedMark && chosen.changedMarksForTesting.isEmpty, "\(option)")
+                #expect(!chosen.keptMarksForTesting.contains(mode), "\(option)")
+                if FolderViewSetting.options(of: mode).count == 1 {
+                    #expect(chosen.keepNoteForTesting == "Follows the pane", "\(option)")
+                } else {
+                    // The view's other lines are still kept: some of it is.
+                    #expect(chosen.partlyKeptMarksForTesting.contains(mode) && chosen.keepNoteForTesting.isEmpty)
+                    let box = SheetInput.control(lineBox, in: popover.contentView, as: NSButton.self)
+                    #expect(box?.state == .off, "\(option): its line's checkbox")
+                }
             }
             // Kept again: the value on screen, unsaved, saved as not kept.
             pane.setFolderViewKeeps(option.setting, true)
@@ -291,9 +337,10 @@ extension ExplorerWindowlessTests {
             option.changeBack(tab, pane)
         }
 
-        // A folder's Viewer kept before it kept Read or Edit and the picture tools: its background changed and changed
-        // back in Folder View Options is no change, and saved, it still leaves those two to the pane.
-        @Test func aViewerKeptWithoutReadOrEditStaysWithoutThem() async throws {
+        // A folder's Viewer kept with some of its lines (one saved before it kept Read or Edit and the picture tools,
+        // say): a line changed and changed back in Folder View Options is no change, a line chosen is kept on its own,
+        // and saved, the lines it doesn't keep stay the pane's.
+        @Test func aViewerKeptWithSomeLinesKeepsOnlyThose() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
@@ -306,27 +353,28 @@ extension ExplorerWindowlessTests {
             }
             await tab.navigate(to: alpha)
             #expect(await waitUntil { !tab.isNavigating })
-            #expect(pane.shownFolderView?.saved.viewer?.editing == nil)
-            pane.setFolderViewValue(.viewer) { $0.viewer?.background = .black }
-            #expect(pane.shownFolderView?.unsaved == [.viewer])
-            pane.setFolderViewValue(.viewer) { $0.viewer?.background = .window }
+            #expect(pane.shownFolderView?.saved.kept == [.viewerBackground, .viewerSidecars])
+            pane.setFolderViewValue(.viewerBackground) { $0.viewer?.background = .black }
+            #expect(pane.shownFolderView?.unsaved == [.viewerBackground])
+            pane.setFolderViewValue(.viewerBackground) { $0.viewer?.background = .window }
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
-            // Read or Edit chosen there is kept.
-            pane.setFolderViewValue(.viewer) { $0.viewer?.editing = true }
+            // Read or Edit chosen there is kept, on its own.
+            pane.setFolderViewValue(.viewerEditing) { $0.viewer?.editing = true }
             #expect(pane.shownFolderView?.shown.viewer?.editing == true)
+            #expect(pane.shownFolderView?.unsaved == [.viewerEditing])
             tab.perform(.revertFolderView)
-            pane.setFolderViewValue(.viewer) { $0.viewer?.background = .black }
+            pane.setFolderViewValue(.viewerBackground) { $0.viewer?.background = .black }
             tab.perform(.updateFolderView)
             let kept = pane.folderViews.views.own(alpha)?.keeps.viewer
-            #expect(kept?.background == .black && kept?.editing == nil && kept?.pictureTools == nil)
+            #expect(kept == ViewerKeeps(background: .black, sidecars: .fold))
         }
 
         // Every option is listed, and each setting has at least one.
         @Test func everySettingHasItsOptionsChecked() {
             let settings = Set(Self.options.map(\.setting))
             #expect(settings == Set(FolderViewSetting.allCases))
-            #expect(Self.options.filter { $0.setting == .previewGrid }.count == 5)
-            #expect(Self.options.filter { $0.setting == .previewRows }.count == 5)
+            #expect(Self.options.filter { $0.setting.previewPart?.layout == .grid }.count == 5)
+            #expect(Self.options.filter { $0.setting.previewPart?.layout == .rows }.count == 5)
         }
     }
 }

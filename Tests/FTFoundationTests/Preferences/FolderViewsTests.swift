@@ -170,16 +170,16 @@ struct FolderViewsTests {
         #expect(more.differences(from: saved) == [.columns])
     }
 
-    // Each view's own options are a setting apiece: a change of one is that one's alone; the View with the Viewer is a
-    // change with the view it closes to.
+    // Each line of each view's own options is a setting apiece: a change of one is that one's alone; the View with the
+    // Viewer is a change with the view it closes to.
     @Test func eachViewsOptionsDifferOneByOne() {
         let saved = FolderViewKeeps(
             view: .viewer, viewerClosesTo: .icons, sizes: ViewSizesKeeps(FolderViewSizes.defaults))
         var shown = saved
-        shown.sizes.previewGrid?.look.background = .neutralGrey
-        #expect(shown.differences(from: saved) == [.previewGrid])
+        shown.sizes[.grid]?.background = .neutralGrey
+        #expect(shown.differences(from: saved) == [.previewGridBackground])
         shown.sizes.iconSize = 96
-        #expect(shown.differences(from: saved) == [.icons, .previewGrid])
+        #expect(shown.differences(from: saved) == [.icons, .previewGridBackground])
         shown = saved
         shown.setViewerClosesTo(.list)
         #expect(shown.differences(from: saved) == [.view])
@@ -190,8 +190,11 @@ struct FolderViewsTests {
         #expect(shown.viewerClosesTo == nil && shown.differences(from: saved) == [.view])
         shown.setView(.viewer, closingTo: .icons)
         #expect(shown.differences(from: saved).isEmpty)
-        shown.forget(.previewRows)
-        #expect(shown.differences(from: saved) == [.previewRows] && shown.keeps(.previewGrid))
+        shown.forget(.previewRowsCaptions)
+        #expect(shown.differences(from: saved) == [.previewRowsCaptions] && shown.keeps(.previewRowsSize))
+        for setting in FolderViewSetting.options(of: .previewRows) { shown.forget(setting) }
+        #expect(shown.differences(from: saved) == FolderViewSetting.options(of: .previewRows))
+        #expect(shown.sizes.previewRows == nil && shown.keeps(.previewGridSize))
     }
 
     // The Viewer always closes to one of the other views, kept with the view: never the Viewer, never with another
@@ -227,7 +230,10 @@ struct FolderViewsTests {
     @Test func sizesKeptWholeAreReadAsEachViewsKept() throws {
         let whole = try JSONDecoder().decode(
             FolderViewKeeps.self, from: Data(#"{"size":{"iconSize":96,"compactListWidth":400}}"#.utf8))
-        #expect(whole.kept == [.icons, .compactList, .previewGrid, .previewRows])
+        #expect(
+            whole.kept
+                == [.icons, .compactList] + FolderViewSetting.options(of: .previewGrid)
+                + FolderViewSetting.options(of: .previewRows))
         #expect(whole.sizes.iconSize == 96 && whole.sizes.compactListWidth == 400)
         let written = String(decoding: try JSONEncoder().encode(whole), as: UTF8.self)
         #expect(written.contains("\"sizes\"") && !written.contains("\"size\":{"))
@@ -391,14 +397,30 @@ struct FolderViewsTests {
             each.previewSizes == PreviewSizes(both: range.upperBound))
     }
 
-    // A preview view kept without its captions, or with captions that can't be read, starts with that layout's own:
-    // Rows' none, Grid's the name.
-    @Test func aPreviewViewKeptWithoutItsCaptionsHasItsLayoutsOwn() throws {
-        let saved = #"{"previewGrid":{},"previewRows":{"look":"unreadable"}}"#
+    // A preview view's parts are each kept on its own: one not written isn't kept, and one that keeps none is no view
+    // kept. One written before each part was kept apart (with `look`) kept every part, captions that can't be read
+    // being that layout's own: Rows' none, Grid's the name.
+    @Test func aPreviewViewKeepsOnlyThePartsWritten() throws {
+        let saved = #"{"previewGrid":{"background":"black"},"previewRows":{}}"#
         let keeps = try JSONDecoder().decode(ViewSizesKeeps.self, from: Data(saved.utf8))
-        #expect(keeps.previewGrid?.look == PreviewLooks.defaults.grid)
-        #expect(keeps.previewRows?.look == PreviewLooks.defaults.rows)
+        #expect(keeps.previewGrid == PreviewViewKeeps(background: .black))
+        #expect(keeps.previewRows == nil)
+        let written = String(decoding: try JSONEncoder().encode(keeps), as: UTF8.self)
+        #expect(written == #"{"previewGrid":{"background":"black"}}"#)
+        let earlier = #"{"previewGrid":{"size":200},"previewRows":{"look":"unreadable"}}"#
+        let read = try JSONDecoder().decode(ViewSizesKeeps.self, from: Data(earlier.utf8))
+        #expect(read.previewGrid == PreviewViewKeeps(size: 200))
+        #expect(
+            read.previewRows
+                == PreviewViewKeeps(
+                    size: AppPreferenceLimits.previewSizeDefault(.rows), look: PreviewLooks.defaults.rows,
+                    sidecars: .files))
         #expect(PreviewLooks.defaults.rows != PreviewLooks.defaults.grid)
+        // The captions are what they show: a place alone, or with a caption not understood, keeps none.
+        let place =
+            #"{"previewGrid":{"caption":"later","captionPlace":"over","size":200},"previewRows":{"captionPlace":"over"}}"#
+        let placeOnly = try JSONDecoder().decode(ViewSizesKeeps.self, from: Data(place.utf8))
+        #expect(placeOnly.previewGrid == PreviewViewKeeps(size: 200) && placeOnly.previewRows == nil)
     }
 
     // A folder's view saved with one Previews size starts both layouts at it; one saved with each layout's keeps each.
@@ -595,10 +617,13 @@ struct FolderViewsTests {
         #expect(read.serialize() == written.serialize())
     }
 
-    // The Viewer's look is a setting of its own, after the six of the view on screen: a view saved before it keeps
-    // none, so the pane's shows; one the app doesn't know reads as it first is, the rest of the look kept.
+    // The Viewer's lines are settings of their own, last of all: a view saved before them keeps none, so the pane's
+    // show; a part the app doesn't know isn't kept, the rest kept.
     @Test func aViewKeepsTheViewersLookAndOneSavedBeforeKeepsNone() throws {
-        #expect(FolderViewSetting.allCases.last == .viewer)
+        #expect(
+            FolderViewSetting.allCases.suffix(6) == [
+                .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools, .pointerTool, .rawFiles,
+            ])
         let before = """
             {"version":1,"views":[{"path":"/a","subfolders":false,"keeps":{"view":"previewGrid"}}]}
             """
@@ -610,7 +635,7 @@ struct FolderViewsTests {
             "keeps":{"viewer":{"background":"purple","sidecars":"fold"}}}]}
             """
         let read = try FolderViews.read(Data(unknown.utf8))
-        #expect(read.all.first?.keeps.viewer == ViewerKeeps(background: .window, sidecars: .fold))
+        #expect(read.all.first?.keeps.viewer == ViewerKeeps(sidecars: .fold))
         #expect(read.all.first?.keeps.viewer?.editing == nil && read.all.first?.keeps.viewer?.pictureTools == nil)
         // Picture tools read tool by tool: one missing (a tool the app gained since) is as it first is.
         let fewer = """
@@ -620,11 +645,29 @@ struct FolderViewsTests {
         let tools = try #require(try FolderViews.read(Data(fewer.utf8)).all.first?.keeps.viewer)
         var expected = PictureToolsShown()
         expected.filmstrip = false
-        #expect(tools.editing == true && tools.pictureTools == expected)
+        #expect(tools.editing == true && tools.pictureTools == expected && tools.pointerTool == nil)
+        // The pointer tool saved with the picture tools, before it had a line of its own: kept with them.
+        let together = """
+            {"version":1,"views":[{"path":"/a","subfolders":false,
+            "keeps":{"viewer":{"background":"black","pictureTools":{"filmstrip":false,"pointer":"zoom"}}}}]}
+            """
+        let both = try #require(try FolderViews.read(Data(together.utf8)).all.first?.keeps)
+        #expect(both.viewer?.pointerTool == .zoom && both.viewer?.pictureTools == expected)
+        #expect(both.kept == [.viewerBackground, .pictureTools, .pointerTool])
+        // Written again, each on its own: the tools without it, and read back as written.
+        let apart = FolderViews([FolderView(path: "/a", keeps: both)])
+        #expect(!apart.serialize().contains("\"pointer\""))
+        #expect(try FolderViews.read(Data(apart.serialize().utf8)).all.first?.keeps == both)
+        var alone = FolderViewKeeps()
+        alone.viewer = ViewerKeeps(pictureTools: expected)
+        let toolsAlone = FolderViews([FolderView(path: "/a", keeps: alone)]).serialize()
+        #expect(try FolderViews.read(Data(toolsAlone.utf8)).all.first?.keeps.kept == [.pictureTools])
         var keeps = FolderViewKeeps(view: .icons)
-        keeps.take(.viewer, from: FolderViewKeeps(viewer: ViewerKeeps(background: .black)))
-        #expect(keeps.kept == [.view, .viewer])
-        #expect(keeps.differences(from: FolderViewKeeps(view: .icons)) == [.viewer])
+        keeps.take(.viewerBackground, from: FolderViewKeeps(viewer: ViewerKeeps(background: .black)))
+        #expect(keeps.kept == [.view, .viewerBackground])
+        #expect(keeps.differences(from: FolderViewKeeps(view: .icons)) == [.viewerBackground])
+        keeps.forget(.viewerBackground)
+        #expect(keeps.viewer == nil)
     }
 
     // MARK: A path is its bytes

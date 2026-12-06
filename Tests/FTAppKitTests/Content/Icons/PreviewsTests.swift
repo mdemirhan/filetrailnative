@@ -303,15 +303,16 @@ extension ExplorerWindowlessTests {
             let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let pane = tab.activePane
             tab.perform(.viewAsPreviewGrid)
-            pane.setFolderViewKeeps([.previewGrid, .previewRows], true)
+            pane.setFolderViewKeeps(
+                FolderViewSetting.options(of: .previewGrid) + FolderViewSetting.options(of: .previewRows), true)
             pane.updateFolderView()
             tab.content.previewSizeChanged(240, save: true)
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            #expect(pane.shownFolderView?.unsaved == [.previewGridSize])
             tab.perform(.viewAsPreviewRows)
             tab.content.previewSizeChanged(400, save: true)
             let shown = try #require(pane.shownFolderView?.shown.sizes)
             #expect(shown.previewGrid?.size == 240 && shown.previewRows?.size == 400)
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid, .previewRows])
+            #expect(pane.shownFolderView?.unsaved == [.previewGridSize, .previewRowsSize])
             #expect(pane.shownFolderView?.saved.sizes.previewGrid?.size == 160)
             #expect(pane.shownFolderView?.saved.sizes.previewRows?.size == 192)
             // The pane's own and the app's are as they were.
@@ -325,23 +326,24 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A folder's view that keeps a preview view's options keeps its captions with its size: a change in that folder
-        // is a change of its view, unsaved until Save, and the pane's own stay as they were.
+        // A folder's view that keeps a preview view's captions keeps them apart from its size: a change in that folder is
+        // a change of its view, the captions' alone, unsaved until Save, and the pane's own stay as they were.
         @Test func aFoldersViewKeepsTheLayoutAndCaptionsWithTheSize() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openGrid(.viewAsPreviewGrid, files: 6)
             let pane = tab.activePane
-            pane.setFolderViewKeeps(.previewGrid, true)
+            pane.setFolderViewKeeps(.previewGridCaptions, true)
             pane.updateFolderView()
             tab.perform(.previewCaptionDetails)
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
-            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.look.caption == .details)
+            #expect(pane.shownFolderView?.unsaved == [.previewGridCaptions])
+            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.captions?.caption == .details)
+            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.size == nil)
             #expect(tab.content.previewLook.caption == .details)
             // The pane's own captions are as they were.
             #expect((pane.viewSizes?.previewLooks ?? tab.preferences.previewLooks).grid.caption == .name)
             pane.updateFolderView()
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
-            #expect(pane.shownFolderView?.saved.sizes.previewGrid?.look.caption == .details)
+            #expect(pane.shownFolderView?.saved.sizes.previewGrid?.captions?.caption == .details)
             await harness.close()
         }
 

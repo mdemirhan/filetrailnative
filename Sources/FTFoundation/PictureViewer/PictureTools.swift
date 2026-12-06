@@ -239,6 +239,40 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         return all.isEmpty ? "none" : all.joined(separator: ", ")
     }
 
+    /// These tools, with `pointer` as the pointer tool.
+    public func with(pointer: PointerTool) -> PictureToolsShown {
+        var next = self
+        next.pointer = pointer
+        return next
+    }
+
+    /// The pointer tool a saved value names, on its own or as Live Text was saved before the pointer tools; nil where
+    /// it names none: how a folder's view or a tab view saved while the picture tools kept the pointer tool with them
+    /// is read as keeping it.
+    public static func savedPointer(_ value: JSONNode?) -> PointerTool? {
+        guard let record = value?.object, record["pointer"] != nil || record["liveText"] != nil else { return nil }
+        return pointer(saved: record["pointer"]?.string, liveText: record["liveText"]?.bool, defaults: .none)
+    }
+
+    /// The tools alone, the pointer tool left out: as a folder's view and a tab view write them, keeping the pointer
+    /// tool on a line of its own (`ViewerKeeps.pointerTool`, `PaneKeeps.pointerTool`).
+    struct ToolsAlone: Encodable {
+        let shown: PictureToolsShown
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(shown.histogram, forKey: .histogram)
+            try container.encode(shown.exposureWarnings, forKey: .exposureWarnings)
+            try container.encode(shown.focusPeaking, forKey: .focusPeaking)
+            try container.encode(shown.focusPoint, forKey: .focusPoint)
+            try container.encode(shown.scores, forKey: .scores)
+            try container.encode(shown.info, forKey: .info)
+            try container.encode(shown.filmstrip, forKey: .filmstrip)
+            try container.encode(shown.navigator, forKey: .navigator)
+            try container.encode(shown.sync, forKey: .sync)
+        }
+    }
+
     /// A saved value read back: anything not understood is as `defaults` has it, a pointer tool not understood none;
     /// one saved before the pointer tools is Live Text where Live Text was saved on.
     public static func sanitize(_ value: JSONNode?, defaults: PictureToolsShown = PictureToolsShown())

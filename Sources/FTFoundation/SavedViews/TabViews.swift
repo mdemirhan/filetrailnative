@@ -120,8 +120,12 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     /// The pane's filter bar, shown or hidden, and what is chosen in it, all of it or nothing.
     public var filters: PaneFilters?
     /// The viewer's picture tools in the pane (Filmstrip, Histogram, Exposure Warnings, Info, Navigator), all of them
-    /// or nothing.
-    public var pictureTools: PictureToolsShown?
+    /// or nothing; the pointer tool apart, theirs always none here.
+    public var pictureTools: PictureToolsShown? {
+        didSet { if let tools = pictureTools, tools.pointer != .none { pictureTools = tools.with(pointer: .none) } }
+    }
+    /// The viewer's pointer tool in the pane.
+    public var pointerTool: PointerTool?
     /// How the pane's viewer shows RAW files, all of it or nothing.
     public var rawFiles: RawFilesOptions?
 
@@ -130,7 +134,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
         viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil,
-        pictureTools: PictureToolsShown? = nil, rawFiles: RawFilesOptions? = nil
+        pictureTools: PictureToolsShown? = nil, pointerTool: PointerTool? = nil, rawFiles: RawFilesOptions? = nil
     ) {
         self.folder = folder?.isEmpty == true ? nil : folder
         var view = view
@@ -143,8 +147,30 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         self.viewerEditing = viewerEditing
         self.searchResults = searchResults
         self.filters = filters
-        self.pictureTools = pictureTools
+        self.pictureTools = pictureTools?.with(pointer: .none)
+        self.pointerTool = pointerTool
         self.rawFiles = rawFiles
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case folder, view, sizes, opensViewer, viewerFollows, viewerEditing, searchResults, filters, pictureTools
+        case pointerTool, rawFiles
+    }
+
+    /// Written part by part, the picture tools without the pointer tool, which is written on its own where kept.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(_folder, forKey: .folder)
+        try container.encode(view, forKey: .view)
+        try container.encodeIfPresent(sizes, forKey: .sizes)
+        try container.encodeIfPresent(opensViewer, forKey: .opensViewer)
+        try container.encodeIfPresent(viewerFollows, forKey: .viewerFollows)
+        try container.encodeIfPresent(viewerEditing, forKey: .viewerEditing)
+        try container.encodeIfPresent(searchResults, forKey: .searchResults)
+        try container.encodeIfPresent(filters, forKey: .filters)
+        try container.encodeIfPresent(pictureTools.map(PictureToolsShown.ToolsAlone.init), forKey: .pictureTools)
+        try container.encodeIfPresent(pointerTool, forKey: .pointerTool)
+        try container.encodeIfPresent(rawFiles, forKey: .rawFiles)
     }
 
     /// The keys a file written before the viewer had rows of its own may have: `viewer`, with its Follow and Read or
@@ -156,6 +182,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let earlier = try decoder.container(keyedBy: EarlierKeys.self)
         let viewer = try? earlier.decode(PaneViewer.self, forKey: .viewer)
+        let tools = try? container.decode(JSONNode.self, forKey: .pictureTools)
         var view = viewer != nil ? nil : try? container.decode(FolderViewKeeps.self, forKey: .view)
         if view != nil, let layout = Self.earlierPreviewsLayout((try? JSONNode(from: decoder))?.object) {
             view?.setView(ExplorerViewMode(saved: "previews", layout: layout))
@@ -169,9 +196,9 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
             viewerEditing: viewer?.editing ?? (try? container.decode(Bool.self, forKey: .viewerEditing)),
             searchResults: viewer != nil ? nil : try? container.decode(SearchResultsKeeps.self, forKey: .searchResults),
             filters: PaneFilters.keeps(try? container.decode(JSONNode.self, forKey: .filters)),
-            pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
-                $0.object == nil ? nil : PictureToolsShown.sanitize($0)
-            },
+            pictureTools: tools.flatMap { $0.object == nil ? nil : PictureToolsShown.sanitize($0) },
+            // On its own; in a file written before it was kept apart, with the picture tools, kept with them.
+            pointerTool: ViewerKeeps.pointerTool(container, key: .pointerTool, tools: tools),
             rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
                 $0.object == nil ? nil : RawFilesOptions.sanitize($0)
             })
@@ -191,7 +218,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     public var isEmpty: Bool {
         folder == nil && view.isEmpty && sizes == nil && opensViewer == nil
             && viewerFollows == nil && viewerEditing == nil && searchResults == nil && filters == nil
-            && pictureTools == nil && rawFiles == nil
+            && pictureTools == nil && pointerTool == nil && rawFiles == nil
     }
 
 }

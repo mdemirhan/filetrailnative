@@ -23,13 +23,15 @@ struct TabViewDraftTests {
         #expect(draft.foldersNow.map(\.pane) == ["the Left Pane Now", "the Right Pane Now"])
     }
 
-    /// What a pane keeps of the Viewer's row: its look, Read or Edit, Follow and the picture tools, all together.
+    /// What a pane in the Viewer keeps of the Viewer's lines to begin with: its look, Read or Edit, Follow and the
+    /// picture tools, the pointer tool and RAW files, every line.
     static func viewerKept(follows: Bool, editing: Bool, view: ExplorerViewMode? = nil, opens: Bool = false)
         -> PaneKeeps
     {
         PaneKeeps(
-            view: FolderViewKeeps(view: view, viewer: ViewerKeeps()), opensViewer: opens, viewerFollows: follows,
-            viewerEditing: editing, pictureTools: PictureToolsShown(), rawFiles: RawFilesOptions())
+            view: FolderViewKeeps(view: view, viewer: ViewerKeeps.first.look), opensViewer: opens,
+            viewerFollows: follows, viewerEditing: editing, pictureTools: PictureToolsShown(),
+            pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions())
     }
 
     // A pane showing the Viewer view now, following the other pane or on its own, starts in it to begin with, closing to
@@ -67,7 +69,7 @@ struct TabViewDraftTests {
             id: "v", name: "V", keeps: TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerEditing: true)))
         let edited = TabViewDraft(tab: Self.tab(["/a", "/b"]), columnWidth: 1009, editing: saved)
         #expect(edited.right.values.view == .viewer && edited.right.values.viewerClosesTo == .icons)
-        #expect(edited.right.kept == [.view, .viewer])
+        #expect(edited.right.kept == [.view, .viewerEditing] && !edited.right.keepsFollows)
         #expect(edited.right.values.viewer?.editing == true && edited.right.follows)
     }
 
@@ -88,27 +90,30 @@ struct TabViewDraftTests {
         #expect(edited.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .details), opensViewer: true))
     }
 
-    // The Viewer's row keeps its look, Read or Edit, Follow and the picture tools all together: a value chosen in any
-    // keeps them all, unchecked none; an earlier tab view keeping any of them shows the row checked.
-    @Test func theViewersRowKeepsItsOptionsTogether() {
+    // Each of the Viewer's lines is kept on its own: a value chosen in one keeps that line alone, Follow too; the
+    // view's checkbox keeps every line or none; an earlier tab view keeping one shows that line checked.
+    @Test func eachOfTheViewersLinesIsKeptOnItsOwn() {
         var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
         draft[.onePane].keep(.view, false)
-        draft[.onePane].set(.viewer) { $0.viewer?.background = .black }
-        var look = ViewerKeeps()
-        look.background = .black
+        draft[.onePane].set(.viewerBackground) { $0.viewer?.background = .black }
+        #expect(draft.keeps.pane == PaneKeeps(view: FolderViewKeeps(viewer: ViewerKeeps(background: .black))))
+        draft[.onePane].set(follows: false)
+        #expect(draft.keeps.pane?.viewerFollows == false)
+        #expect(draft.keeps.pane?.viewerEditing == nil && draft.keeps.pane?.pictureTools == nil)
+        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 7))
+        draft[.onePane].keep(linesOf: .viewer, true)
         #expect(
             draft.keeps.pane
                 == PaneKeeps(
-                    view: FolderViewKeeps(viewer: look), viewerFollows: true, viewerEditing: false,
-                    pictureTools: PictureToolsShown(), rawFiles: RawFilesOptions()))
-        draft[.onePane].set(follows: false)
-        #expect(draft.keeps.pane?.viewerFollows == false)
-        draft[.onePane].keep(.viewer, false)
+                    view: FolderViewKeeps(viewer: ViewerKeeps(background: .black, sidecars: .fold)),
+                    viewerFollows: false, viewerEditing: false, pictureTools: PictureToolsShown(),
+                    pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions()))
+        draft[.onePane].keep(linesOf: .viewer, false)
         #expect(draft.keeps.pane == nil)
         let earlier = TabView(
             id: "f", name: "F", keeps: TabViewKeeps(pane: PaneKeeps(viewerFollows: false)))
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: earlier)
-        #expect(edited.active.kept == [.viewer] && !edited.active.follows)
+        #expect(edited.active.kept.isEmpty && edited.active.keepsFollows && !edited.active.follows)
     }
 
     // Each view's size is kept apart: a value chosen keeps that view's alone.
@@ -119,7 +124,7 @@ struct TabViewDraftTests {
         #expect(sizes?.kept == [.icons])
         #expect(sizes?.iconSize == 96)
         #expect(draft.keeps.pane?.view.sizes.isEmpty == true)
-        draft[.onePane].keep(.previewRows, true)
+        draft[.onePane].keep(linesOf: .previewRows, true)
         #expect(draft.keeps.pane?.sizes?.kept == [.icons, .previewRows])
         draft[.onePane].keep(.icons, false)
         #expect(draft.keeps.pane?.sizes?.kept == [.previewRows])
@@ -270,21 +275,24 @@ extension TabViewDraftTests {
         #expect(edited.keeps == saved.keeps)
     }
 
-    // Each preview view's group: its size, captions and sidecars, kept together, and apart from the other view's.
-    @Test func eachPreviewViewKeepsItsSizeCaptionsAndSidecars() {
+    // Each preview view's lines: its size, captions, background and sidecars, each kept on its own, and apart from
+    // the other view's.
+    @Test func eachPreviewViewKeepsItsLinesEachOnItsOwn() {
         var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
-        draft[.onePane].set(previewSize: 288, of: .rows)
+        draft[.onePane].set(.previewRows, 288)
         #expect(draft.keeps.pane?.sizes?.kept == [.previewRows])
-        #expect(draft.keeps.pane?.sizes?.previewRows?.size == 288)
+        #expect(draft.keeps.pane?.sizes?.previewRows == PreviewViewKeeps(size: 288))
         #expect(draft.keeps.pane?.sizes?.previewGrid == nil)
-        draft[.onePane].set(sidecars: .fold, of: .rows)
-        #expect(draft.keeps.pane?.sizes?.previewRows?.sidecars == .fold)
+        draft[.onePane].set(.sidecars, of: .rows) { $0.sidecars = .fold }
+        #expect(draft.keeps.pane?.sizes?.previewRows == PreviewViewKeeps(size: 288, sidecars: .fold))
+        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size and sidecars"))
+        draft[.onePane].keep(linesOf: .previewRows, true)
         #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size, captions, background and sidecars"))
-        draft[.onePane].keep(.previewRows, false)
+        draft[.onePane].keep(linesOf: .previewRows, false)
         #expect(draft.keeps.pane?.sizes == nil)
     }
 
-    // The viewer's picture tools are kept all together where checked: as the pane has them to begin with, the
+    // The viewer's picture tools are kept all together where their line is checked: as the pane has them to begin with, the
     // values chosen kept, and shown again when the tab view is edited.
     @Test func thePictureToolsAreKeptWithTheViewersRow() {
         var state = Self.tab(["/a"])
@@ -292,9 +300,9 @@ extension TabViewDraftTests {
         tools.histogram = true
         state.panes[0].pictureTools = tools
         var draft = TabViewDraft(tab: state, columnWidth: 1009)
-        #expect(!draft[.onePane].kept.contains(.viewer) && draft[.onePane].values.viewer?.pictureTools == tools)
+        #expect(!draft[.onePane].kept.contains(.pictureTools) && draft[.onePane].values.viewer?.pictureTools == tools)
         #expect(draft.keeps.pane?.pictureTools == nil)
-        draft[.onePane].set(.viewer) { $0.viewer?.pictureTools?.filmstrip = false }
+        draft[.onePane].set(.pictureTools) { $0.viewer?.pictureTools?.filmstrip = false }
         var kept = tools
         kept.filmstrip = false
         #expect(draft.keeps.pane?.pictureTools == kept)
@@ -302,33 +310,62 @@ extension TabViewDraftTests {
 
         let saved = TabView(id: "t", name: "Saved", keeps: draft.keeps)
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
-        #expect(edited[.activePane].kept.contains(.viewer))
+        #expect(edited[.activePane].kept.contains(.pictureTools))
         #expect(edited[.activePane].values.viewer?.pictureTools == kept)
         draft.reset()
         #expect(draft.keeps.pane?.pictureTools == nil)
     }
 
-    // How RAW files show is kept with the Viewer's row, as the picture tools are: as the pane has it to begin with,
-    // the value chosen kept, listed, and shown again when the tab view is edited.
-    @Test func theRawFilesAreKeptWithTheViewersRow() {
+    // How RAW files show is a line of its own, as the picture tools are: as the pane has it to begin with, the value
+    // chosen kept, alone, listed, and shown again when the tab view is edited.
+    @Test func theRawFilesAreKeptOnALineOfTheirOwn() {
         var state = Self.tab(["/a"])
         state.panes[0].rawFiles = RawFilesOptions(show: .rawOnly)
         var draft = TabViewDraft(tab: state, columnWidth: 1009)
         #expect(draft[.onePane].values.viewer?.rawFiles == RawFilesOptions(show: .rawOnly))
         #expect(draft.keeps.pane?.rawFiles == nil)
-        draft[.onePane].set(.viewer) { $0.viewer?.rawFiles?.savedEdits = true }
+        draft[.onePane].set(.rawFiles) { $0.viewer?.rawFiles?.savedEdits = true }
         let kept = RawFilesOptions(show: .rawOnly, savedEdits: true)
         #expect(draft.keeps.pane?.rawFiles == kept)
+        #expect(draft.keeps.pane?.pictureTools == nil && draft.keeps.pane?.pointerTool == nil)
         #expect(SavedViewText.parts(draft.keeps).contains("RAW files: RAW only, saved edits"))
 
         let saved = TabView(id: "t", name: "Saved", keeps: draft.keeps)
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
-        #expect(edited[.activePane].kept.contains(.viewer))
+        #expect(edited[.activePane].kept.contains(.rawFiles) && !edited[.activePane].kept.contains(.pictureTools))
         #expect(edited[.activePane].values.viewer?.rawFiles == kept)
         // A tab view saved before RAW files were kept keeps none: the pane's own stay.
         let earlier = TabView(id: "e", name: "E", keeps: TabViewKeeps(pane: PaneKeeps(viewerFollows: false)))
         let before = TabViewDraft(tab: state, columnWidth: 1009, editing: earlier)
         #expect(before.active.values.viewer?.rawFiles == RawFilesOptions(show: .rawOnly))
+    }
+
+    // The pointer tool is a line of its own, though the pane holds it with the picture tools: either is kept without
+    // the other, and a tab view saved while it was kept with them keeps it with them still.
+    @Test func thePointerToolIsKeptOnALineOfItsOwn() throws {
+        var state = Self.tab(["/a"])
+        var tools = PictureToolsShown()
+        tools.histogram = true
+        tools.pointer = .selectArea
+        state.panes[0].pictureTools = tools
+        var draft = TabViewDraft(tab: state, columnWidth: 1009)
+        #expect(draft[.onePane].values.viewer?.pointerTool == .selectArea)
+        draft[.onePane].set(.pointerTool) { $0.viewer?.pointerTool = .zoom }
+        #expect(draft.keeps.pane?.pointerTool == .zoom && draft.keeps.pane?.pictureTools == nil)
+        #expect(SavedViewText.parts(draft.keeps).contains("pointer tool: zoom"))
+        draft[.onePane].keep(.pointerTool, false)
+        draft[.onePane].keep(.pictureTools, true)
+        // The tools kept hold no pointer tool, written or read.
+        #expect(draft.keeps.pane?.pictureTools == tools.with(pointer: .none) && draft.keeps.pane?.pointerTool == nil)
+        let written = try JSONEncoder().encode(draft.keeps.pane)
+        let node = try JSONDecoder().decode(JSONNode.self, from: written)
+        #expect(node.object?["pictureTools"]?.object?["pointer"] == nil)
+        #expect(try JSONDecoder().decode(PaneKeeps.self, from: written).pointerTool == nil)
+        // Saved with the picture tools, before it had a line: kept with them.
+        let earlier = Data(#"{"view":{},"pictureTools":{"histogram":true,"pointer":"liveText"}}"#.utf8)
+        let read = try JSONDecoder().decode(PaneKeeps.self, from: earlier)
+        #expect(read.pointerTool == .liveText && read.pictureTools?.histogram == true)
+        #expect(read.pictureTools?.pointer == PointerTool.none)
     }
 
     // Written and read back, the picture tools stay; a file without them, or with a part not understood, reads.

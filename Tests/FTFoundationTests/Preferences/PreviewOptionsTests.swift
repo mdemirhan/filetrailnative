@@ -154,7 +154,7 @@ struct PreviewOptionsTests {
         #expect(results.applied(to: PaneViewSizes(.defaults())).searchPreviewSizes == Self.gridAndRows)
     }
 
-    // Tab View Options sets each preview view's size, captions and sidecars apart, each kept with its view.
+    // Tab View Options sets each preview view's size, captions and sidecars apart, each part kept on its own.
     @Test func tabViewOptionsSetsEachPreviewViewApart() {
         let sizes = FolderViewSizes(
             iconSize: AppPreferenceLimits.iconSizeDefault,
@@ -164,13 +164,15 @@ struct PreviewOptionsTests {
         draft.set(.previewGrid, 200)
         #expect(draft.values.sizes.previewGrid?.size == 200)
         #expect(draft.values.sizes.previewRows?.size == 320)
-        #expect(draft.kept == [.previewGrid])
-        draft.set(previewLook: PreviewLook(caption: .details), of: .rows)
-        draft.set(sidecars: .fold, of: .rows)
-        #expect(draft.kept == [.previewGrid, .previewRows])
-        #expect(draft.keeps.sizes?.previewRows?.look.caption == .details)
+        #expect(draft.kept == [.previewGridSize])
+        draft.set(.captions, of: .rows) { $0.captions = PreviewCaptions(caption: .details) }
+        draft.set(.sidecars, of: .rows) { $0.sidecars = .fold }
+        #expect(draft.kept == [.previewGridSize, .previewRowsCaptions, .previewRowsSidecars])
+        #expect(draft.keeps.sizes?.previewRows?.captions?.caption == .details)
         #expect(draft.keeps.sizes?.previewRows?.sidecars == .fold)
-        #expect(draft.keeps.sizes?.previewGrid?.sidecars == .files)
+        // What isn't checked isn't kept: Preview Rows' size, Preview Grid's sidecars.
+        #expect(draft.keeps.sizes?.previewRows?.size == nil)
+        #expect(draft.keeps.sizes?.previewGrid?.sidecars == nil)
         #expect(draft.keeps.sizes?.previewGrid?.size == 200)
     }
 

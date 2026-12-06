@@ -17,19 +17,21 @@ public struct TabViewDraft: Equatable, Sendable {
     }
 
     /// One pane's rows: its folder; the view it starts in, with the view the Viewer closes to where it starts in the
-    /// Viewer; the settings of every view; each view's own options, the Viewer's among them; and its search results'
-    /// view.
+    /// Viewer; the settings of every view; each view's own options, the Viewer's among them, each line kept on its
+    /// own; and its search results' view.
     public struct Pane: Equatable, Sendable {
         public var keepsFolder: Bool
         public var folder: String?
         /// Every setting set: the value each row shows. Its view is the one Starts In shows, the Viewer where the pane
-        /// opens it, with the view it closes to; its sizes are every view's; its Viewer's are its look, Read or Edit
-        /// and picture tools.
+        /// opens it, with the view it closes to; its sizes are every view's, every part of each; its Viewer's are its
+        /// look, Read or Edit, picture tools, pointer tool and RAW files.
         public var values: FolderViewKeeps
-        /// The Viewer's Follow as its row shows it, kept with the rest of the Viewer's.
+        /// The Viewer's Follow as its line shows it.
         public var follows: Bool
-        /// The settings kept: each view's own options one each, the Viewer's all together.
+        /// The settings kept: each line of each view's options one each.
         public var kept: Set<FolderViewSetting>
+        /// The Viewer's Follow kept: a line of the Viewer's options a folder's view doesn't have.
+        public var keepsFollows: Bool
         /// How the pane shows search results, as it does now or as the tab view being edited keeps it; kept whole
         /// where checked.
         public var keepsSearchResults: Bool
@@ -44,29 +46,31 @@ public struct TabViewDraft: Equatable, Sendable {
             let view = keeps?.view ?? FolderViewKeeps()
             var values = state.settings
             for setting in view.kept { values.take(setting, from: view) }
-            // Every view's size, as the pane has them, with those kept over them.
+            // Every view's size and options, as the pane has them, with those kept over them.
             values.sizes = (keeps?.sizes ?? ViewSizesKeeps()).applied(
                 to: values.sizes.applied(to: ViewSizesKeeps(FolderViewSizes.defaults)))
             var kept = Set(view.kept)
-            kept.formUnion((keeps?.sizes?.kept ?? []).map(FolderViewSetting.init))
+            kept.formUnion(FolderViewKeeps(sizes: keeps?.sizes ?? ViewSizesKeeps()).kept)
             // Opening the Viewer is starting in it, over the view it closes to: the view kept, or the one the pane has.
             if keeps?.opensViewer == true {
                 let under = values.view == .viewer ? values.viewerClosesTo : values.view
                 values.setView(.viewer, closingTo: under)
                 kept.insert(.view)
             }
-            // The Viewer's on one row: its look, and the pane's own Read or Edit, picture tools, RAW files and Follow.
-            var viewer = values.viewer ?? ViewerKeeps()
+            // The Viewer's lines: its look, and the pane's own Read or Edit, picture tools, pointer tool, RAW files and
+            // Follow, each as kept or as the pane has it.
+            var viewer = (values.viewer ?? ViewerKeeps()).applied(to: ViewerKeeps.first)
             viewer.editing = keeps?.viewerEditing ?? state.viewerDefaults.editing
             viewer.pictureTools = keeps?.pictureTools ?? state.pictureTools
+            viewer.pointerTool = keeps?.pointerTool ?? state.pictureTools.pointer
             viewer.rawFiles = keeps?.rawFiles ?? state.rawFiles
             values.viewer = viewer
             follows = keeps?.viewerFollows ?? state.viewerDefaults.follows
-            if keeps?.viewerFollows != nil || keeps?.viewerEditing != nil || keeps?.pictureTools != nil
-                || keeps?.rawFiles != nil
-            {
-                kept.insert(.viewer)
-            }
+            keepsFollows = keeps?.viewerFollows != nil
+            if keeps?.viewerEditing != nil { kept.insert(.viewerEditing) }
+            if keeps?.pictureTools != nil { kept.insert(.pictureTools) }
+            if keeps?.pointerTool != nil { kept.insert(.pointerTool) }
+            if keeps?.rawFiles != nil { kept.insert(.rawFiles) }
             self.values = values
             self.kept = kept
             keepsSearchResults = keeps?.searchResults != nil
@@ -75,36 +79,46 @@ public struct TabViewDraft: Equatable, Sendable {
             filters = keeps?.filters ?? state.filters
         }
 
-        /// What it keeps: the folder where checked, each setting checked with its value, each view's size where
-        /// checked, the Viewer's all together where checked. Starting in the Viewer opens it over the view it closes
-        /// to.
+        /// What it keeps: the folder where checked, each setting checked with its value, each line of each view's
+        /// options where checked. Starting in the Viewer opens it over the view it closes to.
         public var keeps: PaneKeeps {
             var view = FolderViewKeeps()
-            var sizes = ViewSizesKeeps()
-            for setting in kept {
-                if let size = setting.size {
-                    sizes.take(size, from: values.sizes)
-                } else if setting != .viewer {
-                    view.take(setting, from: values)
-                }
-            }
+            for setting in kept { view.take(setting, from: values) }
             let opensViewer = kept.contains(.view) && values.view == .viewer
             if opensViewer { view.setView(values.viewerClosesTo ?? FolderViewKeeps.viewerClosesToFirst) }
-            let keepsViewer = kept.contains(.viewer)
-            // Its look in the view; Read or Edit, the picture tools, RAW files and Follow are rows of the pane.
-            view.viewer = keepsViewer ? values.viewer?.look : nil
+            // Its look in the view; Read or Edit, the picture tools, the pointer tool, RAW files and Follow are rows of
+            // the pane.
+            let editing = view.viewer?.editing
+            let tools = view.viewer?.pictureTools
+            let pointer = view.viewer?.pointerTool
+            let raw = view.viewer?.rawFiles
+            view.viewer = view.viewer?.look
             return PaneKeeps(
-                folder: keepsFolder ? folder : nil, view: view, sizes: sizes.isEmpty ? nil : sizes,
-                opensViewer: opensViewer, viewerFollows: keepsViewer ? follows : nil,
-                viewerEditing: keepsViewer ? values.viewer?.editing : nil,
+                folder: keepsFolder ? folder : nil, view: view, opensViewer: opensViewer,
+                viewerFollows: keepsFollows ? follows : nil, viewerEditing: editing,
                 searchResults: keepsSearchResults ? searchResults : nil, filters: keepsFilters ? filters : nil,
-                pictureTools: keepsViewer ? values.viewer?.pictureTools : nil,
-                rawFiles: keepsViewer ? values.viewer?.rawFiles : nil)
+                pictureTools: tools, pointerTool: pointer, rawFiles: raw)
+        }
+
+        /// The lines of `mode`'s options kept, of all it has: with the Viewer's, Follow among them.
+        public func keptLines(of mode: ExplorerViewMode) -> (kept: Int, of: Int) {
+            let settings = FolderViewSetting.options(of: mode)
+            let follow = mode == .viewer ? 1 : 0
+            return (
+                settings.filter(kept.contains).count + (mode == .viewer && keepsFollows ? 1 : 0),
+                settings.count + follow
+            )
         }
 
         /// Keep `setting` or not.
         public mutating func keep(_ setting: FolderViewSetting, _ on: Bool) {
             if on { kept.insert(setting) } else { kept.remove(setting) }
+        }
+
+        /// Keep every line of `mode`'s options, Follow with the Viewer's, or none.
+        public mutating func keep(linesOf mode: ExplorerViewMode, _ on: Bool) {
+            for setting in FolderViewSetting.options(of: mode) { keep(setting, on) }
+            if mode == .viewer { keepsFollows = on }
         }
 
         /// A value chosen in a row: it is kept from then on, as choosing in Folder View Options keeps it.
@@ -113,46 +127,38 @@ public struct TabViewDraft: Equatable, Sendable {
             kept.insert(setting)
         }
 
-        /// The Icons view's or the Compact List's size chosen: kept from then on.
+        /// The Icons view's, the Compact List's or a preview view's size chosen: kept from then on.
         public mutating func set(_ size: ViewSizeKind, _ value: Int) {
             switch size {
             case .icons: values.sizes.iconSize = value
             case .compactList: values.sizes.compactListWidth = value
             case .previewGrid, .previewRows:
-                if let layout = size.previewsLayout { return set(previewSize: value, of: layout) }
+                if let layout = size.previewsLayout { changePreview(layout) { $0.size = value } }
             }
             kept.insert(FolderViewSetting(size))
         }
 
-        /// A preview view's captions and background chosen: kept from then on, with its size.
-        public mutating func set(previewLook look: PreviewLook, of layout: PreviewsLayout) {
-            changePreview(layout) { $0.look = look }
+        /// A part of a preview view's options chosen: kept from then on, on its own.
+        public mutating func set(
+            _ part: PreviewViewKeeps.Part, of layout: PreviewsLayout, _ change: (inout PreviewViewKeeps) -> Void
+        ) {
+            changePreview(layout, change)
+            kept.insert(.preview(layout, part))
         }
 
-        /// A preview view's size: kept from then on.
-        public mutating func set(previewSize value: Int, of layout: PreviewsLayout) {
-            changePreview(layout) { $0.size = value }
-        }
-
-        /// How a preview view shows sidecars: kept from then on, with its size.
-        public mutating func set(sidecars mode: SidecarMode, of layout: PreviewsLayout) {
-            changePreview(layout) { $0.sidecars = mode }
-        }
-
-        /// The Viewer's Follow chosen: kept from then on, with the rest of the Viewer's.
+        /// The Viewer's Follow chosen: kept from then on.
         public mutating func set(follows: Bool) {
             self.follows = follows
-            kept.insert(.viewer)
+            keepsFollows = true
         }
 
         private mutating func changePreview(_ layout: PreviewsLayout, _ change: (inout PreviewViewKeeps) -> Void) {
-            let size = ViewSizeKind.previews(layout)
             var preview =
                 values.sizes[layout]
-                ?? PreviewViewKeeps(size: size.defaultValue, look: PreviewLooks.defaults[layout])
+                ?? PreviewViewKeeps(
+                    size: AppPreferenceLimits.previewSizeDefault(layout), look: PreviewLooks.defaults[layout])
             change(&preview)
             values.sizes[layout] = preview
-            kept.insert(FolderViewSetting(size))
         }
     }
 
@@ -244,8 +250,15 @@ public struct TabViewDraft: Equatable, Sendable {
             let viewOnly = { (state: PaneState) in
                 let opens = state.viewer != nil || state.viewerInPlace || state.settings.view == .viewer
                 return PaneKeeps(
-                    view: FolderViewKeeps(view: state.settings.view, viewerClosesTo: state.settings.viewerClosesTo),
-                    opensViewer: opens, viewerFollows: opens ? state.viewer?.follows == true : nil)
+                    view: FolderViewKeeps(
+                        view: state.settings.view, viewerClosesTo: state.settings.viewerClosesTo,
+                        viewer: opens
+                            ? (state.settings.viewer ?? ViewerKeeps()).applied(to: ViewerKeeps.first).look : nil),
+                    opensViewer: opens, viewerFollows: opens ? state.viewer?.follows == true : nil,
+                    viewerEditing: opens ? state.viewerDefaults.editing : nil,
+                    pictureTools: opens ? state.pictureTools : nil,
+                    pointerTool: opens ? state.pictureTools.pointer : nil,
+                    rawFiles: opens ? state.rawFiles : nil)
             }
             left = Pane(state: leftState, keeps: viewOnly(leftState))
             right = Pane(state: rightState, keeps: viewOnly(rightState))
@@ -326,6 +339,7 @@ public struct TabViewDraft: Equatable, Sendable {
             var pane = self[group]
             pane.keepsFolder = false
             pane.kept = []
+            pane.keepsFollows = false
             pane.keepsSearchResults = false
             pane.keepsFilters = false
             self[group] = pane
@@ -349,14 +363,33 @@ public enum SavedViewText {
         return parts
     }
 
-    /// A view's size as the list of tab views says it.
-    public static func sizeName(_ size: ViewSizeKind) -> String {
+    /// What `sizes` keeps of `size`'s view, as the list of tab views says it: "icon size", "Preview Grid's size,
+    /// captions, background and sidecars"; nil where it keeps nothing of it.
+    public static func sizeName(_ size: ViewSizeKind, in sizes: ViewSizesKeeps) -> String? {
         switch size {
-        case .icons: "icon size"
-        case .compactList: "column width"
-        case .previewGrid: "Preview Grid's size, captions, background and sidecars"
-        case .previewRows: "Preview Rows' size, captions, background and sidecars"
+        case .icons: return sizes.iconSize == nil ? nil : "icon size"
+        case .compactList: return sizes.compactListWidth == nil ? nil : "column width"
+        case .previewGrid, .previewRows:
+            guard let layout = size.previewsLayout, let kept = sizes[layout] else { return nil }
+            let names: [PreviewViewKeeps.Part: String] = [
+                .size: "size", .captions: "captions", .background: "background", .sidecars: "sidecars",
+            ]
+            let parts = PreviewViewKeeps.Part.allCases.filter(kept.keeps).compactMap { names[$0] }
+            return (layout == .grid ? "Preview Grid's " : "Preview Rows' ") + listed(parts)
         }
+    }
+
+    /// What a tab view keeps of the Viewer's look: "Viewer's background and sidecars", "Viewer's background".
+    static func viewerLookName(_ look: ViewerKeeps) -> String? {
+        let parts = [look.background != nil ? "background" : nil, look.sidecars != nil ? "sidecars" : nil]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : "Viewer's " + listed(parts)
+    }
+
+    /// "a", "a and b", "a, b and c".
+    private static func listed(_ parts: [String]) -> String {
+        guard parts.count > 1, let last = parts.last else { return parts.first ?? "" }
+        return parts.dropLast().joined(separator: ", ") + " and " + last
     }
 
     /// A divider as the sheet and the list say it.
@@ -389,11 +422,14 @@ public enum SavedViewText {
         if let sort = view.sort { parts.append(prefix + "by \(sort.by.title.lowercased())") }
         if let first = view.foldersFirst { parts.append(prefix + (first ? "folders first" : "folders mixed in")) }
         if view.columns != nil { parts.append(prefix + "columns") }
-        for size in pane.sizes?.kept ?? [] { parts.append(prefix + sizeName(size)) }
-        if view.viewer != nil { parts.append(prefix + "Viewer's background and sidecars") }
+        if let sizes = pane.sizes {
+            for size in sizes.kept { if let name = sizeName(size, in: sizes) { parts.append(prefix + name) } }
+        }
+        if let name = view.viewer.flatMap(viewerLookName) { parts.append(prefix + name) }
         if let results = pane.searchResults { parts.append(prefix + "search view: " + results.summary) }
         if let filters = pane.filters { parts.append(prefix + "filters " + filters.summary) }
         if let tools = pane.pictureTools { parts.append(prefix + "picture tools: " + tools.summary) }
+        if let pointer = pane.pointerTool { parts.append(prefix + "pointer tool: " + pointer.label.lowercased()) }
         if let raw = pane.rawFiles { parts.append(prefix + "RAW files: " + raw.summary) }
         return parts
     }

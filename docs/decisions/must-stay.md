@@ -94,6 +94,8 @@ Each has beside it what would break or be lost without it;
 
 ## State and preferences
 
+- **Reading a preview view's options of before** (`PreviewViewKeeps`' `look`): folder views and tab views written before 2026-12-06 kept a preview view's size, captions, background and sidecars together, the captions and background as one `look`, and wrote the sidecars only when folded. One with `look` is read as keeping every part, sidecars it doesn't name as files; without it, a folder that kept Preview Grid's look would read as keeping its size alone, and lose its captions and background on upgrade. New files never write `look`.
+- **Reading the pointer tool saved with the picture tools** (`ViewerKeeps.pointerTool`, `PaneKeeps.pointerTool`): folder views and tab views written before 2026-12-06 kept the pointer tool inside the picture tools (`pointer`, or `liveText` before the pointer tools). One whose picture tools name it is read as keeping the pointer tool too; without it, a folder that kept Zoom with its picture tools would lose it on upgrade. New files write the picture tools without it, and the pointer tool as `pointerTool` where kept.
 - **Reading the sizes of before** (`SavedSize`, and the names with an "s" the sanitizer and the folder views still read, as `iconSizes` for `iconSize`): releases up to 2026-12-03 kept each view's size twice, `{"standard": 64, "finder": 64}`, under those names;
   without it a size set then is lost on upgrade.
   It may go in the first release after 2027-06-03, six months on, when few still run those releases.

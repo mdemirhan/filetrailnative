@@ -28,7 +28,7 @@ extension BrowserPane {
             settings.pictureTools = own.pictureTools
             settings.rawFiles = own.rawFiles
         }
-        if !own, let tools = folderViewer?.pictureTools { settings.pictureTools = tools }
+        if !own, let viewer = folderViewer { settings.pictureTools = viewer.tools(over: settings.pictureTools) }
         if !own, let raw = folderViewer?.rawFiles { settings.rawFiles = raw }
         return settings
     }
@@ -53,8 +53,9 @@ extension BrowserPane {
     /// app's Read or Edit, picture tools and RAW options, as those chosen by hand are; a viewer open in it shows the
     /// tools and the RAW options at once.
     func takeViewerDefaults(_ keeps: PaneKeeps) {
-        if let tools = keeps.pictureTools, let tab {
-            changeOwnSettings { $0.pictureTools = tools }
+        if keeps.pictureTools != nil || keeps.pointerTool != nil, let tab {
+            let kept = ViewerKeeps(pictureTools: keeps.pictureTools, pointerTool: keeps.pointerTool)
+            changeOwnSettings { $0.pictureTools = kept.tools(over: $0.pictureTools) }
             viewer?.settings = viewerSettings(tab.preferences)
         }
         if let raw = keeps.rawFiles, let tab {
@@ -162,16 +163,16 @@ extension BrowserPane {
                 if let width = sizes.compactListWidth { $0.compactListWidth = width }
                 for layout in PreviewsLayout.allCases {
                     guard let kept = sizes[layout] else { continue }
-                    $0.previewSizes[layout] = kept.size
-                    $0.previewLooks[layout] = kept.look
-                    $0.previewSidecars[layout] = kept.sidecars
+                    if let size = kept.size { $0.previewSizes[layout] = size }
+                    $0.previewLooks[layout] = kept.look(over: $0.previewLooks[layout])
+                    if let sidecars = kept.sidecars { $0.previewSidecars[layout] = sidecars }
                 }
             }
         }
         if let look = keeps.viewer {
             changeOwnSettings {
-                $0.viewerBackground = look.background
-                $0.viewerSidecars = look.sidecars
+                if let background = look.background { $0.viewerBackground = background }
+                if let sidecars = look.sidecars { $0.viewerSidecars = sidecars }
             }
         }
     }

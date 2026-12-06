@@ -169,9 +169,11 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             #expect(pane.content.pictureBackground == .black && pane.content.foldsSidecars)
             let draft = TabViewDraft.Pane(state: pane.tabViewState, keeps: nil)
-            #expect(draft.values.viewer?.look == look && !draft.kept.contains(.viewer))
+            #expect(draft.values.viewer?.look == look && draft.keptLines(of: .viewer).kept == 0)
             var kept = draft
-            kept.keep(.viewer, true)
+            kept.keep(.viewerBackground, true)
+            #expect(kept.keeps.view.viewer == ViewerKeeps(background: .black), "a line kept alone")
+            kept.keep(linesOf: .viewer, true)
             #expect(kept.keeps.view.viewer == look, "its look alone: Read or Edit and the tools are rows of their own")
             #expect(
                 SavedViewText.parts(TabViewKeeps(pane: kept.keeps)).contains {
@@ -186,7 +188,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let pane = tab.activePane
             let own = pane.ownViewerDefaults.editing
-            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerKeeps(editing: !own) }
+            pane.setFolderViewValue(.viewerEditing) { $0.viewer?.editing = !own }
             tab.perform(.updateFolderView)
             pane.content.select(paths: [harness.folder.appending("note.txt").path])
             await apply(TabViewKeeps(panes: 1, pane: PaneKeeps(opensViewer: true)), to: tab)

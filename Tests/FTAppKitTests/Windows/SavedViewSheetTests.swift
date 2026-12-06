@@ -180,9 +180,13 @@ extension ExplorerWindowlessTests {
                 order.firstIndex(of: "tabViewOptions.viewerClosesTo")
                     == order.firstIndex(of: "tabViewOptions.view").map { $0 + 1 })
             #expect(order.contains("tabViewOptions.readEdit") && order.contains("tabViewOptions.follow"))
+            // Each line's checkbox, then its control.
+            #expect(
+                order.firstIndex(of: "tabViewOptions.keep.viewerBackground")
+                    == order.firstIndex(of: "tabViewOptions.keepView").map { $0 + 1 })
             #expect(
                 order.firstIndex(of: "tabViewOptions.viewerBackground")
-                    == order.firstIndex(of: "tabViewOptions.keepView").map { $0 + 1 })
+                    == order.firstIndex(of: "tabViewOptions.keep.viewerBackground").map { $0 + 1 })
             // With one pane too, the pane can start in the Viewer.
             try SheetInput.choose("One", in: "tabViewOptions.panes", of: sheet)
             sheet.showGroupForTesting(.onePane)
@@ -466,8 +470,8 @@ extension ExplorerWindowlessTests {
             #expect(tall == sheet.panelSize(in: NSSize(width: 1000, height: 3000)))
         }
 
-        // Each preview view's group has a Background line: chosen for Preview Rows, it is what that view's group
-        // keeps, with its captions, and Preview Grid, not kept, keeps nothing.
+        // Each preview view's lines have a Background line with a checkbox of its own: checked for Preview Rows and a
+        // background chosen, it is all that view keeps, and Preview Grid, not kept, keeps nothing.
         @Test func eachPreviewViewKeepsItsOwnBackground() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -480,15 +484,19 @@ extension ExplorerWindowlessTests {
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewBackground.rows", in: sheet, as: NSPopUpButton.self))
             #expect(rows.itemTitles == ["Window", "Neutral Grey", "Black"] && !rows.isEnabled)
-            try SheetInput.click("tabViewOptions.keepView", in: sheet)
+            try SheetInput.click("tabViewOptions.keep.previewRowsBackground", in: sheet)
+            #expect(rows.isEnabled)
+            let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: sheet).first)
+            #expect(panel.partlyKeptMarksForTesting == [.previewRows])
+            #expect(
+                SheetInput.control("tabViewOptions.keepView", in: sheet, as: NSButton.self)?.state == .mixed)
             try SheetInput.choose("Black", in: "tabViewOptions.previewBackground.rows", of: sheet)
             SheetInput.focus(sheet.nameBox, in: tab.window)
             try SheetInput.type("Dark rows", in: tab.window)
             try SheetInput.press(["Return"], in: tab.window)
             #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
             let sizes = tab.preferences.tabViews.first?.keeps.pane?.sizes
-            #expect(sizes?.previewRows?.look.background == .black)
-            #expect(sizes?.previewRows?.look.caption == PreviewLooks.defaults.rows.caption)
+            #expect(sizes?.previewRows == PreviewViewKeeps(background: .black))
             #expect(sizes?.previewGrid == nil)
         }
 
@@ -537,7 +545,7 @@ extension ExplorerWindowlessTests {
             let sheet = try SheetInput.tabSheet(tab)
             let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: sheet).first)
             var heights: Set<Double> = []
-            for setting in FolderViewSetting.eachView {
+            for setting in ExplorerViewMode.menuOrder {
                 panel.choose(setting)
                 #expect(SheetInput.controlsOutside(panel).isEmpty, "\(setting): \(SheetInput.controlsOutside(panel))")
                 heights.insert(panel.fittingSize.height)

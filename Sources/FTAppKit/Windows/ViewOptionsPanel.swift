@@ -3,38 +3,46 @@ import AppKit
 import FTFoundation
 
 /// Each view's own options in one panel (Folder View Options, Tab View Options): a bar of the six views' icons, the
-/// toolbar's, each marked with a check while its options are kept and a dot while they are changed and not saved; under
-/// it, the chosen view's checkbox, which keeps its options or not, and a line for each of them. One view shows at a
-/// time, the panel as tall whichever it is, so it doesn't grow with the views.
+/// toolbar's, each marked with a check while its options are kept, a dash while some are, and a dot while they are
+/// changed and not saved; under it, the chosen view's checkbox, which keeps its options or not, and a line for each of
+/// them. A view with more than one line has a checkbox on each, which keeps that line alone, the view's checkbox over
+/// them on, mixed or off. One view shows at a time, the panel as tall whichever it is, so it doesn't grow with the
+/// views.
 @MainActor
 final class ViewOptionsPanel: NSView {
     /// The view whose options show.
-    private(set) var shown: FolderViewSetting
+    private(set) var shown: ExplorerViewMode
     /// A view's icon clicked: the window shows that view's options.
-    var onChoose: (FolderViewSetting) -> Void = { _ in }
-    /// Keeps the shown view's options, or not.
+    var onChoose: (ExplorerViewMode) -> Void = { _ in }
+    /// Keeps the shown view's options, or not: every line, or none.
     let keepBox: ClosureButton
     private let keepNote = NSTextField(labelWithString: "")
     private let keepTitle: NSStackView
     private var mark: NSView?
-    private var tabs: [FolderViewSetting: ViewOptionsTab] = [:]
+    private var tabs: [ExplorerViewMode: ViewOptionsTab] = [:]
     private let lines = NSStackView()
+    /// The shown view's options as kept: all of them, some, none.
+    private var shownKept: NSControl.StateValue = .off
 
     /// `id` names its parts for tests and the accessibility tree (`<id>.show.<view>`, `<id>.keepView`); `linesHeight`
     /// is the room for the tallest view's lines, as they measure, which the panel keeps whichever view shows (lines
     /// taller than it still fit: the panel grows rather than cut them); `keep` is given the shown view and whether to
-    /// keep it.
+    /// keep all its options (with some or none kept) or none (with all).
     init(
-        id: String, shown: FolderViewSetting, rowHeight: Double, linesHeight: Double,
-        keep: @escaping (FolderViewSetting, Bool) -> Void
+        id: String, shown: ExplorerViewMode, rowHeight: Double, linesHeight: Double,
+        keep: @escaping (ExplorerViewMode, Bool) -> Void
     ) {
         self.shown = shown
-        var showing: () -> FolderViewSetting = { shown }
-        keepBox = ClosureButton(checkboxWithTitle: "") { box in keep(showing(), box.state == .on) }
+        var showing: () -> (ExplorerViewMode, NSControl.StateValue) = { (shown, .off) }
+        keepBox = ClosureButton(checkboxWithTitle: "") { _ in
+            let (mode, kept) = showing()
+            keep(mode, kept != .on)
+        }
+        keepBox.allowsMixedState = true
         keepBox.setAccessibilityIdentifier("\(id).keepView")
         keepTitle = NSStackView(views: [keepBox])
         super.init(frame: .zero)
-        showing = { [unowned self] in self.shown }
+        showing = { [unowned self] in (self.shown, self.shownKept) }
         translatesAutoresizingMaskIntoConstraints = false
 
         let bar = NSStackView()
@@ -44,11 +52,11 @@ final class ViewOptionsPanel: NSView {
         bar.setAccessibilityElement(true)
         bar.setAccessibilityRole(.radioGroup)
         bar.setAccessibilityLabel("Views")
-        for setting in FolderViewSetting.eachView {
-            let tab = ViewOptionsTab(setting, id: "\(id).show.\(setting.rawValue)") { [weak self] in
-                self?.onChoose(setting)
+        for mode in ExplorerViewMode.menuOrder {
+            let tab = ViewOptionsTab(mode, id: "\(id).show.\(Self.name(of: mode))") { [weak self] in
+                self?.onChoose(mode)
             }
-            tabs[setting] = tab
+            tabs[mode] = tab
             bar.addArrangedSubview(tab)
         }
         let line = NSBox()
@@ -116,26 +124,46 @@ final class ViewOptionsPanel: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Shows `setting`'s options (`lines`, a row each, made by the window), which views are kept and which are changed
-    /// (`changed`, each dot's tooltip), and while the shown view isn't kept, `notKept` beside its checkbox. Nothing is
-    /// changed that is as it was.
-    func show(
-        _ setting: FolderViewSetting, lines shownLines: [NSView], kept: Set<FolderViewSetting>,
-        changed: [FolderViewSetting: String] = [:], notKept: String
-    ) {
-        shown = setting
-        for (view, tab) in tabs {
-            tab.show(selected: view == setting, kept: kept.contains(view), changed: changed[view])
+    /// What names a view in the parts' identifiers: the setting its options were before each line was one
+    /// (`icons`, `columns`, `compactList`, `previewGrid`, `previewRows`, `viewer`).
+    nonisolated static func name(of mode: ExplorerViewMode) -> String {
+        switch mode {
+        case .icons: "icons"
+        case .details: "columns"
+        case .list: "compactList"
+        case .previewGrid: "previewGrid"
+        case .previewRows: "previewRows"
+        case .viewer: "viewer"
         }
-        let name = setting.ownView?.menuName ?? setting.label
+    }
+
+    /// The state of a view's checkbox, and of its icon's mark, for `kept` of its `of` lines: on with all of them,
+    /// mixed with some, off with none.
+    static func state(kept: Int, of count: Int) -> NSControl.StateValue {
+        kept == 0 ? .off : kept >= count ? .on : .mixed
+    }
+
+    /// Shows `mode`'s options (`lines`, a row each, made by the window), how much of each view is kept (`kept`, absent
+    /// for none) and which are changed (`changed`, each dot's tooltip), a dot by the view's checkbox while
+    /// `changedView` (the view's one line changed, where its lines have no checkbox of their own), and while none of
+    /// the shown view's options are kept, `notKept` beside its checkbox. Nothing is changed that is as it was.
+    func show(
+        _ mode: ExplorerViewMode, lines shownLines: [NSView], kept: [ExplorerViewMode: NSControl.StateValue],
+        changed: [ExplorerViewMode: String] = [:], changedView: String? = nil, notKept: String
+    ) {
+        shown = mode
+        for (view, tab) in tabs {
+            tab.show(selected: view == mode, kept: kept[view] ?? .off, changed: changed[view])
+        }
+        let name = mode.menuName
         if keepBox.title != name { keepBox.title = name }
         keepBox.setAccessibilityLabel("Keep \(name)\u{2019}s options")
-        let isKept = kept.contains(setting)
-        let state: NSControl.StateValue = isKept ? .on : .off
+        let state = kept[mode] ?? .off
+        shownKept = state
         if keepBox.state != state { keepBox.state = state }
-        let note = isKept ? "" : notKept
+        let note = state == .off ? notKept : ""
         if keepNote.stringValue != note { keepNote.stringValue = note }
-        if let text = changed[setting] {
+        if let text = changedView {
             if let mark {
                 mark.toolTip = text
             } else {
@@ -168,36 +196,40 @@ final class ViewOptionsPanel: NSView {
     }
 
     #if DEBUG
-        /// What the panel marks, as a test reads it.
-        var keptMarksForTesting: Set<FolderViewSetting> { Set(tabs.filter(\.value.showsKept).keys) }
-        var changedMarksForTesting: Set<FolderViewSetting> { Set(tabs.filter(\.value.showsChanged).keys) }
+        /// What the panel marks, as a test reads it: the views whose options are all kept, some, and changed.
+        var keptMarksForTesting: Set<ExplorerViewMode> { Set(tabs.filter { $0.value.showsKept == .on }.keys) }
+        var partlyKeptMarksForTesting: Set<ExplorerViewMode> {
+            Set(tabs.filter { $0.value.showsKept == .mixed }.keys)
+        }
+        var changedMarksForTesting: Set<ExplorerViewMode> { Set(tabs.filter(\.value.showsChanged).keys) }
         var showsChangedMark: Bool { mark != nil }
         var linesForTesting: [NSView] { lines.arrangedSubviews }
-        /// The check and the dot over a view's icon.
-        func badgesForTesting(_ setting: FolderViewSetting) -> [NSView] { tabs[setting]?.badges ?? [] }
+        /// The check, the dash and the dot over a view's icon.
+        func badgesForTesting(_ mode: ExplorerViewMode) -> [NSView] { tabs[mode]?.badges ?? [] }
         var keepNoteForTesting: String { keepNote.stringValue }
         /// A view's icon clicked, as a person clicks it.
-        func choose(_ setting: FolderViewSetting) { tabs[setting]?.button.performClick(nil) }
+        func choose(_ mode: ExplorerViewMode) { tabs[mode]?.button.performClick(nil) }
     #endif
 }
 
 /// A view's icon in a view-options panel's bar: accent on a rounded fill while its options show, as a segmented
-/// control's chosen segment, with a check while they are kept and an orange dot while they are changed and not saved;
-/// to VoiceOver, one of the bar's radio buttons, saying whether it is kept and changed.
+/// control's chosen segment, with a check while they are kept, a dash while some are (as a checkbox shows it), and an
+/// orange dot while they are changed and not saved; to VoiceOver, one of the bar's radio buttons, saying whether it is
+/// kept and changed.
 @MainActor
 private final class ViewOptionsTab: NSView {
     let button: ClosureButton
-    private let setting: FolderViewSetting
+    private let mode: ExplorerViewMode
     private let check = BadgeImage()
+    private let some = BadgeImage()
     private let dot = BadgeImage()
     private let fill = NSBox()
-    var badges: [NSView] { [check, dot] }
-    private(set) var showsKept = false
+    var badges: [NSView] { [check, some, dot] }
+    private(set) var showsKept: NSControl.StateValue = .off
     private(set) var showsChanged = false
 
-    init(_ setting: FolderViewSetting, id: String, chosen: @escaping () -> Void) {
-        self.setting = setting
-        let mode = setting.ownView ?? .details
+    init(_ mode: ExplorerViewMode, id: String, chosen: @escaping () -> Void) {
+        self.mode = mode
         button = ClosureButton(title: "", action: chosen)
         super.init(frame: .zero)
         button.image = NSImage(
@@ -216,13 +248,16 @@ private final class ViewOptionsTab: NSView {
         check.symbolConfiguration =
             NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .controlAccentColor]))
+        some.image = NSImage(systemSymbolName: "minus.circle.fill", accessibilityDescription: nil)
+        some.symbolConfiguration = check.symbolConfiguration
         dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
         dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
         dot.contentTintColor = .systemOrange
         // The button says what they mark.
         check.setAccessibilityElement(false)
+        some.setAccessibilityElement(false)
         dot.setAccessibilityElement(false)
-        for view in [fill, button, check, dot] {
+        for view in [fill, button, check, some, dot] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -237,25 +272,28 @@ private final class ViewOptionsTab: NSView {
             fill.heightAnchor.constraint(equalTo: button.heightAnchor),
             check.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 12),
             check.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: 7),
+            some.centerXAnchor.constraint(equalTo: check.centerXAnchor),
+            some.centerYAnchor.constraint(equalTo: check.centerYAnchor),
             dot.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 12),
             dot.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: -8),
         ])
-        show(selected: false, kept: false, changed: nil)
+        show(selected: false, kept: .off, changed: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func show(selected: Bool, kept: Bool, changed: String?) {
+    func show(selected: Bool, kept: NSControl.StateValue, changed: String?) {
         let tint: NSColor = selected ? .controlAccentColor : .secondaryLabelColor
         if button.contentTintColor != tint { button.contentTintColor = tint }
         fill.isHidden = !selected
         showsKept = kept
         showsChanged = changed != nil
-        check.isHidden = !kept
+        check.isHidden = kept != .on
+        some.isHidden = kept != .mixed
         dot.isHidden = changed == nil
-        let name = setting.ownView?.menuName ?? setting.label
-        let says = [kept ? "kept" : "not kept", changed.map { _ in "changed" }].compactMap { $0 }.joined(
-            separator: ", ")
+        let name = mode.menuName
+        let keptSays = kept == .on ? "kept" : kept == .mixed ? "partly kept" : "not kept"
+        let says = [keptSays, changed.map { _ in "changed" }].compactMap { $0 }.joined(separator: ", ")
         button.toolTip = "\(name): \(says)" + (changed.map { " (\($0))" } ?? "")
         button.setAccessibilityLabel("\(name), \(says)")
         button.setAccessibilityValue(NSNumber(value: selected ? 1 : 0))
@@ -414,9 +452,9 @@ enum ViewOptionsControls {
         return box
     }
 
-    /// The "Each View's Options" checkbox's state for `kept` of the six.
-    static func allViewsState(kept: Int) -> NSControl.StateValue {
-        kept == 0 ? .off : kept == FolderViewSetting.eachView.count ? .on : .mixed
+    /// The "Each View's Options" checkbox's state for `kept` of every view's lines, `of` in all.
+    static func allViewsState(kept: Int, of count: Int = FolderViewSetting.eachView.count) -> NSControl.StateValue {
+        ViewOptionsPanel.state(kept: kept, of: count)
     }
 }
 

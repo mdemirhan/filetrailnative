@@ -2,31 +2,53 @@ import Foundation
 
 /// The settings a folder's view can keep (View ▸ Folder View), in the order Folder View Options lists them: the view
 /// (with the one the Viewer closes to, where it is the Viewer), the three that hold in every view, then each view's
-/// own options in the toolbar's order: the Icons view's icon size, the List's columns, the Compact List's column width,
-/// each preview view's size with its captions, background and sidecars, and the Viewer's.
+/// own options in the toolbar's order, each a setting of its own: the Icons view's icon size, the List's columns, the
+/// Compact List's column width, each preview view's size, captions, background and sidecars, and the Viewer's
+/// background, sidecars, Read or Edit, picture tools, pointer tool and RAW files.
 public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
-    case view, groupBy, sort, foldersFirst, icons, columns, compactList, previewGrid, previewRows, viewer
+    case view, groupBy, sort, foldersFirst, icons, columns, compactList
+    case previewGridSize, previewGridCaptions, previewGridBackground, previewGridSidecars
+    case previewRowsSize, previewRowsCaptions, previewRowsBackground, previewRowsSidecars
+    case viewerBackground, viewerSidecars, viewerEditing, pictureTools, pointerTool, rawFiles
 
     /// What the Folder Views list tags it with.
     public var label: String {
+        if let preview = previewPart { return "\(preview.layout.title) \(lineTitle)" }
         switch self {
-        case .view: "View"
-        case .groupBy: "Group By"
-        case .sort: "Sort"
-        case .foldersFirst: "Folders First"
-        case .icons: "Icons"
-        case .columns: "Columns"
-        case .compactList: "Compact List"
-        case .previewGrid: "Preview Grid"
-        case .previewRows: "Preview Rows"
-        case .viewer: "Viewer"
+        case .view: return "View"
+        case .groupBy: return "Group By"
+        case .sort: return "Sort"
+        case .foldersFirst: return "Folders First"
+        case .icons: return "Icons"
+        case .columns: return "Columns"
+        case .compactList: return "Compact List"
+        case .viewerBackground: return "Viewer Background"
+        case .viewerSidecars: return "Viewer Sidecar Files"
+        case .viewerEditing: return "Read or Edit"
+        default: return lineTitle
         }
     }
 
-    /// Each view's own options, one setting a view, in the toolbar's order of the views.
-    public static let eachView: [FolderViewSetting] = [
-        .icons, .columns, .compactList, .previewGrid, .previewRows, .viewer,
-    ]
+    /// What its line in a view's options is called, under the view's name.
+    public var lineTitle: String {
+        switch self {
+        case .icons: "Icon Size"
+        case .columns: "Columns"
+        case .compactList: "Column Width"
+        case .previewGridSize, .previewRowsSize: "Size"
+        case .previewGridCaptions, .previewRowsCaptions: "Captions"
+        case .previewGridBackground, .previewRowsBackground, .viewerBackground: "Background"
+        case .previewGridSidecars, .previewRowsSidecars, .viewerSidecars: "Sidecar Files"
+        case .viewerEditing: "Read or Edit"
+        case .pictureTools: "Picture Tools"
+        case .pointerTool: "Pointer Tool"
+        case .rawFiles: "RAW Files"
+        case .view, .groupBy, .sort, .foldersFirst: label
+        }
+    }
+
+    /// Each view's own options, a setting a line, in the toolbar's order of the views and each view's lines in order.
+    public static let eachView: [FolderViewSetting] = ExplorerViewMode.menuOrder.flatMap(options(of:))
 
     /// The view whose own options it is; nil for the settings of every view.
     public var ownView: ExplorerViewMode? {
@@ -35,21 +57,76 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .icons: .icons
         case .columns: .details
         case .compactList: .list
-        case .previewGrid: .previewGrid
-        case .previewRows: .previewRows
-        case .viewer: .viewer
+        case .previewGridSize, .previewGridCaptions, .previewGridBackground, .previewGridSidecars: .previewGrid
+        case .previewRowsSize, .previewRowsCaptions, .previewRowsBackground, .previewRowsSidecars: .previewRows
+        case .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools, .pointerTool, .rawFiles: .viewer
         }
     }
 
-    /// The view's own options of `mode`.
-    public static func options(of mode: ExplorerViewMode) -> FolderViewSetting {
+    /// The view's own options of `mode`, a setting a line, in the order its lines show.
+    public static func options(of mode: ExplorerViewMode) -> [FolderViewSetting] {
         switch mode {
-        case .icons: .icons
-        case .details: .columns
-        case .list: .compactList
-        case .previewGrid: .previewGrid
-        case .previewRows: .previewRows
-        case .viewer: .viewer
+        case .icons: return [.icons]
+        case .details: return [.columns]
+        case .list: return [.compactList]
+        case .previewGrid, .previewRows:
+            guard let layout = mode.previewsLayout else { return [] }
+            return PreviewViewKeeps.Part.allCases.map { preview(layout, $0) }
+        case .viewer: return ViewerKeeps.Part.allCases.map(viewer)
+        }
+    }
+
+    /// A part of a preview view's options.
+    public static func preview(_ layout: PreviewsLayout, _ part: PreviewViewKeeps.Part) -> FolderViewSetting {
+        switch (layout, part) {
+        case (.grid, .size): .previewGridSize
+        case (.grid, .captions): .previewGridCaptions
+        case (.grid, .background): .previewGridBackground
+        case (.grid, .sidecars): .previewGridSidecars
+        case (.rows, .size): .previewRowsSize
+        case (.rows, .captions): .previewRowsCaptions
+        case (.rows, .background): .previewRowsBackground
+        case (.rows, .sidecars): .previewRowsSidecars
+        }
+    }
+
+    /// The preview view and the part of its options it is; nil for the others.
+    public var previewPart: (layout: PreviewsLayout, part: PreviewViewKeeps.Part)? {
+        switch self {
+        case .previewGridSize: (.grid, .size)
+        case .previewGridCaptions: (.grid, .captions)
+        case .previewGridBackground: (.grid, .background)
+        case .previewGridSidecars: (.grid, .sidecars)
+        case .previewRowsSize: (.rows, .size)
+        case .previewRowsCaptions: (.rows, .captions)
+        case .previewRowsBackground: (.rows, .background)
+        case .previewRowsSidecars: (.rows, .sidecars)
+        default: nil
+        }
+    }
+
+    /// A part of the Viewer's options.
+    public static func viewer(_ part: ViewerKeeps.Part) -> FolderViewSetting {
+        switch part {
+        case .background: .viewerBackground
+        case .sidecars: .viewerSidecars
+        case .editing: .viewerEditing
+        case .pictureTools: .pictureTools
+        case .pointerTool: .pointerTool
+        case .rawFiles: .rawFiles
+        }
+    }
+
+    /// The part of the Viewer's options it is; nil for the others.
+    public var viewerPart: ViewerKeeps.Part? {
+        switch self {
+        case .viewerBackground: .background
+        case .viewerSidecars: .sidecars
+        case .viewerEditing: .editing
+        case .pictureTools: .pictureTools
+        case .pointerTool: .pointerTool
+        case .rawFiles: .rawFiles
+        default: nil
         }
     }
 
@@ -58,67 +135,163 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         switch self {
         case .icons: .icons
         case .compactList: .compactList
-        case .previewGrid: .previewGrid
-        case .previewRows: .previewRows
-        case .view, .groupBy, .sort, .foldersFirst, .columns, .viewer: nil
+        case .previewGridSize: .previewGrid
+        case .previewRowsSize: .previewRows
+        default: nil
         }
     }
 
-    /// The setting that keeps `size`.
+    /// The setting that keeps `size`: a preview view's size alone.
     public init(_ size: ViewSizeKind) {
         switch size {
         case .icons: self = .icons
         case .compactList: self = .compactList
-        case .previewGrid: self = .previewGrid
-        case .previewRows: self = .previewRows
+        case .previewGrid: self = .previewGridSize
+        case .previewRows: self = .previewRowsSize
         }
     }
 }
 
-/// The Viewer's own, which a folder's view and a tab view keep: the background behind its pictures and how its strip
-/// shows sidecar files, a passing look's as well; and, kept by a folder's view with them, Read or Edit, the picture
-/// tools and how RAW files show. A tab view keeps those three on rows of its own
-/// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`, `PaneKeeps.rawFiles`), and leaves them out here.
+/// The Viewer's own, which a folder's view and a tab view keep, each part on its own (nil: the pane's own stays): the
+/// background behind its pictures and how its strip shows sidecar files, a passing look's as well; Read or Edit; the
+/// picture tools; the pointer tool; and how RAW files show. A tab view keeps the last four on rows of its own
+/// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`, `PaneKeeps.pointerTool`, `PaneKeeps.rawFiles`), and leaves
+/// them out here.
 public struct ViewerKeeps: Codable, Equatable, Sendable {
-    public var background: PictureBackground
-    public var sidecars: SidecarMode
-    /// Whether a text opens to be edited; nil where the pane's own Read or Edit stays.
+    /// Its parts, in the order its lines show.
+    public enum Part: String, CaseIterable, Sendable {
+        case background, sidecars, editing, pictureTools, pointerTool, rawFiles
+    }
+
+    public var background: PictureBackground?
+    public var sidecars: SidecarMode?
+    /// Whether a text opens to be edited.
     public var editing: Bool?
-    /// The picture tools shown; nil where the pane's own stay.
-    public var pictureTools: PictureToolsShown?
-    /// How RAW files show; nil where the pane's own stays.
+    /// The picture tools shown, the pointer tool apart: theirs is always none here.
+    public var pictureTools: PictureToolsShown? {
+        didSet { if let tools = pictureTools, tools.pointer != .none { pictureTools = tools.with(pointer: .none) } }
+    }
+    /// The pointer tool.
+    public var pointerTool: PointerTool?
+    /// How RAW files show.
     public var rawFiles: RawFilesOptions?
 
+    /// The pointer tool is `pointerTool`, never the one `pictureTools` has.
     public init(
-        background: PictureBackground = .window, sidecars: SidecarMode = .fold, editing: Bool? = nil,
-        pictureTools: PictureToolsShown? = nil, rawFiles: RawFilesOptions? = nil
+        background: PictureBackground? = nil, sidecars: SidecarMode? = nil, editing: Bool? = nil,
+        pictureTools: PictureToolsShown? = nil, pointerTool: PointerTool? = nil, rawFiles: RawFilesOptions? = nil
     ) {
         self.background = background
         self.sidecars = sidecars
         self.editing = editing
-        self.pictureTools = pictureTools
+        self.pictureTools = pictureTools?.with(pointer: .none)
+        self.pointerTool = pointerTool
         self.rawFiles = rawFiles
     }
 
-    /// Each read on its own: one the app doesn't know is as it first is.
+    /// The picture tools and the pointer tool, kept apart, as one pane has them together.
+    public init(tools: PictureToolsShown) {
+        self.init(pictureTools: tools, pointerTool: tools.pointer)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case background, sidecars, editing, pictureTools, pointerTool, rawFiles
+    }
+
+    /// Each read on its own: one the file doesn't have, or the app doesn't know, isn't kept. A file written before
+    /// each part was kept apart always has the background and the sidecars, so keeps them as it did; and one written
+    /// before the pointer tool was kept apart has it with the picture tools, so keeps it with them.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tools = try? container.decode(JSONNode.self, forKey: .pictureTools)
         self.init(
-            background: (try? container.decode(PictureBackground.self, forKey: .background)) ?? .window,
-            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .fold,
+            background: try? container.decode(PictureBackground.self, forKey: .background),
+            sidecars: try? container.decode(SidecarMode.self, forKey: .sidecars),
             editing: try? container.decode(Bool.self, forKey: .editing),
             // Tool by tool, as a tab view reads them: one the app gains later is as it first is, the others kept.
-            pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
-                $0.object == nil ? nil : PictureToolsShown.sanitize($0)
-            },
+            pictureTools: tools.flatMap { $0.object == nil ? nil : PictureToolsShown.sanitize($0) },
+            pointerTool: Self.pointerTool(container, tools: tools),
             // Part by part, as the pane's own is read: one the app gains later is as it first is, the others kept.
             rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
                 $0.object == nil ? nil : RawFilesOptions.sanitize($0)
             })
     }
 
-    /// The look alone, as a tab view keeps it.
+    /// The pointer tool saved on its own, one not understood being none; else the one saved with the picture tools
+    /// (`tools`) before it was kept apart; else none kept. Shared with a tab view's pane, which keeps it as this does.
+    static func pointerTool<Key: CodingKey>(
+        _ container: KeyedDecodingContainer<Key>, key: Key, tools: JSONNode?
+    ) -> PointerTool? {
+        if let saved = try? container.decode(String.self, forKey: key) {
+            return PointerTool(rawValue: saved) ?? PointerTool.none
+        }
+        return PictureToolsShown.savedPointer(tools)
+    }
+
+    private static func pointerTool(_ container: KeyedDecodingContainer<CodingKeys>, tools: JSONNode?) -> PointerTool? {
+        pointerTool(container, key: .pointerTool, tools: tools)
+    }
+
+    /// Written part by part, the picture tools without the pointer tool, which is written on its own where kept.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(background, forKey: .background)
+        try container.encodeIfPresent(sidecars, forKey: .sidecars)
+        try container.encodeIfPresent(editing, forKey: .editing)
+        try container.encodeIfPresent(pictureTools.map(PictureToolsShown.ToolsAlone.init), forKey: .pictureTools)
+        try container.encodeIfPresent(pointerTool, forKey: .pointerTool)
+        try container.encodeIfPresent(rawFiles, forKey: .rawFiles)
+    }
+
+    /// Each part as the Viewer first is: on the window's background, sidecars folded, a text read, the picture tools,
+    /// the pointer tool and RAW files as they first are.
+    public static let first = ViewerKeeps(
+        background: .window, sidecars: .fold, editing: false, pictureTools: PictureToolsShown(),
+        pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions())
+
+    /// The picture tools kept, with the pointer tool kept, over `tools`: what a pane shows with them.
+    public func tools(over tools: PictureToolsShown) -> PictureToolsShown {
+        (pictureTools ?? tools).with(pointer: pointerTool ?? tools.pointer)
+    }
+
+    /// The look alone, as a tab view keeps it here.
     public var look: ViewerKeeps { ViewerKeeps(background: background, sidecars: sidecars) }
+
+    /// Keeps no part.
+    public var isEmpty: Bool {
+        background == nil && sidecars == nil && editing == nil && pictureTools == nil && pointerTool == nil
+            && rawFiles == nil
+    }
+
+    public func keeps(_ part: Part) -> Bool {
+        switch part {
+        case .background: background != nil
+        case .sidecars: sidecars != nil
+        case .editing: editing != nil
+        case .pictureTools: pictureTools != nil
+        case .pointerTool: pointerTool != nil
+        case .rawFiles: rawFiles != nil
+        }
+    }
+
+    /// Takes `part` from `other`: kept there, kept here with its value; not kept there (or no `other`), not kept here.
+    public mutating func take(_ part: Part, from other: ViewerKeeps?) {
+        switch part {
+        case .background: background = other?.background
+        case .sidecars: sidecars = other?.sidecars
+        case .editing: editing = other?.editing
+        case .pictureTools: pictureTools = other?.pictureTools
+        case .pointerTool: pointerTool = other?.pointerTool
+        case .rawFiles: rawFiles = other?.rawFiles
+        }
+    }
+
+    /// `other` with the parts kept here in place of its own.
+    public func applied(to other: ViewerKeeps) -> ViewerKeeps {
+        var next = other
+        for part in Part.allCases where keeps(part) { next.take(part, from: self) }
+        return next
+    }
 }
 
 /// An order: the field and its direction, kept together.
@@ -347,26 +520,101 @@ public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
     }
 }
 
-/// What a tab view keeps of one preview view: its size, its captions and how it shows sidecar files, all together.
-public struct PreviewViewKeeps: Codable, Equatable, Sendable {
-    public var size: Int
-    public var look: PreviewLook
-    public var sidecars: SidecarMode
+/// What a preview view's captions show and where, kept together.
+public struct PreviewCaptions: Codable, Equatable, Sendable {
+    public var caption: PreviewCaption
+    public var place: PreviewCaptionPlace
 
-    public init(size: Int, look: PreviewLook, sidecars: SidecarMode = .files) {
+    public init(caption: PreviewCaption, place: PreviewCaptionPlace = .under) {
+        self.caption = caption
+        self.place = place
+    }
+
+    /// `look`'s.
+    public init(_ look: PreviewLook) {
+        self.init(caption: look.caption, place: look.captionPlace)
+    }
+}
+
+/// What a folder's view or a tab view keeps of one preview view, each part on its own (nil follows the pane): its
+/// size, its captions (what they show and where), the background behind its pictures, and how it shows sidecar files.
+public struct PreviewViewKeeps: Codable, Equatable, Sendable {
+    /// Its parts, in the order its lines show.
+    public enum Part: String, CaseIterable, Sendable {
+        case size, captions, background, sidecars
+    }
+
+    public var size: Int?
+    public var captions: PreviewCaptions?
+    public var background: PictureBackground?
+    public var sidecars: SidecarMode?
+
+    public init(
+        size: Int? = nil, captions: PreviewCaptions? = nil, background: PictureBackground? = nil,
+        sidecars: SidecarMode? = nil
+    ) {
         self.size = size
-        self.look = look
+        self.captions = captions
+        self.background = background
         self.sidecars = sidecars
     }
 
-    /// `layout`'s view as `sizes` has it.
+    /// Every part kept.
+    public init(size: Int, look: PreviewLook, sidecars: SidecarMode = .files) {
+        self.init(size: size, captions: PreviewCaptions(look), background: look.background, sidecars: sidecars)
+    }
+
+    /// `layout`'s view as `sizes` has it, every part kept.
     public init(_ sizes: FolderViewSizes, _ layout: PreviewsLayout) {
         self.init(
             size: sizes.previewSizes[layout], look: sizes.previewLooks[layout], sidecars: sizes.previewSidecars[layout])
     }
 
+    /// Keeps no part.
+    public var isEmpty: Bool { size == nil && captions == nil && background == nil && sidecars == nil }
+
+    public func keeps(_ part: Part) -> Bool {
+        switch part {
+        case .size: size != nil
+        case .captions: captions != nil
+        case .background: background != nil
+        case .sidecars: sidecars != nil
+        }
+    }
+
+    /// Takes `part` from `other`: kept there, kept here with its value; not kept there (or no `other`), not kept here.
+    public mutating func take(_ part: Part, from other: PreviewViewKeeps?) {
+        switch part {
+        case .size: size = other?.size
+        case .captions: captions = other?.captions
+        case .background: background = other?.background
+        case .sidecars: sidecars = other?.sidecars
+        }
+    }
+
+    /// `base` with the captions and background kept here in place of its own.
+    public func look(over base: PreviewLook) -> PreviewLook {
+        var look = base
+        if let captions {
+            look.caption = captions.caption
+            look.captionPlace = captions.place
+        }
+        if let background { look.background = background }
+        return look
+    }
+
+    /// `other` with the parts kept here in place of its own.
+    public func applied(to other: PreviewViewKeeps?) -> PreviewViewKeeps {
+        var next = other ?? PreviewViewKeeps()
+        for part in Part.allCases where keeps(part) { next.take(part, from: self) }
+        return next
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case size, look, sidecars
+        case size, caption, captionPlace, background, sidecars
+        /// The captions and background in one, in a file written before each part was kept apart: that file kept
+        /// every part.
+        case look
         /// The size in a file written before December 2026 (`SavedSize`).
         case sizes
     }
@@ -376,32 +624,52 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
         try self.init(from: decoder, .grid)
     }
 
-    /// `layout`'s, each part checked; a size the file doesn't have or know is as the view first is.
+    /// `layout`'s, each part checked; one the file doesn't have or know isn't kept. A file written before each part
+    /// was kept apart (one with `look`) kept every part: a size or captions it doesn't have are as the view first is,
+    /// and sidecars it doesn't have are shown as files, as it wrote them only when folded.
     init(from decoder: any Decoder, _ layout: PreviewsLayout) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let size =
+            ViewSizeKind.read(.previews(layout), from: container, .size)
+            ?? ViewSizeKind.read(.previews(layout), from: container, .sizes)
+        let sidecars = try? container.decode(SidecarMode.self, forKey: .sidecars)
+        if container.contains(.look) {
+            let look = (try? container.decode(PreviewLook.self, forKey: .look)) ?? PreviewLooks.defaults[layout]
+            self.init(
+                size: size ?? AppPreferenceLimits.previewSizeDefault(layout), look: look, sidecars: sidecars ?? .files)
+            return
+        }
+        func read<Choice: RawRepresentable>(_ key: CodingKeys) -> Choice? where Choice.RawValue == String {
+            (try? container.decode(String.self, forKey: key)).flatMap(Choice.init(rawValue:))
+        }
+        let caption: PreviewCaption? = read(.caption)
+        let place: PreviewCaptionPlace? = read(.captionPlace)
+        let first = PreviewLooks.defaults[layout]
         self.init(
-            size: ViewSizeKind.read(.previews(layout), from: container, .size)
-                ?? ViewSizeKind.read(.previews(layout), from: container, .sizes)
-                ?? AppPreferenceLimits.previewSizeDefault(layout),
-            look: (try? container.decode(PreviewLook.self, forKey: .look)) ?? PreviewLooks.defaults[layout],
-            sidecars: (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files)
+            size: size,
+            // What they show decides: a place alone, or with a caption not understood, keeps no captions.
+            captions: caption.map { PreviewCaptions(caption: $0, place: place ?? first.captionPlace) },
+            background: read(.background), sidecars: sidecars)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(size, forKey: .size)
-        try container.encode(look, forKey: .look)
-        if sidecars != .files { try container.encode(sidecars, forKey: .sidecars) }
+        try container.encodeIfPresent(size, forKey: .size)
+        try container.encodeIfPresent(captions?.caption, forKey: .caption)
+        try container.encodeIfPresent(captions?.place, forKey: .captionPlace)
+        try container.encodeIfPresent(background, forKey: .background)
+        try container.encodeIfPresent(sidecars, forKey: .sidecars)
     }
 }
 
-/// The views' sizes a folder's view or a tab view keeps, each only if kept: nil follows the pane. Each preview view's
-/// size is kept with its captions, background and sidecar files.
+/// The views' sizes and options a folder's view or a tab view keeps, each only if kept: nil follows the pane. Each
+/// preview view's size, captions, background and sidecar files are kept each on its own.
 public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     public var iconSize: Int?
     public var compactListWidth: Int?
-    public var previewGrid: PreviewViewKeeps?
-    public var previewRows: PreviewViewKeeps?
+    /// Each preview view's parts kept; nil where it keeps none.
+    public private(set) var previewGrid: PreviewViewKeeps?
+    public private(set) var previewRows: PreviewViewKeeps?
 
     private enum CodingKeys: String, CodingKey {
         case iconSize, compactListWidth, previewGrid, previewRows
@@ -417,8 +685,8 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
     ) {
         self.iconSize = iconSize
         self.compactListWidth = compactListWidth
-        self.previewGrid = previewGrid
-        self.previewRows = previewRows
+        self[.grid] = previewGrid
+        self[.rows] = previewRows
     }
 
     /// The sizes in `only` as `sizes` has them, each preview view's with its captions, background and sidecars.
@@ -431,10 +699,13 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         }
     }
 
-    /// A preview view's, kept or not.
+    /// A preview view's parts kept; nil where it keeps none. One set keeping none is nil.
     public subscript(layout: PreviewsLayout) -> PreviewViewKeeps? {
         get { layout == .grid ? previewGrid : previewRows }
-        set { if layout == .grid { previewGrid = newValue } else { previewRows = newValue } }
+        set {
+            let kept = newValue?.isEmpty == true ? nil : newValue
+            if layout == .grid { previewGrid = kept } else { previewRows = kept }
+        }
     }
 
     /// Size by size, each checked as a folder's view's are; one the file doesn't have isn't kept. An earlier file's
@@ -467,7 +738,7 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         try container.encodeIfPresent(previewRows, forKey: .previewRows)
     }
 
-    /// `layout`'s view under `key`; nil when the file has none or it can't be read.
+    /// `layout`'s view under `key`; nil when the file has none, it can't be read, or it keeps nothing.
     private static func read(
         _ layout: PreviewsLayout, from container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys
     ) -> PreviewViewKeeps? {
@@ -475,7 +746,8 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         return try? PreviewViewKeeps(from: decoder, layout)
     }
 
-    /// Whether `size` is kept.
+    /// Whether anything of `size`'s view is kept: the size of the Icons view or the Compact List, any part of a
+    /// preview view's.
     public func keeps(_ size: ViewSizeKind) -> Bool {
         switch size {
         case .icons: iconSize != nil
@@ -485,7 +757,7 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         }
     }
 
-    /// The sizes kept, in the order the sheet lists them.
+    /// The views something is kept of, in the order the sheet lists them.
     public var kept: [ViewSizeKind] { ViewSizeKind.allCases.filter(keeps) }
 
     public var isEmpty: Bool { kept.isEmpty }
@@ -497,9 +769,9 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         if let compactListWidth { next.compactListWidth = compactListWidth }
         for layout in PreviewsLayout.allCases {
             guard let kept = self[layout] else { continue }
-            next.previewSizes[layout] = kept.size
-            next.previewLooks[layout] = kept.look
-            next.previewSidecars[layout] = kept.sidecars
+            if let size = kept.size { next.previewSizes[layout] = size }
+            next.previewLooks[layout] = kept.look(over: next.previewLooks[layout])
+            if let sidecars = kept.sidecars { next.previewSidecars[layout] = sidecars }
         }
         return next
     }
@@ -511,21 +783,26 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         if let compactListWidth { next.compactListWidth = compactListWidth }
         for layout in PreviewsLayout.allCases {
             guard let kept = self[layout] else { continue }
-            next.previewPointSizes[layout] = kept.size
-            next.previewLooks[layout] = kept.look
-            next.previewSidecars[layout] = kept.sidecars
+            if let size = kept.size { next.previewPointSizes[layout] = size }
+            next.previewLooks[layout] = kept.look(over: next.previewLooks[layout])
+            if let sidecars = kept.sidecars { next.previewSidecars[layout] = sidecars }
         }
         return next
     }
 
-    /// `other` with the ones kept here in place of its own.
+    /// `other` with the ones kept here in place of its own, part by part.
     public func applied(to other: ViewSizesKeeps) -> ViewSizesKeeps {
         var next = other
-        for size in kept { next.take(size, from: self) }
+        if let iconSize { next.iconSize = iconSize }
+        if let compactListWidth { next.compactListWidth = compactListWidth }
+        for layout in PreviewsLayout.allCases {
+            guard let kept = self[layout] else { continue }
+            next[layout] = kept.applied(to: other[layout])
+        }
         return next
     }
 
-    /// Takes `size` from `other`: kept there, kept here with its value; not kept there, not kept here.
+    /// Takes all of `size`'s view from `other`: kept there, kept here with its value; not kept there, not kept here.
     public mutating func take(_ size: ViewSizeKind, from other: ViewSizesKeeps) {
         switch size {
         case .icons: iconSize = other.iconSize
@@ -533,6 +810,13 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         case .previewGrid: previewGrid = other.previewGrid
         case .previewRows: previewRows = other.previewRows
         }
+    }
+
+    /// Takes `part` of `layout`'s view from `other`, as `take(_:from:)` takes a size.
+    public mutating func take(_ part: PreviewViewKeeps.Part, of layout: PreviewsLayout, from other: ViewSizesKeeps) {
+        var preview = self[layout] ?? PreviewViewKeeps()
+        preview.take(part, from: other[layout])
+        self[layout] = preview
     }
 }
 
@@ -550,11 +834,14 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
     public var sort: FolderViewSort?
     public var foldersFirst: Bool?
     public var columns: FolderViewColumns?
-    /// The Icons view's icon size, the Compact List's column width and each preview view's size with its captions,
+    /// The Icons view's icon size, the Compact List's column width and each preview view's size, captions,
     /// background and sidecars, each kept on its own.
     public var sizes: ViewSizesKeeps
-    /// The Viewer's background and sidecars, Read or Edit and picture tools, whatever view the folder shows in.
-    public var viewer: ViewerKeeps?
+    /// The Viewer's background and sidecars, Read or Edit and picture tools, whatever view the folder shows in, each
+    /// kept on its own; nil where it keeps none. One set keeping none is nil.
+    public var viewer: ViewerKeeps? {
+        didSet { if viewer?.isEmpty == true { viewer = nil } }
+    }
 
     /// The view the Viewer closes to where none is said: List, as a Viewer view with no view before it closes to.
     public static let viewerClosesToFirst = ExplorerViewMode.details
@@ -574,7 +861,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         self.foldersFirst = foldersFirst
         self.columns = columns
         self.sizes = sizes
-        self.viewer = viewer
+        self.viewer = viewer?.isEmpty == true ? nil : viewer
     }
 
     /// The view the Viewer closes to, with `view`: one of the other views where `view` is the Viewer (`closesTo`, or
@@ -658,8 +945,16 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         case .sort: sort != nil
         case .foldersFirst: foldersFirst != nil
         case .columns: columns != nil
-        case .icons, .compactList, .previewGrid, .previewRows: setting.size.map(sizes.keeps) == true
-        case .viewer: viewer != nil
+        case .icons: sizes.iconSize != nil
+        case .compactList: sizes.compactListWidth != nil
+        default:
+            if let preview = setting.previewPart {
+                sizes[preview.layout]?.keeps(preview.part) == true
+            } else if let part = setting.viewerPart {
+                viewer?.keeps(part) == true
+            } else {
+                false
+            }
         }
     }
 
@@ -675,9 +970,16 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         case .sort: sort = other.sort
         case .foldersFirst: foldersFirst = other.foldersFirst
         case .columns: columns = other.columns
-        case .icons, .compactList, .previewGrid, .previewRows:
-            if let size = setting.size { sizes.take(size, from: other.sizes) }
-        case .viewer: viewer = other.viewer
+        case .icons: sizes.iconSize = other.sizes.iconSize
+        case .compactList: sizes.compactListWidth = other.sizes.compactListWidth
+        default:
+            if let preview = setting.previewPart {
+                sizes.take(preview.part, of: preview.layout, from: other.sizes)
+            } else if let part = setting.viewerPart {
+                var next = viewer ?? ViewerKeeps()
+                next.take(part, from: other.viewer)
+                viewer = next
+            }
         }
     }
 

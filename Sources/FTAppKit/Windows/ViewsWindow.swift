@@ -335,11 +335,20 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
     }
 
     /// What a folder's view keeps, a tag each, in the order Folder View Options lists them; every view's own
-    /// options kept are one tag, so a view that keeps everything doesn't push its path out of the row.
+    /// options kept are one tag, so a view that keeps everything doesn't push its path out of the row, and a view's
+    /// options all kept are one tag, the view's name.
     static func tags(_ keeps: FolderViewKeeps) -> [String] {
         let kept = keeps.kept
-        guard FolderViewSetting.eachView.allSatisfy(kept.contains) else { return kept.map(\.label) }
-        return kept.filter { !FolderViewSetting.eachView.contains($0) }.map(\.label) + ["Each View\u{2019}s Options"]
+        let others = kept.filter { $0.ownView == nil }.map(\.label)
+        guard !FolderViewSetting.eachView.allSatisfy(kept.contains) else {
+            return others + ["Each View\u{2019}s Options"]
+        }
+        return others
+            + ExplorerViewMode.menuOrder.flatMap { mode -> [String] in
+                let lines = FolderViewSetting.options(of: mode)
+                let keptLines = lines.filter(kept.contains)
+                return keptLines.count == lines.count && lines.count > 1 ? [mode.menuName] : keptLines.map(\.label)
+            }
     }
 
     static func summary(_ view: FolderView) -> Summary {

@@ -10,9 +10,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "2 own view keeping View": {
@@ -25,9 +36,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "3 own view keeping a setting of each kind": {
@@ -57,9 +79,20 @@
         "columns": "kind hidden · folderView",
         "icons": "96 · folderView",
         "compactList": "292 · pane",
-        "previewGrid": "240 · folderView",
-        "previewRows": "192 · pane",
-        "viewer": "black · folderView"
+        "previewGridSize": "240 · folderView",
+        "previewGridCaptions": "name under · folderView",
+        "previewGridBackground": "window · folderView",
+        "previewGridSidecars": "files · folderView",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "black · folderView",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "4 view from the parent": {
@@ -81,9 +114,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "5 own view over the parent's": {
@@ -113,9 +157,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "6 a branch that stops the view above": {
@@ -145,9 +200,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "7 the grandparent's past a parent that covers nothing": {
@@ -166,9 +232,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "8 own view with View changed on screen": {
@@ -191,9 +268,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "9 no view, one waiting on screen": {
@@ -206,9 +294,20 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
       }
     },
     "10 own view in the Viewer, closing to Icons": {
@@ -224,9 +323,91 @@
         "columns": "kind shown · pane",
         "icons": "64 · pane",
         "compactList": "292 · pane",
-        "previewGrid": "160 · pane",
-        "previewRows": "192 · pane",
-        "viewer": "window · pane"
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, navigator, sync · pane",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
+      }
+    },
+    "11 own view keeping lines of a view's options on their own": {
+      "input": {
+        "views": [
+          {
+            "path": "/u/a",
+            "subfolders": false,
+            "keeps": {"sizes": {"previewRows": {"background": "black"}}, "viewer": {"pictureTools": {"histogram": true}}}
+          }
+        ],
+        "folder": "/u/a",
+        "unsaved": {"sizes": {"previewGrid": {"sidecars": "fold"}}}
+      },
+      "output": {
+        "view": "icons · pane",
+        "groupBy": "none · pane",
+        "sort": "name asc · pane",
+        "foldersFirst": "true · pane",
+        "columns": "kind shown · pane",
+        "icons": "64 · pane",
+        "compactList": "292 · pane",
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "fold · changeOnScreen",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "black · folderView",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · pane",
+        "viewerSidecars": "fold · pane",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, histogram, navigator, sync · folderView",
+        "pointerTool": "none · pane",
+        "rawFiles": "embedded JPEG, then RAW · pane"
+      }
+    },
+    "12 own view keeping the pointer tool with the picture tools, saved before each had a line": {
+      "input": {
+        "views": [
+          {
+            "path": "/u/a",
+            "subfolders": false,
+            "keeps": {"viewer": {"background": "window", "sidecars": "fold", "pictureTools": {"info": true, "pointer": "zoom"}, "rawFiles": {"show": "rawOnly"}}}
+          }
+        ],
+        "folder": "/u/a"
+      },
+      "output": {
+        "view": "icons · pane",
+        "groupBy": "none · pane",
+        "sort": "name asc · pane",
+        "foldersFirst": "true · pane",
+        "columns": "kind shown · pane",
+        "icons": "64 · pane",
+        "compactList": "292 · pane",
+        "previewGridSize": "160 · pane",
+        "previewGridCaptions": "name under · pane",
+        "previewGridBackground": "window · pane",
+        "previewGridSidecars": "files · pane",
+        "previewRowsSize": "192 · pane",
+        "previewRowsCaptions": "none under · pane",
+        "previewRowsBackground": "window · pane",
+        "previewRowsSidecars": "files · pane",
+        "viewerBackground": "window · folderView",
+        "viewerSidecars": "fold · folderView",
+        "viewerEditing": "read · pane",
+        "pictureTools": "filmstrip, info, navigator, sync · folderView",
+        "pointerTool": "zoom · folderView",
+        "rawFiles": "RAW only · folderView"
       }
     }
   },

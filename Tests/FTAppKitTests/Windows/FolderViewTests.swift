@@ -801,14 +801,20 @@ extension ExplorerWindowlessTests {
             #expect(summaries[0].missing == nil)
             #expect(summaries[1].name == "App" && summaries[1].path == "~/Projects/App")
             #expect(summaries[2].name == "Old Scans" && summaries[2].tags == ["Folders First"])
-            // Each view's own options kept: a tag each, or one for them all.
+            // Each view's own options kept: a tag a view with all its lines, a line kept alone a tag of its own, or one
+            // for them all.
             var some = FolderViewKeeps(view: .icons)
             some.sizes.iconSize = 64
-            some.viewer = ViewerKeeps()
+            some.viewer = ViewerKeeps.first
             #expect(ViewsWindowController.tags(some) == ["View", "Icons", "Viewer"])
+            some.viewer = ViewerKeeps(background: .black)
+            some.sizes[.rows] = PreviewViewKeeps(sidecars: .fold)
+            #expect(
+                ViewsWindowController.tags(some)
+                    == ["View", "Icons", "Preview Rows Sidecar Files", "Viewer Background"])
             let every = FolderViewKeeps(
                 view: .icons, columns: FolderViewColumns(visibility: .defaults, order: [], widths: .defaults),
-                sizes: ViewSizesKeeps(FolderViewSizes.defaults), viewer: ViewerKeeps())
+                sizes: ViewSizesKeeps(FolderViewSizes.defaults), viewer: ViewerKeeps.first)
             #expect(ViewsWindowController.tags(every) == ["View", "Each View\u{2019}s Options"])
             #expect(summaries[2].missing == "Not Found")
             #expect(!window.removeButton.isEnabled)
@@ -1074,25 +1080,26 @@ extension ExplorerWindowlessTests {
             tab.perform(.rememberFolderView)
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             #expect(FolderViewPopover.everyView == [.groupBy, .sort, .foldersFirst])
-            for setting in FolderViewSetting.eachView {
+            for mode in ExplorerViewMode.menuOrder {
                 #expect(
-                    SheetInput.control("folderViewPopover.show.\(setting.rawValue)", in: popover.contentView) != nil)
+                    SheetInput.control(
+                        "folderViewPopover.show.\(ViewOptionsPanel.name(of: mode))", in: popover.contentView) != nil)
             }
             for mode in ExplorerViewMode.menuOrder {
                 pane.setFolderViewValue(.view) { $0.setView(mode) }
                 popover.refresh()
-                #expect(try panel(popover).shown == FolderViewSetting.options(of: mode), "\(mode)")
+                #expect(try panel(popover).shown == mode, "\(mode)")
             }
             // Its height is the same whichever view's options show.
             var heights: Set<Double> = []
-            for setting in FolderViewSetting.eachView {
-                try panel(popover).choose(setting)
-                #expect(try panel(popover).shown == setting)
+            for mode in ExplorerViewMode.menuOrder {
+                try panel(popover).choose(mode)
+                #expect(try panel(popover).shown == mode)
                 heights.insert(popover.contentView.frame.height)
             }
             #expect(heights.count == 1)
             // Each view's lines lie inside the panel.
-            for setting in FolderViewSetting.eachView {
+            for setting in ExplorerViewMode.menuOrder {
                 try panel(popover).choose(setting)
                 let shown = try panel(popover)
                 #expect(SheetInput.controlsOutside(shown).isEmpty, "\(setting): \(SheetInput.controlsOutside(shown))")
@@ -1150,14 +1157,14 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             await go(tab, harness, "Alpha")
             tab.perform(.rememberFolderView)
-            pane.setFolderViewKeeps(.previewGrid, true)
+            pane.setFolderViewKeeps(FolderViewSetting.options(of: .previewGrid), true)
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             popover.contentView.layoutSubtreeIfNeeded()
             let shown = try panel(popover)
             let icon = try #require(
                 SheetInput.control("folderViewPopover.show.previewGrid", in: popover.contentView, as: NSButton.self))
             let badges = shown.badgesForTesting(.previewGrid)
-            #expect(badges.count == 2 && badges.contains { !$0.isHidden })
+            #expect(badges.count == 3 && badges.contains { !$0.isHidden })
             // The icon's cell in the bar, asked as a click over it asks.
             let cell = try #require(icon.superview)
             let bar = try #require(cell.superview)
@@ -1175,17 +1182,17 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             await go(tab, harness, "Alpha")
             tab.perform(.viewAsPreviewGrid)
-            pane.setFolderViewKeeps(.previewGrid, true)
+            pane.setFolderViewKeeps(.previewGridBackground, true)
             tab.perform(.updateFolderView)
             pane.content.onPreviewLookChanged?(.grid, PreviewLook(caption: .name, background: .black))
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            #expect(pane.shownFolderView?.unsaved == [.previewGridBackground])
             let popover = FolderViewPopover(pane: pane, tab: tab, dismiss: {})
             let box = try #require(
                 SheetInput.control("folderViewPopover.keep.eachView", in: popover.contentView, as: NSButton.self))
             #expect(box.state == .mixed)
             try SheetInput.click("folderViewPopover.keep.eachView", in: popover.contentView)
             #expect(FolderViewSetting.eachView.allSatisfy { pane.shownFolderView?.shown.keeps($0) == true })
-            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.look.background == .black)
+            #expect(pane.shownFolderView?.shown.sizes.previewGrid?.background == .black)
             #expect(pane.shownFolderView?.shown.sizes.iconSize == tab.preferences.iconSize)
             popover.refresh()
             try SheetInput.click("folderViewPopover.keep.eachView", in: popover.contentView)
@@ -1222,9 +1229,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // In a preview view, the size's row has that view's size, and lines under it the captions (what, then where),
-        // the background and how sidecars show: chosen there, they are the folder's view's, that view's alone, unsaved
-        // until Save, and dimmed with the row while the size isn't kept.
+        // In a preview view, its lines are its size, its captions (what, then where), the background and how sidecars
+        // show: chosen there, each is the folder's view's, that line's alone, unsaved until Save, and dimmed while its
+        // line isn't kept.
         @Test func previewsHasItsCaptionsAndSidecarsOnLinesOfTheirOwn() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
@@ -1243,25 +1250,30 @@ extension ExplorerWindowlessTests {
             #expect(try popUp("previewSidecars").isEnabled)
             #expect(try popUp("previewBackground").titleOfSelectedItem == "Window")
             try SheetInput.choose("Black", in: "folderViewPopover.previewBackground", of: popover.contentView)
-            #expect(pane.shownKeeps.sizes.previewGrid?.look.background == .black)
-            #expect(pane.shownKeeps.sizes.previewRows?.look.background == .window)
+            #expect(pane.shownKeeps.sizes.previewGrid?.background == .black)
+            #expect(pane.shownKeeps.sizes.previewRows?.background == .window)
             #expect(tab.content.pictureBackground == .black)
             popover.refresh()
             try SheetInput.choose(
                 "Fold into Pictures", in: "folderViewPopover.previewSidecars", of: popover.contentView)
             #expect(pane.shownKeeps.sizes.previewGrid?.sidecars == .fold)
             #expect(pane.shownKeeps.sizes.previewRows?.sidecars == .files)
-            // Preview Grid's alone is changed.
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            // Preview Grid's alone are changed, each line apart.
+            #expect(pane.shownFolderView?.unsaved == [.previewGridBackground, .previewGridSidecars])
             popover.refresh()
             try SheetInput.choose("None", in: "folderViewPopover.previewCaptions", of: popover.contentView)
             popover.refresh()
-            #expect(pane.shownKeeps.sizes.previewGrid?.look.caption == PreviewCaption.none)
-            #expect(pane.shownKeeps.sizes.previewRows?.look == PreviewLooks.defaults.rows)
+            #expect(pane.shownKeeps.sizes.previewGrid?.captions?.caption == PreviewCaption.none)
+            #expect(
+                pane.shownKeeps.sizes.previewRows?.look(over: .init(caption: .details)) == PreviewLooks.defaults.rows)
             // Where nothing shows, there is no place to choose.
             #expect(try !popUp("previewCaptionPlace").isEnabled)
-            // Not kept: the lines are dimmed with the row.
-            pane.setFolderViewKeeps(.previewGrid, false)
+            // A line not kept is dimmed alone.
+            pane.setFolderViewKeeps(.previewGridSidecars, false)
+            popover.refresh()
+            #expect(try !popUp("previewSidecars").isEnabled && popUp("previewBackground").isEnabled)
+            // None kept: every line is dimmed.
+            pane.setFolderViewKeeps(FolderViewSetting.options(of: .previewGrid), false)
             popover.refresh()
             #expect(
                 try !popUp("previewSidecars").isEnabled && !popUp("previewCaptions").isEnabled
@@ -1292,7 +1304,7 @@ extension ExplorerWindowlessTests {
             try box().take()
             #expect(pane.shownKeeps.sizes.previewGrid?.size == 248)
             #expect(pane.shownKeeps.sizes.previewRows?.size == 192)
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            #expect(pane.shownFolderView?.unsaved == [.previewGridSize])
             popover.refresh()
             // The size between two of the list's is among them.
             #expect(try box().stringValue == "248 pt" && box().numberOfItems == 16)
@@ -1308,34 +1320,34 @@ extension ExplorerWindowlessTests {
             // Preview Rows' size is its own.
             tab.perform(.viewAsPreviewRows)
             popover.refresh()
-            try panel(popover).choose(.previewRows)
+            try panel(popover).choose(ExplorerViewMode.previewRows)
             #expect(try box().stringValue == "192 pt")
             await harness.close()
         }
 
-        // Each view's row says what it keeps in a line, and its dot what is saved: the view's own alone.
-        @Test func eachViewsRowSaysWhatItKeepsAndItsDotWhatIsSaved() {
+        // Each line of a view's options says what it keeps, and its dot what is saved: that line's alone.
+        @Test func eachViewsLinesSayWhatTheyKeepAndTheirDotsWhatIsSaved() {
             let saved = ViewSizesKeeps(FolderViewSizes.defaults)
             var view = FolderViewOnScreen(
                 FolderViewUse(view: FolderView(path: "/a", keeps: FolderViewKeeps(sizes: saved)), own: true))
-            view.shown.sizes.previewRows?.size = 320
-            #expect(view.unsaved == [.previewRows])
-            #expect(
-                FolderViewText.saved(.previewRows, of: view) == "Saved: 192 pt \u{00B7} no captions \u{00B7} on Window")
-            #expect(
-                FolderViewText.value(.previewRows, of: view.shown) == "320 pt \u{00B7} no captions \u{00B7} on Window")
+            view.shown.sizes[.rows]?.size = 320
+            #expect(view.unsaved == [.previewRowsSize])
+            #expect(FolderViewText.saved(.previewRowsSize, of: view) == "Saved: 192 pt")
+            #expect(FolderViewText.value(.previewRowsSize, of: view.shown) == "320 pt")
+            #expect(FolderViewText.value(.previewRowsCaptions, of: view.shown) == "None")
+            #expect(FolderViewText.value(.previewGridCaptions, of: view.shown) == "Name Below")
             #expect(FolderViewText.value(.icons, of: view.shown) == "64 pt")
             #expect(FolderViewText.value(.compactList, of: view.shown) == "292 pt")
             // A background and sidecars folded are said.
-            view.shown.sizes.previewGrid?.look.background = .neutralGrey
-            view.shown.sizes.previewGrid?.sidecars = .fold
-            #expect(
-                FolderViewText.value(.previewGrid, of: view.shown)
-                    == "160 pt \u{00B7} name below \u{00B7} on Neutral Grey \u{00B7} sidecars folded")
+            view.shown.sizes[.grid]?.background = .neutralGrey
+            view.shown.sizes[.grid]?.sidecars = .fold
+            #expect(FolderViewText.value(.previewGridBackground, of: view.shown) == "Neutral Grey")
+            #expect(FolderViewText.value(.previewGridSidecars, of: view.shown) == "Fold into Pictures")
+            #expect(view.unsaved == [.previewGridBackground, .previewGridSidecars, .previewRowsSize])
             // One not kept on screen: the dot says it was kept, and what with.
             view.shown.forget(.icons)
             #expect(FolderViewText.saved(.icons, of: view) == "Saved: kept, 64 pt")
-            #expect(FolderViewText.saved(.viewer, of: view) == "Saved: not kept")
+            #expect(FolderViewText.saved(.viewerBackground, of: view) == "Saved: not kept")
             // The View with the Viewer says where it closes to.
             var viewer = FolderViewKeeps()
             viewer.setView(.viewer, closingTo: .icons)
@@ -1347,13 +1359,25 @@ extension ExplorerWindowlessTests {
             tools.navigator = false
             tools.exposureWarnings = false
             let look = ViewerKeeps(background: .black, sidecars: .files, editing: true, pictureTools: tools)
-            #expect(FolderViewText.viewer(look).hasPrefix("on Black \u{00B7} Edit \u{00B7} "))
+            #expect(
+                FolderViewText.viewer(look).hasPrefix("on Black \u{00B7} sidecars as files \u{00B7} Edit \u{00B7} "))
             #expect(FolderViewText.viewer(look, follows: false).contains("own selection"))
-            // The pointer tool is named where there is one.
-            #expect(!FolderViewText.viewer(look).contains("Zoom Tool"))
+            #expect(FolderViewText.viewer(ViewerKeeps(editing: false)) == "Read")
+            viewer.viewer = ViewerKeeps(pictureTools: tools)
+            // Filmstrip, Histogram, Info over Picture and Sync: counted.
+            #expect(FolderViewText.value(.pictureTools, of: viewer) == "4 picture tools")
+            #expect(FolderViewText.value(.viewerEditing, of: viewer).isEmpty)
+            // The pointer tool is a line of its own, named where there is one; the picture tools leave it out.
+            #expect(!FolderViewText.viewer(look).contains("Zoom"))
             tools.pointer = .zoom
-            let zooming = ViewerKeeps(background: .black, sidecars: .files, editing: true, pictureTools: tools)
-            #expect(FolderViewText.viewer(zooming).hasSuffix("\u{00B7} Zoom Tool"))
+            viewer.viewer = ViewerKeeps(tools: tools)
+            #expect(FolderViewText.value(.pictureTools, of: viewer) == "4 picture tools")
+            #expect(FolderViewText.value(.pointerTool, of: viewer) == "Zoom")
+            #expect(FolderViewText.viewer(viewer.viewer ?? ViewerKeeps()).hasSuffix("\u{00B7} Zoom Tool"))
+            // How RAW files show, by the pull-down's title.
+            viewer.viewer = ViewerKeeps(rawFiles: RawFilesOptions(show: .rawOnly, savedEdits: true))
+            #expect(FolderViewText.value(.rawFiles, of: viewer) == "RAW Only \u{00B7} Edits")
+            #expect(FolderViewText.value(.pointerTool, of: viewer).isEmpty)
         }
 
         // A size typed and not taken yet is taken as another view's options are chosen, as a button takes it: the
@@ -1382,7 +1406,7 @@ extension ExplorerWindowlessTests {
             try #require(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first).choose(.previewRows)
             #expect(pane.shownKeeps.sizes.previewGrid?.size == 248)
             #expect(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first?.shown == .previewRows)
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            #expect(pane.shownFolderView?.unsaved == [.previewGridSize])
             await harness.close()
         }
 
@@ -1512,6 +1536,30 @@ extension ExplorerWindowlessTests {
             #expect(!first.preferences.detailColumns.created)
             // The pane's own width is the one it came in with.
             #expect(pane.viewSizes?.detailColumnWidths.name == 320)
+            await harness.close()
+        }
+
+        // A preview view's captions and background changed here go back on their own as the folder comes to keep
+        // each: the captions kept and saved first leave the background the pane's to put back when it is kept later.
+        @Test func theCaptionsAndTheBackgroundGoBackEachOnItsOwn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            await go(tab, harness, "Alpha")
+            tab.perform(.viewAsPreviewGrid)
+            let carried = tab.preferences.previewLooks[.grid]
+            #expect(carried.caption != .details && carried.background != .black)
+            pane.content.onPreviewLookChanged?(.grid, PreviewLook(caption: .details, background: .black))
+            #expect(tab.preferences.previewLooks[.grid].background == .black)
+            pane.setFolderViewKeeps(.previewGridCaptions, true)
+            tab.perform(.updateFolderView)
+            #expect(PreviewCaptions(tab.preferences.previewLooks[.grid]) == PreviewCaptions(carried))
+            #expect(tab.preferences.previewLooks[.grid].background == .black)
+            pane.setFolderViewKeeps(.previewGridBackground, true)
+            tab.perform(.updateFolderView)
+            #expect(tab.preferences.previewLooks[.grid] == carried)
+            let kept = try #require(pane.folderViews.views.own(real(harness, "Alpha"))?.keeps.sizes.previewGrid)
+            #expect(kept.captions?.caption == .details && kept.background == .black)
             await harness.close()
         }
 

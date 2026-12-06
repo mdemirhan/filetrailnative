@@ -494,16 +494,28 @@ extension MainWindowController {
             // view's where it keeps the Viewer's; Read or Edit the same (`onEditingChosen`). The viewer's look is the
             // app's.
             guard let self else { return }
-            if let pane, settings.pictureTools != pane.viewerSettings(self.preferences).pictureTools {
-                if pane.folderViewKeeps(.viewer) {
+            // The tools and the pointer tool each go where their own line is kept.
+            let shown = pane?.viewerSettings(self.preferences).pictureTools
+            if let pane, let shown, settings.pictureTools.with(pointer: shown.pointer) != shown {
+                if pane.folderViewKeeps(.pictureTools) {
                     pane.changeShownFolderView { $0.viewer?.pictureTools = settings.pictureTools }
                 } else {
-                    pane.changeOwnSettings { $0.pictureTools = settings.pictureTools }
+                    pane.changeOwnSettings {
+                        $0.pictureTools = settings.pictureTools.with(pointer: $0.pictureTools.pointer)
+                    }
+                }
+                self.group?.tabChanged(self)
+            }
+            if let pane, let shown, settings.pictureTools.pointer != shown.pointer {
+                if pane.folderViewKeeps(.pointerTool) {
+                    pane.changeShownFolderView { $0.viewer?.pointerTool = settings.pictureTools.pointer }
+                } else {
+                    pane.changeOwnSettings { $0.pictureTools.pointer = settings.pictureTools.pointer }
                 }
                 self.group?.tabChanged(self)
             }
             if let pane, settings.rawFiles != pane.viewerSettings(self.preferences).rawFiles {
-                if pane.folderViewKeeps(.viewer) {
+                if pane.folderViewKeeps(.rawFiles) {
                     pane.changeShownFolderView { $0.viewer?.rawFiles = settings.rawFiles }
                 } else {
                     pane.changeOwnSettings { $0.rawFiles = settings.rawFiles }
@@ -522,7 +534,7 @@ extension MainWindowController {
         }
         viewer.onEditingChosen = { [weak self, weak pane] editing in
             guard let pane else { return }
-            if pane.folderViewKeeps(.viewer) {
+            if pane.folderViewKeeps(.viewerEditing) {
                 pane.changeShownFolderView { $0.viewer?.editing = editing }
             } else {
                 pane.changeOwnSettings { $0.viewerEditing = editing }

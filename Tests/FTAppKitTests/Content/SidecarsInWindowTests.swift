@@ -258,7 +258,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderViews.views.own(shoot)?.keeps.sizes.previewGrid?.sidecars == .files)
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { tab.content.entries.count == 7 })
-            #expect(pane.shownFolderView?.unsaved == [.previewGrid])
+            #expect(pane.shownFolderView?.unsaved == [.previewGridSidecars])
             // The pane and the app carry nothing of it.
             #expect(pane.viewSizes?.previewSidecars.grid != .fold && tab.preferences.previewSidecars.grid == .files)
             tab.perform(.updateFolderView)
@@ -298,7 +298,7 @@ extension ExplorerWindowlessTests {
             let draft = TabViewDraft(tab: tab.tabViewState, columnWidth: tab.workspace.paneColumnWidth)
             #expect(draft.active.values.sizes.previewGrid?.sidecars == .fold)
             var pane = draft.active
-            pane.keep(.previewGrid, true)
+            pane.keep(.previewGridSidecars, true)
             #expect(pane.keeps.sizes?.previewGrid?.sidecars == .fold)
             var icons = draft.active
             icons.keep(.icons, true)

@@ -21,6 +21,12 @@ extension ExplorerWindowlessTests {
         }
 
         /// A tab on the harness's folder with three pictures and a text, read, in Icons.
+        /// The folder's view keeps the parts of the Viewer's `viewer` keeps, with its values, on screen until Save.
+        private func keepViewer(_ pane: BrowserPane, _ viewer: ViewerKeeps) {
+            pane.setFolderViewKeeps(ViewerKeeps.Part.allCases.filter(viewer.keeps).map(FolderViewSetting.viewer), true)
+            pane.changeShownFolderView { $0.viewer = viewer.applied(to: $0.viewer ?? ViewerKeeps()) }
+        }
+
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             for (index, color) in [TestPictures.Color.blue, .green, .red].enumerated() {
                 try TestPictures.writeJPEG(
@@ -324,7 +330,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             let bar = pane.content.contentShell.pathBarRow
-            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerKeeps(background: .window, sidecars: .files) }
+            keepViewer(pane, ViewerKeeps(background: .window, sidecars: .files))
             tab.perform(.updateFolderView)
             #expect(bar.folderViewMark?.changed == false)
             tab.perform(.viewAsPreviewGrid)
@@ -422,7 +428,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            pane.setFolderViewValue(.viewer) { $0.viewer = ViewerKeeps(background: .black, sidecars: .files) }
+            keepViewer(pane, ViewerKeeps(background: .black, sidecars: .files))
             tab.perform(.updateFolderView)
             #expect(pane.folderView?.saved.viewer?.background == .black)
             #expect(pane.folderView?.saved.view == nil, "the view itself not kept")
@@ -467,9 +473,7 @@ extension ExplorerWindowlessTests {
             var tools = PictureToolsShown()
             tools.histogram = true
             tools.filmstrip = false
-            pane.setFolderViewValue(.viewer) {
-                $0.viewer = ViewerKeeps(editing: !appEdits, pictureTools: tools)
-            }
+            keepViewer(pane, ViewerKeeps(editing: !appEdits, pictureTools: tools))
             tab.perform(.updateFolderView)
             #expect(pane.folderView?.saved.viewer?.editing == !appEdits)
             pane.content.select(paths: [real(harness, "t.txt")])
@@ -491,15 +495,15 @@ extension ExplorerWindowlessTests {
             pane.revertFolderView()
             #expect(viewer.isEditing == !appEdits && viewer.settings.pictureTools == tools)
             // No longer kept: the pane's own.
-            pane.setFolderViewKeeps(.viewer, false)
+            pane.setFolderViewKeeps(FolderViewSetting.options(of: .viewer), false)
             #expect(viewer.isEditing == appEdits && viewer.settings.pictureTools == appTools)
             // A text with edits not saved stays in Edit when the folder's view says Read; the next opens in Read.
-            pane.setFolderViewKeeps(.viewer, true)
-            pane.setFolderViewValue(.viewer) { $0.viewer?.editing = true }
+            pane.setFolderViewKeeps(FolderViewSetting.options(of: .viewer), true)
+            pane.setFolderViewValue(.viewerEditing) { $0.viewer?.editing = true }
             #expect(await waitUntil { viewer.isEditing })
             viewer.textView.insertText("y", replacementRange: NSRange(location: 0, length: 0))
             #expect(await waitUntil { viewer.isDirty })
-            pane.setFolderViewValue(.viewer) { $0.viewer?.editing = false }
+            pane.setFolderViewValue(.viewerEditing) { $0.viewer?.editing = false }
             #expect(viewer.isEditing && viewer.isDirty && !viewer.opensForEditing)
         }
 
@@ -557,8 +561,8 @@ extension ExplorerWindowlessTests {
             let tools = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
             #expect(tools.pullsDown && tools.numberOfItems == PictureToolsShown.rows.count + 1)
             // Preview Grid's opened: its size, captions, background and sidecars.
-            func choose(_ setting: FolderViewSetting) throws {
-                try #require(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first).choose(setting)
+            func choose(_ mode: ExplorerViewMode) throws {
+                try #require(SheetInput.all(ViewOptionsPanel.self, in: popover.contentView).first).choose(mode)
             }
             try choose(.previewGrid)
             #expect(control("folderViewPopover.size.previewGrid", as: NSView.self) != nil)
@@ -586,7 +590,7 @@ extension ExplorerWindowlessTests {
             one.filmstrip = false
             one.sync = false
             one.navigator = true
-            pane.setFolderViewValue(.viewer) { $0.viewer?.pictureTools = one }
+            pane.setFolderViewValue(.pictureTools) { $0.viewer?.pictureTools = one }
             let single = try #require(control("folderViewPopover.pictureTools", as: NSPopUpButton.self))
             #expect(single.numberOfItems == PictureToolsShown.rows.count + 1 && single.title == "Navigator")
             for (index, row) in PictureToolsShown.rows.enumerated() {

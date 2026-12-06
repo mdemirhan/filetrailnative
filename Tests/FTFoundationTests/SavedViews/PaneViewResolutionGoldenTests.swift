@@ -21,7 +21,7 @@ struct PaneViewResolutionGoldenTests {
         columns: FolderViewColumns(
             visibility: .defaults, order: OptionalDetailColumnKey.menuOrder, widths: .defaults),
         sizes: ViewSizesKeeps(FolderViewSizes.defaults),
-        viewer: ViewerKeeps())
+        viewer: .first)
 
     /// Each setting as "value · source": the folder's view's value where it decides the setting, else the pane's.
     static func output(onScreen: FolderViewOnScreen?) -> [String: String] {
@@ -34,7 +34,16 @@ struct PaneViewResolutionGoldenTests {
             }
         }
         func value(_ setting: FolderViewSetting) -> String {
-            switch setting {
+            if let preview = setting.previewPart {
+                let kept = keeps.sizes[preview.layout]
+                switch preview.part {
+                case .size: return kept?.size.map { "\($0)" } ?? "?"
+                case .captions: return kept?.captions.map { "\($0.caption.rawValue) \($0.place.rawValue)" } ?? "?"
+                case .background: return kept?.background?.rawValue ?? "?"
+                case .sidecars: return kept?.sidecars?.rawValue ?? "?"
+                }
+            }
+            return switch setting {
             case .view:
                 keeps.view.map { view in
                     view.rawValue + (keeps.viewerClosesTo.map { ", closes to \($0.rawValue)" } ?? "")
@@ -45,9 +54,13 @@ struct PaneViewResolutionGoldenTests {
             case .columns: keeps.columns.map { $0.visibility.kind ? "kind shown" : "kind hidden" } ?? "?"
             case .icons: keeps.sizes.iconSize.map { "\($0)" } ?? "?"
             case .compactList: keeps.sizes.compactListWidth.map { "\($0)" } ?? "?"
-            case .previewGrid: keeps.sizes.previewGrid.map { "\($0.size)" } ?? "?"
-            case .previewRows: keeps.sizes.previewRows.map { "\($0.size)" } ?? "?"
-            case .viewer: keeps.viewer.map(\.background.rawValue) ?? "?"
+            case .viewerBackground: keeps.viewer?.background?.rawValue ?? "?"
+            case .viewerSidecars: keeps.viewer?.sidecars?.rawValue ?? "?"
+            case .viewerEditing: keeps.viewer?.editing.map { $0 ? "edit" : "read" } ?? "?"
+            case .pictureTools: keeps.viewer?.pictureTools?.summary ?? "?"
+            case .pointerTool: keeps.viewer?.pointerTool?.rawValue ?? "?"
+            case .rawFiles: keeps.viewer?.rawFiles?.summary ?? "?"
+            default: "?"
             }
         }
         var result: [String: String] = [:]
@@ -70,7 +83,7 @@ struct PaneViewResolutionGoldenTests {
 
     @Test func eachSettingShowsTheValueAndSourceTheGoldenGives() throws {
         let cases: [GoldenCase<Input, [String: String]>] = try GoldenChanges.load(suite: "view-resolution")
-        #expect(cases.count == 10)
+        #expect(cases.count == 12)
         Golden.expectMatches(cases) { Self.shown($0) }
     }
 

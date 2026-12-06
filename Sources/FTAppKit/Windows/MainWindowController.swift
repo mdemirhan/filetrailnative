@@ -1651,7 +1651,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // Each preview view has its own size.
         content.onPreviewSizeChanged = { [weak self, weak pane] layout, size in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.init(.previews(layout))) {
+            if !pane.showsSearchResults, pane.folderViewKeeps(.preview(layout, .size)) {
                 pane.changeShownFolderView { $0.sizes[layout]?.size = size }
                 return
             }
@@ -1661,11 +1661,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
             if let self { self.group?.tabChanged(self) }
         }
-        // How sidecars show is each preview view's own option, kept with its size and captions: the pane's, and the
-        // app's as set last, or a folder's view's that keeps that preview view's.
+        // How sidecars show is each preview view's own option: the pane's, and the app's as set last, or a folder's
+        // view's that keeps that preview view's sidecars.
         content.onSidecarModeChanged = { [weak self, weak pane] layout, mode in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.init(.previews(layout))) {
+            if !pane.showsSearchResults, pane.folderViewKeeps(.preview(layout, .sidecars)) {
                 pane.changeShownFolderView { $0.sizes[layout]?.sidecars = mode }
             } else {
                 // Search results have a choice of their own, apart from the folders'.
@@ -1683,7 +1683,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // app's as set last.
         content.onViewerBackgroundChanged = { [weak self, weak pane] background in
             guard let pane else { return }
-            if pane.folderViewKeeps(.viewer) {
+            if pane.folderViewKeeps(.viewerBackground) {
                 pane.changeShownFolderView { $0.viewer?.background = background }
             } else {
                 pane.changeOwnSettings { $0.viewerBackground = background }
@@ -1692,7 +1692,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         content.onViewerSidecarsChanged = { [weak self, weak pane] mode in
             guard let pane else { return }
-            if pane.folderViewKeeps(.viewer) {
+            if pane.folderViewKeeps(.viewerSidecars) {
                 pane.changeShownFolderView { $0.viewer?.sidecars = mode }
             } else {
                 pane.changeOwnSettings { $0.viewerSidecars = mode }
@@ -1702,17 +1702,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self.commandsChanged()
             }
         }
-        // A preview view's captions and background go with its size: a folder's view that keeps that preview view's
-        // keeps them.
+        // A preview view's captions and background are each kept on its own: a folder's view that keeps that preview
+        // view's captions, or its background, keeps the change of it; the rest is the pane's.
         content.onPreviewLookChanged = { [weak self, weak pane] layout, look in
             guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.init(.previews(layout))) {
-                pane.changeShownFolderView { $0.sizes[layout]?.look = look }
-                return
-            }
             let results = pane.showsSearchResults
+            let keepsCaptions = !results && pane.folderViewKeeps(.preview(layout, .captions))
+            let keepsBackground = !results && pane.folderViewKeeps(.preview(layout, .background))
+            if keepsCaptions || keepsBackground {
+                pane.changeShownFolderView {
+                    if keepsCaptions { $0.sizes[layout]?.captions = PreviewCaptions(look) }
+                    if keepsBackground { $0.sizes[layout]?.background = look.background }
+                }
+                if keepsCaptions && keepsBackground { return }
+            }
             pane.changeOwnSettings {
-                if results { $0.searchPreviewLooks[layout] = look } else { $0.previewLooks[layout] = look }
+                var own = results ? $0.searchPreviewLooks[layout] : $0.previewLooks[layout]
+                if !keepsCaptions {
+                    own.caption = look.caption
+                    own.captionPlace = look.captionPlace
+                }
+                if !keepsBackground { own.background = look.background }
+                if results { $0.searchPreviewLooks[layout] = own } else { $0.previewLooks[layout] = own }
             }
             if let self { self.group?.tabChanged(self) }
         }
