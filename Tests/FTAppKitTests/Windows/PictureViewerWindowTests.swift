@@ -1026,14 +1026,15 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             let window = try #require(tab.window)
             window.layoutIfNeeded()
-            // With no tool the pointer is the open hand, fitted or not (the owner, 2026-12-06); with Select Area it is the
-            // area's, and over Live Text's picture the hand still, away from its text.
+            // With no tool the pointer is the open hand, fitted or not (the owner, 2026-12-06), over the picture alone;
+            // with Select Area it is the area's, and with Live Text none of the picture's, VisionKit's I-beam over its text
+            // having no hand under it.
             #expect(image.cursor === NSCursor.openHand)
             #expect(viewer.runPictureCommand(.viewerSelectArea))
             #expect(image.cursor == nil)
             if PictureTextReader.isSupported {
                 #expect(viewer.runPictureCommand(.viewerLiveText))
-                #expect(image.cursor === NSCursor.openHand)
+                #expect(image.cursor == nil && image.pointerPlaces.isEmpty)
             }
             #expect(viewer.runPictureCommand(.viewerZoomTool))
             #expect(image.cursor === NSCursor.zoomIn)
@@ -1051,6 +1052,32 @@ extension ExplorerWindowlessTests {
             #expect(image.isActualSize && image.clickZoomsOut)
             #expect(viewer.runPictureCommand(.viewerZoomTool))
             #expect(image.cursor === NSCursor.openHand)
+        }
+
+        // The hand is over the picture alone, never the room around it: a portrait picture fitted leaves its sides to
+        // the arrow; zoomed past the pane it covers the pane; fitted again, its sides are the arrow's again, as the
+        // pointer's places follow the zoom.
+        @Test func theHandIsOverThePictureAlone() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            func covers(_ places: [NSRect]) -> NSRect { places.reduce(NSRect.null) { $0.union($1) } }
+            let fitted = image.pictureFrame
+            #expect(fitted.width < image.bounds.width - 100)
+            #expect(covers(image.pointerPlaces).insetBy(dx: 0.5, dy: 0.5).width <= fitted.width)
+            #expect(fitted.insetBy(dx: -0.5, dy: -0.5).contains(covers(image.pointerPlaces)))
+            image.zoom(to: 1)
+            #expect(covers(image.pointerPlaces).width >= image.contentView.frame.width - 1)
+            image.fitToPane()
+            #expect(image.pictureFrame.insetBy(dx: -0.5, dy: -0.5).contains(covers(image.pointerPlaces)))
+            #expect(abs(covers(image.pointerPlaces).width - image.pictureFrame.width) < 1)
         }
 
         // One pointer tool at a time: M, T and the Zoom tool each turn the one on before off, the same key again turns

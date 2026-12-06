@@ -288,9 +288,7 @@ final class ViewerImageView: NSScrollView {
         // as large as the last picture's moves nothing, and tells nothing).
         lastView = view
         // The pointer for this picture: the hand once there is one, the Zoom tool's the way this one zooms.
-        cursorZoomsOut = nil
-        canvas.window?.invalidateCursorRects(for: canvas)
-        zoomCursorMayHaveChanged()
+        pointerPlaceChanged()
         onChange()
     }
 
@@ -424,8 +422,7 @@ final class ViewerImageView: NSScrollView {
     var pointerTool = PointerTool.none {
         didSet {
             guard pointerTool != oldValue else { return }
-            cursorZoomsOut = nil
-            canvas.window?.invalidateCursorRects(for: canvas)
+            pointerPlaceChanged()
         }
     }
 
@@ -458,16 +455,20 @@ final class ViewerImageView: NSScrollView {
     /// Whether a click with the Zoom tool makes the picture smaller: its pointer is zoom out then.
     var clickZoomsOut: Bool { clickScale < scale - 0.001 }
 
-    /// The pointer over the picture: with the Zoom tool the system's zoom in, or zoom out where a click makes it
-    /// smaller; with Select Area none of its own, the area's crosshair over it; else the open hand, fitted or zoomed
-    /// (the owner, 2026-12-06, as Capture One shows it): the picture is what a press acts on (a double-click zooms, a
-    /// press held shows the loupe, a drag moves it zoomed), which the arrow said nothing of. Nil, the arrow, with no
-    /// picture drawn.
+    /// The pointer over the picture, the picture itself only, never the room around it: with the Zoom tool the
+    /// system's zoom in, or zoom out where a click makes it smaller; with Select Area none of its own, the area's
+    /// crosshair over it; with Live Text none either, so VisionKit's I-beam over its text has no hand under it to
+    /// contend with (the owner, 2026-12-06: with the hand under it the I-beam showed only now and then); else the open
+    /// hand, fitted or zoomed (the owner, 2026-12-06, as Capture One shows it): the picture is what a press acts on (a
+    /// double-click zooms, a press held shows the loupe, a drag moves it zoomed), which the arrow said nothing of. Nil,
+    /// the arrow, with no picture drawn.
     var cursor: NSCursor? {
         guard image != nil else { return nil }
-        if pointerTool == .zoom { return clickZoomsOut ? .zoomOut : .zoomIn }
-        if pointerTool == .selectArea { return nil }
-        return .openHand
+        switch pointerTool {
+        case .zoom: return clickZoomsOut ? .zoomOut : .zoomIn
+        case .selectArea, .liveText: return nil
+        case .none: return .openHand
+        }
     }
 
     /// A part of this view where a control drawn over the picture takes the press (the ✕ of a picture among several):
@@ -475,20 +476,17 @@ final class ViewerImageView: NSScrollView {
     var pointerHole: () -> NSRect? = { nil }
 
     /// The control over the picture came, went or moved: the picture's pointer is placed again around it.
-    func pointerHoleChanged() {
-        canvas.window?.invalidateCursorRects(for: canvas)
-    }
+    func pointerHoleChanged() { pointerPlaceChanged() }
 
-    /// What the Zoom tool's pointer showed when its place was last set: told again only when that changes, not at every
-    /// step of a scroll.
-    private var cursorZoomsOut: Bool?
+    /// Where the picture's pointer goes in this view, for a test: as AppKit is given it when it sets them again.
+    var pointerPlaces: [NSRect] { canvas.pointerRects.map { convert($0, from: canvas) } }
 
-    /// The Zoom tool's pointer follows a zoom made another way (Z, a key, a pinch) and another picture shown.
-    private func zoomCursorMayHaveChanged() {
-        guard pointerTool == .zoom, image != nil else { return }
-        let zoomsOut = clickZoomsOut
-        guard zoomsOut != cursorZoomsOut else { return }
-        cursorZoomsOut = zoomsOut
+    /// The picture's pointer is placed again, as the picture shows now: where it is on screen (a zoom, a move, a
+    /// resized pane, another picture), and which it is (another tool, the Zoom tool's way). AppKit keeps a view's
+    /// pointer places as they were set until told: a zoom or a move of the picture changes none of its own frame, so
+    /// without this the hand of a picture zoomed in stayed over the room around it once it was fitted again. Asked
+    /// for, not worked out: AppKit sets them again at the next pointer event, once however many changes came first.
+    private func pointerPlaceChanged() {
         canvas.window?.invalidateCursorRects(for: canvas)
     }
 
@@ -629,6 +627,7 @@ final class ViewerImageView: NSScrollView {
             refit()
             if abs(magnification - before) > 0.0001 { onChange() }
         }
+        pointerPlaceChanged()
         onLayout()
     }
 
@@ -659,7 +658,7 @@ final class ViewerImageView: NSScrollView {
     private func viewChanged() {
         onViewChange()
         settleSoon()
-        zoomCursorMayHaveChanged()
+        pointerPlaceChanged()
         let now = view
         defer { lastView = now }
         // The person's change: told with how it was just before, so what follows it can tell a move from a zoom. A key's
@@ -1145,7 +1144,17 @@ private final class PictureCanvas: NSView {
 
     override func resetCursorRects() {
         guard let cursor = cursor() else { return }
-        for rect in PointerRects.rects(visibleRect, without: cursorHole()) { addCursorRect(rect, cursor: cursor) }
+        for rect in pointerRects { addCursorRect(rect, cursor: cursor) }
+    }
+
+    /// Where the picture's pointer goes, in its points: the part of the picture on screen, no more, but a control over
+    /// it; nothing with no pointer of its own. The visible rect is cut to the picture's bounds: centred in a clip view
+    /// whose bounds reach past it (a picture smaller than the pane, a portrait one fitted), AppKit gives the whole room
+    /// shown as its visible rect, and the hand was over the room around the picture.
+    var pointerRects: [NSRect] {
+        guard cursor() != nil else { return [] }
+        let shown = visibleRect.intersection(bounds)
+        return shown.isNull || shown.isEmpty ? [] : PointerRects.rects(shown, without: cursorHole())
     }
 
     /// Copy: the area drawn on the picture where there is one, the text selected in it where there is some, else the
