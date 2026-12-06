@@ -216,9 +216,7 @@ extension TextViewerController {
         }
         return ViewerHeaderView.PictureBar(
             on: on, enabled: enabled, badge: pictures.badge?.text, badgeTooltip: pictures.badge?.tooltip,
-            rendering: pictures.isRendering,
-            several: pictures.showsSeveral, alone: !pictures.showsSeveral && !pictures.isComparing,
-            liveText: !pictures.showsSeveral && !pictures.isComparing && PictureTextReader.isSupported)
+            rendering: pictures.isRendering)
     }
 
     /// Every tool of the Picture menu and ⋯ and the bar, dimmed where it doesn't apply, checked where it is on.

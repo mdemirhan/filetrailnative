@@ -13,19 +13,21 @@ public enum ViewerFileKind: Sendable, Equatable, CaseIterable {
 }
 
 /// A button, or a pair of them, that the viewer's bar shows where it applies and Show in Toolbar has it ticked. The
-/// case order is the bar's order from left to right, and Show in Toolbar's within each section.
+/// case order is the bar's order from left to right, and Show in Toolbar's from top to bottom.
 public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable {
     // The picture's tools, then how the pane's RAWs are rendered.
     case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, navigator, rawPreview, useSavedEdits,
         autoAdjust
     // The pointer tools, one at a time.
     case zoomTool, selectArea, liveText
-    // Text's.
+    // Compare's, Sync Pictures and the selection's.
+    case compare, makeSelect, swapCompare, sync, extendSelection
+    // Text's, never on the bar with Compare's.
     case find, wrapLines, lineNumbers, textSize, openInEditor
-    // Compare's, Sync Pictures and the selection's, then what every file in the Viewer has.
-    case compare, makeSelect, swapCompare, sync, extendSelection, filmstrip, nextAfterTagKey
     // The zoom and the turn.
     case faces, focusZoom, zoom, rotate
+    // What every file in the Viewer has, last, as Show in Toolbar lists it.
+    case filmstrip, nextAfterTagKey
 
     /// Its name in Show in Toolbar.
     public var label: String {

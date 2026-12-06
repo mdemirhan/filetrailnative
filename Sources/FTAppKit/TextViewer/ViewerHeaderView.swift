@@ -89,14 +89,6 @@ final class ViewerHeaderView: NSView {
         var badgeTooltip: String?
         /// The RAW is being rendered: a spinner beside the badge.
         var rendering: Bool
-        /// Several pictures shown together, over which the histogram and the info are off and Compare's moves don't
-        /// apply: no button of theirs shows.
-        var several = false
-        /// One picture shows alone, not several or Compare's two: Select Area's button shows only then.
-        var alone = false
-        /// Live Text applies to what shows: one picture alone, on a Mac that reads text in pictures. Its button shows
-        /// only then.
-        var liveText = false
     }
 
     /// The picture's zooms, which ⋯ lists after the zoom's steps.
@@ -167,6 +159,10 @@ final class ViewerHeaderView: NSView {
     static var height: Double { DesignTokens.paneContentTop + 24 + 8 + 1 }
 
     private let backdrop = ContentBackdrop()
+    /// The shape behind each group of buttons.
+    private let groupBackdrop = GroupBackdrop()
+    /// The buttons that are on or off, the only ones in a group that draw a bezel, while on.
+    private var toggles = Set<ObjectIdentifier>()
     private let nameLabel = FlushTextField(labelWithString: "")
     private let editedLabel = FlushTextField(labelWithString: "Edited")
     private let tagsView = ViewerTagsView()
@@ -268,9 +264,10 @@ final class ViewerHeaderView: NSView {
         // One control of their own, as one turning the others off.
         case .zoomTool, .selectArea, .liveText: 5
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
-        case .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .filmstrip, .nextAfterTagKey: 2
+        case .compare, .makeSelect, .swapCompare, .sync, .extendSelection: 2
         case .faces, .focusZoom, .zoom: 3
         case .rotate: 4
+        case .filmstrip, .nextAfterTagKey: 6
         }
     }
 
@@ -278,6 +275,7 @@ final class ViewerHeaderView: NSView {
         super.init(frame: frame)
         setAccessibilityIdentifier("textViewer.header")
         addSubview(backdrop)
+        addSubview(groupBackdrop)
         nameLabel.font = ThemeFonts.sans(DesignTokens.typeScale.body, .semibold)
         nameLabel.lineBreakMode = .byTruncatingMiddle
         nameLabel.setAccessibilityIdentifier("textViewer.name")
@@ -342,6 +340,7 @@ final class ViewerHeaderView: NSView {
             guard let button = toolButtons[tool] else { continue }
             configure(button, symbol: tool.symbol, tip: tool.label, action: #selector(toolPressed(_:)))
             button.setButtonType(.pushOnPushOff)
+            toggles.insert(ObjectIdentifier(button))
             button.setAccessibilityIdentifier("textViewer.tool.\(tool.rawValue)")
             button.isHidden = true
         }
@@ -392,7 +391,10 @@ final class ViewerHeaderView: NSView {
         ) -> NSButton {
             let button = NSButton()
             configure(button, symbol: symbol, tip: tip, action: #selector(itemPressed(_:)))
-            if toggles { button.setButtonType(.pushOnPushOff) }
+            if toggles {
+                button.setButtonType(.pushOnPushOff)
+                self.toggles.insert(ObjectIdentifier(button))
+            }
             button.setAccessibilityIdentifier("textViewer.item.\(item.rawValue)" + (part.map { ".\($0)" } ?? ""))
             button.isHidden = true
             presses[ObjectIdentifier(button)] = press
@@ -491,6 +493,7 @@ final class ViewerHeaderView: NSView {
     @objc private func itemPressed(_ sender: NSButton) {
         guard let press = presses[ObjectIdentifier(sender)] else { return }
         if let state, let on = itemIsOn(sender, in: state) { sender.state = on ? .on : .off }
+        showBezels()
         press(sender)
     }
 
@@ -509,26 +512,18 @@ final class ViewerHeaderView: NSView {
         }
     }
 
-    /// Whether `item`, ticked, shows on the bar for `state`: the picture's buttons over a picture shown alone, and over
-    /// several shown all but the histogram's and the info's, which are off there, and Compare's moves, which are
-    /// Compare's alone (Compare itself shows, as C begins it from several); the zoom over what zooms, text's over text,
+    /// Whether `item`, ticked, shows on the bar for `state`: every picture button over every picture shown, one alone,
+    /// Compare's two or several, dimmed where it doesn't act, so the bar keeps its place as Compare begins and ends (the
+    /// histogram and the info over several, Select Area and Live Text in Compare, Compare's moves and Sync Pictures over
+    /// one picture); Live Text only on a Mac that reads text in pictures. The zoom over what zooms, text's over text,
     /// Find where it finds, the filmstrip in place of a folder.
     private static func applies(_ item: ViewerToolbarItem, to state: State) -> Bool {
         switch item {
-        case .histogram, .info, .makeSelect, .swapCompare: state.pictureBar.map { !$0.several } ?? false
-        // One picture alone: not over several, nor in Compare.
-        case .liveText: state.pictureBar?.liveText == true
-        case .selectArea: state.pictureBar?.alone == true
-        // Over every picture shown, one, several or Compare's.
-        case .zoomTool: state.pictureBar != nil
-        case .exposureWarnings, .focusPeaking, .focusPoint, .scores, .rawPreview, .compare:
+        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
+            .useSavedEdits, .autoAdjust, .zoomTool, .selectArea, .compare, .makeSelect, .swapCompare, .sync,
+            .extendSelection, .faces, .focusZoom, .rotate:
             state.pictureBar != nil
-        // The pane's, over every picture shown; dimmed where their menu items are.
-        case .useSavedEdits, .autoAdjust: state.pictureBar != nil
-        // Several shown too.
-        case .faces, .focusZoom, .navigator, .rotate, .extendSelection: state.pictureMenu
-        // With two pictures or more shown together, Compare's or several selected.
-        case .sync: state.tools[.viewerSyncPictures]?.enabled == true
+        case .liveText: state.pictureBar != nil && PictureTextReader.isSupported
         case .zoom: state.zoom != nil && !state.isText
         case .find: state.canFind
         case .wrapLines, .lineNumbers, .textSize: state.isText
@@ -688,7 +683,17 @@ final class ViewerHeaderView: NSView {
         menuIsStale = false
         pictureMenuIsStale = false
         stateShown = Set(managed.filter { !$0.isHidden }.map(ObjectIdentifier.init))
+        showBezels()
         needsLayout = true
+    }
+
+    /// A button in a group draws no bezel of its own, its group's shape behind it, but one that is on, which keeps the
+    /// accent's fill, as a toolbar's group shows the item chosen.
+    private func showBezels() {
+        for case let button as NSButton in itemViews {
+            let bordered = toggles.contains(ObjectIdentifier(button)) && button.state == .on
+            if button.isBordered != bordered { button.isBordered = bordered }
+        }
     }
 
     /// The zoom group, for a picture, a PDF or a document that zooms (text's size is in the ⋯ menu): Zoom Out and In
@@ -945,6 +950,7 @@ final class ViewerHeaderView: NSView {
             default: state?.pictureBar?.on.contains(tool) == true
             }
         sender.state = on ? .on : .off
+        showBezels()
         onAction(.tool(tool.command))
     }
 
@@ -1076,6 +1082,26 @@ final class ViewerHeaderView: NSView {
             place(view, x: right, width: size)
             right -= spacing(after: view, before: index + 1 < rightShown.count ? rightShown[index + 1] : nil)
         }
+        // One shape behind each run of shown buttons of one group, a little larger than they are.
+        var shapes: [NSRect] = []
+        var run: (group: Int, frame: NSRect)?
+        for view in rightShown.reversed() {
+            guard let mine = group(of: view), mine >= 0 else {
+                if let done = run { shapes.append(done.frame) }
+                run = nil
+                continue
+            }
+            if let current = run, current.group == mine {
+                run = (mine, current.frame.union(view.frame))
+            } else {
+                if let done = run { shapes.append(done.frame) }
+                run = (mine, view.frame)
+            }
+        }
+        if let done = run { shapes.append(done.frame) }
+        groupBackdrop.frame = bounds
+        groupBackdrop.shapes = shapes.map { $0.insetBy(dx: -style.groupPadding, dy: -style.groupPadding) }
+        groupBackdrop.radius = style.groupRadius
         var left = 14.0
         for view in shownOnly(beforeName) {
             let size = width(of: view)
@@ -1390,14 +1416,39 @@ struct ViewerBarStyle: Sendable {
     var zoomLevelMinWidth = 52.0
     /// Between buttons of one group (the picture's tools, the zoom, Rotate), between groups, and between the rest.
     var inGroupGap = 4.0
-    var groupGap = 10.0
+    var groupGap = 12.0
     var gap = 8.0
+    /// The shape behind a group: how far it reaches past its buttons, and its corners.
+    var groupPadding = 2.0
+    var groupRadius = 8.0
+    /// The shape's color, the system's for a grouped control's track.
+    var groupFill: NSColor { .tertiarySystemFill }
 
     static let current = ViewerBarStyle()
 
     @MainActor func configure(_ button: NSButton) {
         button.bezelStyle = bezel
         button.controlSize = controlSize
+    }
+}
+
+/// The shapes behind the bar's groups of buttons, drawn under them; a press goes to what is under it.
+private final class GroupBackdrop: NSView {
+    var shapes: [NSRect] = [] {
+        didSet { if shapes != oldValue { needsDisplay = true } }
+    }
+    var radius = 8.0 {
+        didSet { if radius != oldValue { needsDisplay = true } }
+    }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        ViewerBarStyle.current.groupFill.setFill()
+        for shape in shapes where shape.intersects(dirtyRect) {
+            NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
+        }
     }
 }
 

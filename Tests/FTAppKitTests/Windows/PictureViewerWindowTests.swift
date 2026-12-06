@@ -1099,7 +1099,8 @@ extension ExplorerWindowlessTests {
             #expect(slot.imageView.pointerTool == .selectArea)
             #expect(tab.activePane.viewerSettings(tab.preferences).pictureTools.pointer == .selectArea)
             #expect(tab.preferences.textViewerSettings.pictureTools.pointer == .selectArea)
-            #expect(viewer.pictureBar?.on.contains(.selectArea) == true && viewer.pictureBar?.alone == true)
+            let selectArea = viewer.pictureBar.map { $0.on.contains(.selectArea) && $0.enabled.contains(.selectArea) }
+            #expect(selectArea == true)
             if PictureTextReader.isSupported {
                 try press("t", 17, in: tab)
                 #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
@@ -1485,7 +1486,8 @@ extension ExplorerWindowlessTests {
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
             #expect(!viewer.pictureCommandApplies(.viewerSelectArea) && !area.isActive)
-            #expect(viewer.pictureBar?.alone == false && viewer.pictureCommandApplies(.viewerZoomTool))
+            #expect(viewer.pictureBar?.enabled.contains(.selectArea) == false)
+            #expect(viewer.pictureCommandApplies(.viewerZoomTool))
             // Compare ended, the two shown together have none either; one shown alone has it on again.
             try press("c", 8, in: tab)
             #expect(await waitUntil { !viewer.isComparing && viewer.showsSeveral })
@@ -2979,7 +2981,8 @@ extension ExplorerWindowlessTests {
             let text = try #require(slot.pictureText)
             #expect(text.contains("HARBOR STREET MARKET") && text.contains("OPEN EVERY SATURDAY"))
             #expect(!slot.panel.text.isHidden && tab.viewerSelectAll(in: tab.activePane) == .pictureText)
-            #expect(viewer.pictureBar?.on.contains(.liveText) == true && viewer.pictureBar?.liveText == true)
+            let liveText = viewer.pictureBar.map { $0.on.contains(.liveText) && $0.enabled.contains(.liveText) }
+            #expect(liveText == true)
             // The first line, at the picture's top left, takes a press; its empty foot doesn't, and goes to the
             // picture (the hit falls through to it).
             #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)))
@@ -3058,12 +3061,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isComparing })
             #expect(!viewer.pictureCommandApplies(.viewerLiveText))
             #expect(tab.viewerSelectAll(in: tab.activePane) == .items)
-            #expect(viewer.pictureBar?.liveText == false && slot.panel.text.isHidden)
+            #expect(viewer.pictureBar?.enabled.contains(.liveText) == false && slot.panel.text.isHidden)
             #expect(viewer.pictures.candidate.panel.text.isHidden)
             // Esc ends Compare and shows the two together: still none.
             try press("\u{1b}", 53, in: tab)
             #expect(await waitUntil { viewer.showsSeveral })
-            #expect(!viewer.pictureCommandApplies(.viewerLiveText) && viewer.pictureBar?.liveText == false)
+            #expect(!viewer.pictureCommandApplies(.viewerLiveText))
+            #expect(viewer.pictureBar?.enabled.contains(.liveText) == false)
             #expect(viewer.pictures.severalSlots.allSatisfy { $0.panel.text.isHidden })
             for each in viewer.pictures.severalSlots {
                 each.textReader = { _, quarters in

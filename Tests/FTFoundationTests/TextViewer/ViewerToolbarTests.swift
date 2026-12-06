@@ -51,10 +51,11 @@ import Testing
         #expect(listed(.other)["Text"] == [.find, .openInEditor] && listed(.other)["Zoom and Turn"] == [.zoom])
         let sectioned = ViewerToolbarSection.all.flatMap(\.items)
         #expect(sectioned.count == Set(sectioned).count && Set(sectioned) == Set(ViewerToolbarItem.allCases))
-        // A section lists its items in the bar's order.
-        for section in ViewerToolbarSection.all {
-            let order = section.items.compactMap { ViewerToolbarItem.allCases.firstIndex(of: $0) }
-            #expect(order == order.sorted(), "\(section.title)")
+        // Show in Toolbar lists the items in the bar's order from top to bottom, for every kind of file: what every
+        // file has last on the bar too, after the turn.
+        for kind in ViewerFileKind.allCases {
+            let listed = ViewerToolbarSection.sections(for: kind).flatMap(\.items)
+            #expect(listed == ViewerToolbarItem.allCases.filter { $0.kinds.contains(kind) }, "\(kind)")
         }
     }
 
@@ -65,7 +66,7 @@ import Testing
         #expect(
             unticked == [
                 .histogram, .exposureWarnings, .focusPoint, .info, .zoomTool, .selectArea, .liveText, .compare, .sync,
-                .filmstrip, .faces, .zoom, .rotate,
+                .faces, .zoom, .rotate, .filmstrip,
             ])
         let added = ViewerToolbar.setting(.navigator, shown: true, in: unticked)
         #expect(added?.firstIndex(of: .navigator) == 4 && added?.contains(.focusPeaking) == false)

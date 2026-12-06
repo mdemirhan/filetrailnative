@@ -99,8 +99,7 @@ struct ViewerHeaderLayoutTests {
         var picture = state("IMG_0001.CR3", 3, of: 40)
         picture.isText = false
         picture.pictureBar = .init(
-            on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true,
-            alone: true, liveText: true)
+            on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true)
         picture.pictureMenu = true
         picture.keys.tools = [.viewerHistogram: "H", .viewerCompare: "C"]
         picture.filmstrip = .init(enabled: true, on: true)
@@ -109,16 +108,16 @@ struct ViewerHeaderLayoutTests {
         ]
         header.update(picture)
         header.layoutSubtreeIfNeeded()
-        // Sync Pictures shows only with pictures shown together.
-        #expect(!shownTool(.sync, in: header))
+        // Sync Pictures stays in its place over one picture, dimmed, so the bar doesn't move as Compare begins.
+        #expect(shownTool(.sync, in: header) && (view("tool.sync", in: header) as? NSButton)?.isEnabled == false)
         // Scores is Show in Toolbar's to tick (the owner, 2026-12-05): not on the default bar.
         #expect(!shownTool(.scores, in: header))
-        let tools = try PictureTool.allCases.filter { $0 != .sync && $0 != .scores }.map {
+        let tools = try PictureTool.allCases.filter { $0 != .scores }.map {
             try frame("textViewer.tool.\($0.rawValue)", in: header)
         }
         // Histogram, Warnings, Focus Peaking, Focus Point and Info together; the pointer tools, Zoom, Select Area and
-        // Live Text, together, as one turning the others off (the owner, 2026-12-06); Compare and Filmstrip together;
-        // a group's gap apart.
+        // Live Text, together, as one turning the others off (the owner, 2026-12-06); Compare and Sync Pictures
+        // together; a group's gap apart. The filmstrip is every file's, last, after the turn.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
@@ -131,11 +130,21 @@ struct ViewerHeaderLayoutTests {
                 && near(tools[6].maxX + style.inGroupGap, tools[7].minX))
         #expect(near(tools[7].maxX + style.groupGap, tools[8].minX))
         #expect(near(tools[8].maxX + style.inGroupGap, tools[9].minX))
+        #expect(try frame("textViewer.rotateRight", in: header).maxX + style.groupGap <= tools[10].minX + 0.01)
         #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
             header.subviews.first { $0.accessibilityIdentifier() == "textViewer.tool.histogram" } as? NSButton)
         #expect(histogram.state == .on && histogram.toolTip == "Histogram (H)")
+        // A group's buttons draw no bezel of their own, their group's shape behind them, but one that is on keeps the
+        // accent's; the steps and the menus keep theirs.
+        #expect(histogram.isBordered)
+        for id in ["tool.exposureWarnings", "tool.compare", "zoomLevel", "zoomIn", "rotateLeft"] {
+            #expect((view(id, in: header) as? NSButton)?.isBordered == false, "\(id)")
+        }
+        for id in ["next", "pictureMenu", "menu", "close"] {
+            #expect((view(id, in: header) as? NSButton)?.isBordered == true, "\(id)")
+        }
         let menu = try #require(
             (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.pictureMenu" } as? NSPopUpButton)?
                 .menu)
@@ -230,10 +239,12 @@ struct ViewerHeaderLayoutTests {
         let zoomIn = try frame("textViewer.zoomIn", in: header)
         let left = try frame("textViewer.rotateLeft", in: header)
         let right = try frame("textViewer.rotateRight", in: header)
-        #expect(near(filmstrip.maxX + style.groupGap, faces.minX) && near(faces.maxX + style.inGroupGap, zoomOut.minX))
+        #expect(near(faces.maxX + style.inGroupGap, zoomOut.minX))
         #expect(near(zoomOut.maxX + style.inGroupGap, level.minX) && near(level.maxX + style.inGroupGap, zoomIn.minX))
         #expect(near(zoomIn.maxX + style.groupGap, left.minX) && near(left.maxX + style.inGroupGap, right.minX))
-        #expect(try right.maxX <= frame("textViewer.pictureMenu", in: header).minX)
+        // The filmstrip is every file's, last, after the turn.
+        #expect(near(right.maxX + style.groupGap, filmstrip.minX))
+        #expect(try filmstrip.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         func button(_ id: String) -> NSButton? {
             header.subviews.first { $0.accessibilityIdentifier() == "textViewer.\(id)" } as? NSButton
         }
@@ -275,7 +286,8 @@ struct ViewerHeaderLayoutTests {
             picture.zoomPercent = percent
             header.update(picture)
             header.layoutSubtreeIfNeeded()
-            #expect(try frame("textViewer.zoomLevel", in: header) == level)
+            let now = try frame("textViewer.zoomLevel", in: header)
+            #expect(now == level, "\(percent)")
             #expect(try frame("textViewer.zoomIn", in: header) == zoomIn)
         }
         #expect(button("zoomLevel")?.title == "2%")
@@ -395,16 +407,17 @@ struct ViewerHeaderLayoutTests {
         #expect(
             header.menuTitles.contains("Zoom to Next Face or Subject") && !header.pictureMenuTitles.contains("Zoom In"))
 
-        // Several shown together: the menus, the faces, the zoom, the warnings and focus peaking; no histogram and no
-        // info, which are off there (the owner, 2026-12-05).
+        // Several shown together: the menus, the faces, the zoom, the warnings and focus peaking; the histogram and the
+        // info, which are off there (the owner, 2026-12-05), stay in their places dimmed, so the bar doesn't move.
         var several = self.picture()
-        several.pictureBar = .init(
-            on: [], enabled: [.exposureWarnings, .focusPeaking], badge: nil, rendering: false, several: true)
+        several.pictureBar = .init(on: [], enabled: [.exposureWarnings, .focusPeaking], badge: nil, rendering: false)
         several.position = nil
         header.update(several)
         header.layoutSubtreeIfNeeded()
         #expect(shown("pictureMenu", in: header) && shown("menu", in: header))
-        #expect(!shown("tool.histogram", in: header) && !shown("tool.info", in: header))
+        for id in ["tool.histogram", "tool.info"] {
+            #expect(shown(id, in: header) && (view(id, in: header) as? NSButton)?.isEnabled == false, "\(id)")
+        }
         #expect(shown("tool.exposureWarnings", in: header) && shown("tool.focusPeaking", in: header))
         #expect(shown("zoomToFace", in: header) && shown("zoomIn", in: header))
         // What acts on several shows there, ticked: the turn by default, and Sync and Extend Selection.
@@ -413,13 +426,18 @@ struct ViewerHeaderLayoutTests {
         #expect(shown("tool.compare", in: header), "C begins Compare from several")
         several.settings.toolbarItems = [.navigator, .sync, .extendSelection, .histogram, .makeSelect, .swapCompare]
         several.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
+        several.tools[.viewerMakeSelect] = .init(enabled: false, on: false)
+        several.tools[.viewerSwapCompare] = .init(enabled: false, on: false)
         header.update(several)
         header.layoutSubtreeIfNeeded()
         for id in ["item.navigator", "tool.sync", "item.extendSelection.left", "item.extendSelection.right"] {
             #expect(shown(id, in: header), "\(id)")
         }
-        #expect(!shown("tool.histogram", in: header) && !shown("rotateLeft", in: header))
-        #expect(!shown("item.makeSelect", in: header) && !shown("item.swapCompare", in: header), "Compare's alone")
+        #expect(shown("tool.histogram", in: header) && !shown("rotateLeft", in: header))
+        // Compare's moves are Compare's alone: dimmed in their places.
+        for id in ["item.makeSelect", "item.swapCompare"] {
+            #expect(shown(id, in: header) && (view(id, in: header) as? NSButton)?.isEnabled == false, "\(id)")
+        }
         #expect(header.menuTitles.contains("Zoom to Fit or Last Zoom") && header.menuTitles.contains("Zoom In"))
 
         // Text has ⋯ alone.
