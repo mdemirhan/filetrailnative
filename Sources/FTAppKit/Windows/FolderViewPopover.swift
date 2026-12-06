@@ -51,15 +51,17 @@ final class FolderViewPopover {
     static let lineHeight = 28.0
     static let leastRoom = 180.0
     /// Where every row's control starts, from the content's left edge (Tab View Options' too), and in the popover's
-    /// right column, under each view's options, past a line's checkbox and name.
+    /// right column, under each view's options, past a line's checkbox, its name and its dot: room for "Picture Tools"
+    /// changed, whole.
     static let controlColumn = 128.0
-    static let linesControlColumn = 136.0
+    static let linesControlColumn = 146.0
     /// A pop-up's width, the same for every choice so it doesn't change as one is chosen; Sort By's direction is
     /// narrower, beside its field. The popover's left column has them a little narrower.
     static let popUpWidth = 160.0
     /// The Viewer's lines' controls: wider, so RAW Files' title, "JPEG, Then RAW · Edits, Auto", fits whole (the owner,
-    /// 2026-12-06), and the picture tools named are cut off less.
-    static let viewerLineWidth = 230.0
+    /// 2026-12-06), and the picture tools named are cut off less; no wider, so the lines' names fit whole beside them
+    /// in a popover no wider (the owner, 2026-12-06).
+    static let viewerLineWidth = 220.0
     static let directionWidth = 110.0
     static let leftPopUpWidth = 140.0
     static let leftDirectionWidth = 100.0
@@ -315,6 +317,8 @@ final class FolderViewPopover {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
+        // As tall as its rows: a column with room to spare doesn't spread it inside the group.
+        stack.setHuggingPriority(.defaultHigh, for: .vertical)
         for (index, row) in rows.enumerated() {
             if index > 0 {
                 let line = NSBox()
@@ -337,6 +341,10 @@ final class FolderViewPopover {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         row.heightAnchor.constraint(greaterThanOrEqualToConstant: height).isActive = true
+        // As tall as `height` unless its content needs more: a column taller than its rows takes the room elsewhere.
+        let snug = row.heightAnchor.constraint(equalToConstant: height)
+        snug.priority = NSLayoutConstraint.Priority(700)
+        snug.isActive = true
         for view in [leading] + (control.map { [$0] } ?? []) {
             view.translatesAutoresizingMaskIntoConstraints = false
             row.addSubview(view)
@@ -455,7 +463,10 @@ final class FolderViewPopover {
         }
 
         // Left: the View, the settings of every view, and Apply to Subfolders.
+        // Its settings from the top and Apply to Subfolders at the foot, level with the right column's last line; the
+        // room between them is the only part that grows, so the settings keep their own spacing.
         let left = column()
+        let leftFoot = column()
         let leftWidth = Self.leftWidth
         add(
             card(
@@ -468,8 +479,8 @@ final class FolderViewPopover {
                 setting, valueControl(setting, pane: pane, current: current), pane: pane, kept: keeps,
                 changed: unsavedNote(setting))
         }
-        add(card(everyView, width: leftWidth), to: left, width: leftWidth, spacingAfter: 6)
-        add(divider(), to: left, width: leftWidth, spacingAfter: 0)
+        add(card(everyView, width: leftWidth), to: left, width: leftWidth)
+        add(divider(), to: leftFoot, width: leftWidth, spacingAfter: 0)
 
         let apply = ClosureSwitch(on: view?.shownSubfolders == true) { [weak pane] on in
             pane?.setFolderViewSubfolders(on)
@@ -497,7 +508,7 @@ final class FolderViewPopover {
             changed: view?.subfoldersUnsaved == true
                 ? (view?.savedSubfolders == true ? "Saved: on" : "Saved: off") : nil)
         add(
-            row(titled(title, does, room: leftWidth - 64), apply, atEnd: true, height: 50), to: left,
+            row(titled(title, does, room: leftWidth - 64), apply, atEnd: true, height: 50), to: leftFoot,
             width: leftWidth)
 
         // Right: each view's own options, one view at a time, chosen by its icon, each line kept on its own.
@@ -553,9 +564,25 @@ final class FolderViewPopover {
             notKept: "Follows the pane")
         add(panel, to: right, width: rightWidth)
 
-        let columns = NSStackView(views: [left, right])
+        let leftColumn = NSView()
+        leftColumn.translatesAutoresizingMaskIntoConstraints = false
+        for part in [left, leftFoot] {
+            part.translatesAutoresizingMaskIntoConstraints = false
+            part.setHuggingPriority(.required, for: .vertical)
+            leftColumn.addSubview(part)
+            part.leadingAnchor.constraint(equalTo: leftColumn.leadingAnchor).isActive = true
+        }
+        left.topAnchor.constraint(equalTo: leftColumn.topAnchor).isActive = true
+        leftFoot.bottomAnchor.constraint(equalTo: leftColumn.bottomAnchor).isActive = true
+        leftFoot.topAnchor.constraint(greaterThanOrEqualTo: left.bottomAnchor, constant: 6).isActive = true
+        let tight = leftFoot.topAnchor.constraint(equalTo: left.bottomAnchor, constant: 6)
+        tight.priority = NSLayoutConstraint.Priority(1)
+        tight.isActive = true
+        leftColumn.widthAnchor.constraint(equalToConstant: leftWidth).isActive = true
+        let columns = NSStackView(views: [leftColumn, right])
         columns.orientation = .horizontal
         columns.alignment = .top
+        leftColumn.heightAnchor.constraint(greaterThanOrEqualTo: right.heightAnchor).isActive = true
         columns.spacing = Self.columnGap
         add(columns, to: stack, spacingAfter: 4)
         add(divider(), to: foot, spacingAfter: 10)
