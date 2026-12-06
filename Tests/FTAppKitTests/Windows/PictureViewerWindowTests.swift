@@ -1026,7 +1026,17 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             let window = try #require(tab.window)
             window.layoutIfNeeded()
+            // With no tool the pointer is the open hand, fitted or not (the owner, 2026-12-06); with Select Area it is the
+            // area's, and over Live Text's picture the hand still, away from its text.
+            #expect(image.cursor === NSCursor.openHand)
+            #expect(viewer.runPictureCommand(.viewerSelectArea))
+            #expect(image.cursor == nil)
+            if PictureTextReader.isSupported {
+                #expect(viewer.runPictureCommand(.viewerLiveText))
+                #expect(image.cursor === NSCursor.openHand)
+            }
             #expect(viewer.runPictureCommand(.viewerZoomTool))
+            #expect(image.cursor === NSCursor.zoomIn)
             let canvas = try #require(image.documentView)
             func middle() -> NSPoint { image.convert(NSPoint(x: image.bounds.midX, y: image.bounds.midY), to: nil) }
             #expect(image.isActualSize && !image.clickZoomsOut)
@@ -1039,6 +1049,8 @@ extension ExplorerWindowlessTests {
             #expect(large.imageView === image && image.fit != .none && !image.clickZoomsOut)
             try click(canvas, at: middle(), in: window)
             #expect(image.isActualSize && image.clickZoomsOut)
+            #expect(viewer.runPictureCommand(.viewerZoomTool))
+            #expect(image.cursor === NSCursor.openHand)
         }
 
         // One pointer tool at a time: M, T and the Zoom tool each turn the one on before off, the same key again turns

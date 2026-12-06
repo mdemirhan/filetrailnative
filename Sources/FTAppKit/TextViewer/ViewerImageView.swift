@@ -283,8 +283,9 @@ final class ViewerImageView: NSScrollView {
         // How it shows now is what the person's first change starts from, whether or not the fit moved the view (one
         // as large as the last picture's moves nothing, and tells nothing).
         lastView = view
-        // The Zoom tool's pointer for this picture, which may zoom the other way from the one before.
+        // The pointer for this picture: the hand once there is one, the Zoom tool's the way this one zooms.
         cursorZoomsOut = nil
+        canvas.window?.invalidateCursorRects(for: canvas)
         zoomCursorMayHaveChanged()
         onChange()
     }
@@ -454,12 +455,15 @@ final class ViewerImageView: NSScrollView {
     var clickZoomsOut: Bool { clickScale < scale - 0.001 }
 
     /// The pointer over the picture: with the Zoom tool the system's zoom in, or zoom out where a click makes it
-    /// smaller; with Select Area none of its own, the area's crosshair over it; else the open hand over a picture
-    /// larger than the pane, which a drag moves; nil for the arrow.
-    private var cursor: NSCursor? {
-        if pointerTool == .zoom, image != nil { return clickZoomsOut ? .zoomOut : .zoomIn }
+    /// smaller; with Select Area none of its own, the area's crosshair over it; else the open hand, fitted or zoomed
+    /// (the owner, 2026-12-06, as Capture One shows it): the picture is what a press acts on (a double-click zooms, a
+    /// press held shows the loupe, a drag moves it zoomed), which the arrow said nothing of. Nil, the arrow, with no
+    /// picture drawn.
+    var cursor: NSCursor? {
+        guard image != nil else { return nil }
+        if pointerTool == .zoom { return clickZoomsOut ? .zoomOut : .zoomIn }
         if pointerTool == .selectArea { return nil }
-        return isLargerThanPane ? .openHand : nil
+        return .openHand
     }
 
     /// What the Zoom tool's pointer showed when its place was last set: told again only when that changes, not at every
