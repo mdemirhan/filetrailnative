@@ -76,6 +76,8 @@ final class PictureTextView: NSView {
         super.init(frame: frame)
         relay.view = self
         isHidden = true
+        // The overlay reaches past this view where the picture is off its middle: what it draws there isn't seen.
+        clipsToBounds = true
         setAccessibilityElement(false)
     }
 
@@ -93,11 +95,45 @@ final class PictureTextView: NSView {
         if let overlay { return overlay }
         let made = ImageAnalysisOverlayView(relay)
         made.preferredInteractionTypes = [.textSelection, .dataDetectors]
-        made.autoresizingMask = [.width, .height]
-        made.frame = bounds
+        made.frame = overlayFrame
         addSubview(made)
         overlay = made
         return made
+    }
+
+    // Sized again (the window or the pane resized): the overlay is placed again, as it no longer resizes with this view.
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        super.resizeSubviews(withOldSize: oldSize)
+        placeOverlay()
+    }
+
+    /// Where the overlay goes in this view: the smallest box about the middle of the picture as drawn that covers this
+    /// view, all of this view without a picture drawn. VisionKit draws a selection as though the picture were in the
+    /// middle of the overlay, wherever its contents rect puts it, so off the middle (the picture moved while zoomed,
+    /// or zoomed at a point) the selection was drawn off the text selected, by more the further off: about its middle,
+    /// its contents rect is always in the middle and the selection is drawn on the text.
+    var overlayFrame: NSRect {
+        guard let picture else { return bounds }
+        let drawn = convert(picture.pictureRect, from: picture)
+        guard drawn.width > 0, drawn.height > 0 else { return bounds }
+        let half = NSSize(
+            width: max(drawn.midX - bounds.minX, bounds.maxX - drawn.midX, 0),
+            height: max(drawn.midY - bounds.minY, bounds.maxY - drawn.midY, 0))
+        return NSRect(
+            x: drawn.midX - half.width, y: drawn.midY - half.height, width: 2 * half.width, height: 2 * half.height)
+    }
+
+    /// The overlay put where `overlayFrame` says, and told to place the text again. Moved or sized, it is laid out at
+    /// once: VisionKit's views in it follow its size by constraints, and until laid out they would take a press at the
+    /// size before, as the window lays out only before it next draws.
+    private func placeOverlay() {
+        guard let overlay else { return }
+        let frame = overlayFrame
+        if overlay.frame != frame {
+            overlay.frame = frame
+            overlay.layoutSubtreeIfNeeded()
+        }
+        overlay.setContentsRectNeedsUpdate()
     }
 
     /// How many text views show text now, across the app: none, and a window's events need no look for it.
@@ -118,7 +154,7 @@ final class PictureTextView: NSView {
             if newValue != nil { isHidden = false }
             overlay?.analysis = newValue
             overlay?.selectableItemsHighlighted = newValue != nil
-            overlay?.setContentsRectNeedsUpdate()
+            placeOverlay()
             if newValue == nil {
                 isHidden = true
             } else {
@@ -147,7 +183,7 @@ final class PictureTextView: NSView {
     /// The picture moved, zoomed, turned or was laid out: the text found follows it.
     func pictureMoved() {
         guard analysis != nil else { return }
-        overlay?.setContentsRectNeedsUpdate()
+        placeOverlay()
     }
 
     /// Whether text in the picture is selected.
@@ -191,16 +227,18 @@ final class PictureTextView: NSView {
         overlay.selectedRanges = ranges
     }
 
-    /// Where the picture is drawn, as shares of this view from its top left, past its edges where the picture is
-    /// zoomed past them: the overlay places the text found there.
+    /// Where the picture is drawn, as shares of the overlay from its top left, past its edges where the picture is
+    /// zoomed past them: the overlay places the text found there. In the middle of the overlay, as `overlayFrame` puts
+    /// it.
     var contentsRect: CGRect {
-        guard let picture, bounds.width > 0, bounds.height > 0 else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        let frame = overlay?.frame ?? overlayFrame
+        guard let picture, frame.width > 0, frame.height > 0 else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
         let drawn = convert(picture.pictureRect, from: picture)
         guard drawn.width > 0, drawn.height > 0 else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
         // The overlay's shares run down from its top, as this view's points do.
         return CGRect(
-            x: drawn.minX / bounds.width, y: drawn.minY / bounds.height, width: drawn.width / bounds.width,
-            height: drawn.height / bounds.height)
+            x: (drawn.minX - frame.minX) / frame.width, y: (drawn.minY - frame.minY) / frame.height,
+            width: drawn.width / frame.width, height: drawn.height / frame.height)
     }
 
     /// Whether a press at `point`, in this view, is the overlay's: over text, a date, an address, a number or a link.

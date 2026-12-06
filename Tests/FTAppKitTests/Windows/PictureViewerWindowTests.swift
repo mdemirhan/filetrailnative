@@ -2660,6 +2660,130 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.imageView.place.middle != before })
         }
 
+        /// The boxes of the shapes VisionKit draws in `text`'s overlay, in `text`'s points: a selection's highlight
+        /// among them.
+        private func drawnShapes(in text: PictureTextView) -> [NSRect] {
+            guard let host = text.layer else { return [] }
+            var boxes: [NSRect] = []
+            func walk(_ layer: CALayer) {
+                guard !layer.isHidden else { return }
+                if let shape = layer as? CAShapeLayer, let path = shape.path, !path.isEmpty {
+                    boxes.append(layer.convert(path.boundingBoxOfPath, to: host))
+                }
+                for sublayer in layer.sublayers ?? [] { walk(sublayer) }
+            }
+            for sublayer in host.sublayers ?? [] { walk(sublayer) }
+            return boxes
+        }
+
+        // A selection is drawn on the text selected wherever the picture is: fitted, zoomed in the middle, moved off
+        // the middle while zoomed, zoomed further at a corner, at the most zoom, with the window resized, and turned.
+        // VisionKit draws a selection as though the picture were in the middle of its overlay, so the overlay is kept
+        // about the picture's middle, covering the view: its contents rect in its middle, mapping back to where the
+        // picture is drawn, and the lines taking presses where they are drawn.
+        @Test func aSelectionIsDrawnOnTheTextWhereverThePictureIs() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let text = slot.panel.text
+            #expect(await waitUntil { slot.drawn != nil })
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+
+            /// A box of the picture upright, as shares from its top left, where it is drawn now in `text`.
+            func upright(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 0, _ height: CGFloat = 0) -> NSRect {
+                text.convert(
+                    slot.imageView.rect(ofUprightShare: CGRect(x: x, y: y, width: width, height: height)),
+                    from: slot.imageView)
+            }
+
+            func check(_ state: String, lineInView: Bool = true) async {
+                let drawn = text.convert(slot.imageView.pictureRect, from: slot.imageView)
+                let frame = text.overlayFrame
+                let contents = text.contentsRect
+                // About the picture's middle, covering the view.
+                #expect(frame.contains(text.bounds), "\(state): \(frame) \(text.bounds)")
+                #expect(abs(contents.midX - 0.5) < 0.0001 && abs(contents.midY - 0.5) < 0.0001, "\(state): \(contents)")
+                // Mapping back to where the picture is drawn, from where the overlay is.
+                let mapped = NSRect(
+                    x: frame.minX + contents.minX * frame.width, y: frame.minY + contents.minY * frame.height,
+                    width: contents.width * frame.width, height: contents.height * frame.height)
+                #expect(
+                    abs(mapped.minX - drawn.minX) < 0.01 && abs(mapped.minY - drawn.minY) < 0.01
+                        && abs(mapped.width - drawn.width) < 0.01 && abs(mapped.height - drawn.height) < 0.01,
+                    "\(state): \(mapped) \(drawn)")
+                // The first line takes a press where it is drawn, in view; the empty foot doesn't.
+                if lineInView {
+                    let onLine = [0.08, 0.12, 0.16].map { NSPoint(x: upright($0, 0.1).midX, y: upright($0, 0.1).midY) }
+                        .filter { text.bounds.insetBy(dx: 2, dy: 2).contains($0) }
+                    #expect(!onLine.isEmpty && onLine.allSatisfy { text.takesPress(at: $0) }, "\(state): \(onLine)")
+                }
+                let foot = upright(0.8, 0.85)
+                #expect(!text.takesPress(at: NSPoint(x: foot.midX, y: foot.midY)), "\(state)")
+                // The first line selected, its highlight is drawn on it: a shape that wasn't there before it was
+                // selected (so not a line's outline), no taller across the line than a few lines, whose middle is on
+                // the line.
+                text.clearSelection()
+                let before = drawnShapes(in: text)
+                text.selectLines([0])
+                #expect(text.selectedText == "HARBOR STREET MARKET", "\(state)")
+                let line = upright(0.03, 0.04, 0.8, 0.13)
+                let across = slot.imageView.rotation.quarters % 2 == 0 ? \NSRect.height : \NSRect.width
+                let drawnOn = await waitUntil {
+                    self.drawnShapes(in: text).contains { shape in
+                        !before.contains {
+                            abs($0.minX - shape.minX) < 0.5 && abs($0.minY - shape.minY) < 0.5
+                                && abs($0.width - shape.width) < 0.5 && abs($0.height - shape.height) < 0.5
+                        }
+                            && shape[keyPath: across] > 0 && shape[keyPath: across] < 3 * line[keyPath: across]
+                            && line.contains(NSPoint(x: shape.midX, y: shape.midY))
+                    }
+                }
+                #expect(drawnOn, "\(state): \(line) \(drawnShapes(in: text))")
+            }
+
+            await check("fitted")
+            // Fitted, the picture is in the middle of the view: the overlay is the view, as before anything moved.
+            #expect(abs(text.overlayFrame.width - text.bounds.width) < 0.01)
+            #expect(abs(text.overlayFrame.height - text.bounds.height) < 0.01)
+            #expect(viewer.zoom(to: 1))
+            // Zoomed in the middle: the first line, near the top, is out of view.
+            await check("zoomed", lineInView: false)
+            // Off the middle: the picture's top left corner in view.
+            slot.imageView.move(middle: CGPoint(x: 0.2, y: 0.1))
+            #expect(abs(text.convert(slot.imageView.pictureRect, from: slot.imageView).midY - text.bounds.midY) > 50)
+            await check("moved")
+            #expect(viewer.zoom(to: 3))
+            slot.imageView.move(middle: CGPoint(x: 0.15, y: 0.1))
+            await check("zoomed further")
+            #expect(viewer.zoom(to: 16))
+            slot.imageView.move(middle: CGPoint(x: 0.12, y: 0.1))
+            await check("at the most zoom")
+            // The window resized while zoomed off the middle.
+            #expect(viewer.zoom(to: 3))
+            slot.imageView.move(middle: CGPoint(x: 0.15, y: 0.1))
+            let window = try #require(tab.window)
+            let size = window.frame.size
+            window.setContentSize(NSSize(width: size.width - 160, height: size.height - 90))
+            window.layoutIfNeeded()
+            await check("resized")
+            // Turned right, its text found again for the turn, zoomed and moved off the middle.
+            try press("r", 15, in: tab)
+            #expect(await waitUntil { slot.imageView.rotation.quarters == 1 && slot.pictureText != nil })
+            // Kept at 3×, the first line, along the right side, is out of view.
+            await check("turned", lineInView: false)
+            #expect(viewer.zoom(to: 2))
+            // Upright (0.15, 0.1) shows at the top right turned right.
+            slot.imageView.move(middle: CGPoint(x: 0.9, y: 0.15))
+            await check("turned and moved")
+        }
+
         // An animation (a GIF of several frames) has no Live Text: its text would be its first frame's over every
         // frame. T beeps and the item is dimmed.
         @Test func anAnimationHasNoLiveText() async throws {
