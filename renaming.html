@@ -1,116 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Renaming, converting and archives · File Trail Help</title>
-  <meta name="description" content="Rename one file or a whole shoot with a live preview, convert images without another app, and make and open archives in place.">
-  <meta name="color-scheme" content="light dark">
-  <link rel="canonical" href="https://mdemirhan.github.io/filetrailnative/renaming.html">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Renaming, converting and archives · File Trail Help">
-  <meta property="og:description" content="Rename one file or a whole shoot with a live preview, convert images without another app, and make and open archives in place.">
-  <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/renaming.html">
-  <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=fddcce971e">
-  <script src="site.js?v=fddcce971e" defer></script>
+<meta charset="utf-8">
+<title>File Trail is now Browsey</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://browsey.app/renaming.html">
+<meta http-equiv="refresh" content="0; url=https://browsey.app/renaming.html">
+<script>location.replace("https://browsey.app/renaming.html" + location.search + location.hash)</script>
 </head>
-<body class="layout-guide">
-  <a class="skip" href="#content">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
-      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
-        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      </button>
-      <nav class="site-nav" id="site-nav" aria-label="Site">
-        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
-        <form class="search" role="search" hidden>
-          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
-          <div class="search-results" id="search-results" role="listbox" hidden></div>
-        </form>
-        <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="content">
-    <div class="page-head">
-      <h1>Renaming, converting and archives</h1>
-      <p class="lead">Rename one file or a whole shoot with a live preview, convert images without another app, and make and open archives in place.</p>
-    </div>
-    <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li class="current"><a href="renaming.html" aria-current="page">Rename & Convert</a><ul class="toc"><li><a href="#rename-one-item">Rename one item</a></li><li><a href="#rename-many-at-once">Rename many at once</a></li><li><a href="#convert-images">Convert images</a></li><li><a href="#compress-and-extract">Compress and extract</a></li><li><a href="#new-files-and-templates">New files and templates</a></li></ul></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
-      <article class="prose">
-        <h2 id="rename-one-item">Rename one item</h2>
-<p>Select it and press <kbd>F2</kbd>. The name is ready for typing, and the field grows to fit a long name. <kbd>Return</kbd> keeps the new name, <kbd>Esc</kbd> the old one.</p>
-<aside class="tip"><p><strong>Used to Finder?</strong> Settings → Files can make <kbd>Return</kbd> rename, separately for the file views and the preview views.</p></aside>
-
-<h2 id="rename-many-at-once">Rename many at once</h2>
-<p>Select several items and press <kbd>F2</kbd>. The Rename sheet shows every old name beside its new one as you type, so you see the result before anything changes.</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/batch-rename.webp" alt="The Rename sheet numbering 21 photos as Road trip 1, Road trip 2 and so on, with every old name beside its new one" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Twenty-one photos numbered as Road trip 1 to 21, each new name shown before anything is renamed.</figcaption></figure>
-<table class="wrap">
-  <thead><tr><th>Mode</th><th>What it does</th></tr></thead>
-  <tbody>
-    <tr><td><strong>Replace Text</strong></td><td>Finds text in the names and replaces it, with regular expressions if you want them</td></tr>
-    <tr><td><strong>Add Text</strong></td><td>Adds text before or after each name</td></tr>
-    <tr><td><strong>Format</strong></td><td>Builds new names from a counter, your own text, or a date, such as the date a photo was taken</td></tr>
-    <tr><td><strong>Change Case</strong></td><td>Upper case, lower case, or capitals for each word</td></tr>
-  </tbody>
-</table>
-<ul>
-  <li><strong>Save what you use often</strong> as a preset, such as your way of naming a shoot.</li>
-  <li><strong>Choose what happens when a name is taken:</strong> add a number, skip those items, or stop.</li>
-  <li><strong>Undo</strong> (<kbd>⌘Z</kbd>) puts every name back in one step.</li>
-</ul>
-
-<h2 id="convert-images">Convert images</h2>
-<p>Select pictures and choose File ▸ Convert Images…</p>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/convert-images.webp" alt="The Convert Images sheet for five selected photos, with its Format, Quality, Size and Metadata options" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Five photos to convert: format, quality, size, and what to keep of their metadata.</figcaption></figure>
-<ul>
-  <li><strong>Formats:</strong> JPEG, HEIC, PNG, TIFF and AVIF.</li>
-  <li><strong>Size:</strong> keep the actual size, or scale down by the longest side, a percentage, or a width and height. Pictures are never made larger.</li>
-  <li><strong>Metadata:</strong> keep it, or strip it, with or without the GPS location.</li>
-  <li><strong>Your originals are never changed.</strong> The copies go beside them, numbered if a name is taken, or into a folder you choose. A transparent picture turned into JPEG gets a white background, and an animated one its first frame.</li>
-</ul>
-
-<h2 id="compress-and-extract">Compress and extract</h2>
-<table class="wrap">
-  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
-  <tbody>
-    <tr><td>File ▸ <strong>Compress</strong></td><td>Makes a zip beside the selection, as Finder does: “Photos.zip” for one item, “Archive.zip” for several. Mac-only details are kept, so a Mac that opens it gets them back.</td></tr>
-    <tr><td>Double-click, or File ▸ <strong>Extract</strong></td><td>Takes an archive apart beside itself: zip, tar (with gzip, bzip2 or xz), 7z, RAR, xar, and single files compressed with gzip, bzip2 or xz. One item comes out as that item; several come out in a folder named after the archive.</td></tr>
-    <tr><td>File ▸ <strong>Extract To…</strong></td><td>Takes it apart in a folder you choose, by typing a few letters of its name. A folder that doesn't exist yet can be made on the way.</td></tr>
-  </tbody>
-</table>
-<p>Nothing is ever replaced: a name that's taken gets the next number. Names in Japanese, Chinese, Korean or Western European letters from a Windows zip come out as they were written, and what comes out of a downloaded archive is checked by macOS as the archive would be. Compressing, extracting and converting can all be stopped part way, and undone with <kbd>⌘Z</kbd>.</p>
-<aside class="note"><p><strong>Password-protected archives</strong> can't be opened in File Trail yet. It tells you so, and Archive Utility opens them.</p></aside>
-
-<h2 id="new-files-and-templates">New files and templates</h2>
-<p>File ▸ New File makes an empty text file in the folder you're in, ready to name. Keep files you start from often, a letter or a note with your headings, in the Templates folder: right-click a file and choose <em>Save as Template</em>, and it's listed in New File from then on.</p>
-
-        <a class="next-page" href="sizes.html"><span>Next</span>Sizes & Info →</a>
-      </article>
-    </div>
-  </main>
-
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
-      <ul>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative">Source on GitHub</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/issues">Report an issue</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md">Privacy</a></li>
-      </ul>
-    </div>
-  </footer>
-
-  <dialog class="lightbox" aria-label="Screenshot">
-    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
-    <img alt="">
-    <p class="lightbox-caption"></p>
-  </dialog>
+<body>
+<p>File Trail is now Browsey. This page has moved to <a href="https://browsey.app/renaming.html">https://browsey.app/renaming.html</a>.</p>
 </body>
 </html>
