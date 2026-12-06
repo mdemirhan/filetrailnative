@@ -216,8 +216,8 @@ final class ViewerImageView: NSScrollView {
     }
 
     /// Zoom to Area (the owner, 2026-12-06): `rect`, in the pixels of the picture as it shows, fills the pane, at its
-    /// middle; shown so already, the picture fits again, as every zoom here goes back. Not the zoom chosen: Z keeps
-    /// going to the one chosen by hand.
+    /// middle; shown so already, the picture fits again, as every zoom here goes back. A zoom chosen by hand, as ⌘+ and a
+    /// pinch are: Z, a double-click, the holds and the faces go to it once the area is gone (the owner, 2026-12-06).
     func zoomToShown(_ rect: CGRect) {
         guard image != nil, rect.width > 0, rect.height > 0 else { return }
         let target = scale(fillingShown: rect)
@@ -235,6 +235,7 @@ final class ViewerImageView: NSScrollView {
                 fitToPane()
                 return
             }
+            zoomChosen()
             onChange()
         }
     }

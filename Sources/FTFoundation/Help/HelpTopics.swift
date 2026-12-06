@@ -738,7 +738,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Zoom the picture",
                             description:
-                                "{viewerZoom} zooms the picture to the zoom you last chose, where you last zoomed, and back to fit. A double-click zooms there, Shift-double-click to 100%; hold the mouse down for a loupe. {viewerZoomActual} goes to 100%."
+                                "{viewerZoom} zooms the picture to the zoom you last chose, where you last zoomed, or to the area you drew, and back to fit. A double-click zooms there, Shift-double-click to 100%; hold the mouse down for a loupe. {viewerZoomActual} goes to 100%."
                         ),
                         HelpRow(
                             label: "Faces",

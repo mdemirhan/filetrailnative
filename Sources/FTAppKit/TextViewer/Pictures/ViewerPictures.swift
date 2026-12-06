@@ -915,7 +915,14 @@ final class ViewerPictures {
     /// Runs a tool's command that `applies`; Compare's and the tools that are kept are the viewer's to run.
     func run(_ command: ShortcutCommandID) {
         switch command {
-        case .viewerZoom: zoomTarget?.imageView.zoomToggle()
+        // With an area drawn on the picture shown alone, Z zooms to it, as a double-click in it does (the owner,
+        // 2026-12-06): Z and a double-click are one.
+        case .viewerZoom:
+            if hasAreaSelected {
+                main.panel.area.zoomToArea()
+            } else {
+                zoomTarget?.imageView.zoomToggle()
+            }
         case .viewerZoomActual: actualSizeAtLastPlace()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
