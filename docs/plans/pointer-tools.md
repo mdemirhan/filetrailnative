@@ -1,0 +1,174 @@
+# Pointer tools in the Viewer: Zoom, Select Area and Live Text, with a double-click to zoom
+
+A double-click on a picture zooms it, in place of a single click, so a click that misses its mark changes nothing.
+A single press then belongs to the **pointer tool** that is on: none, **Zoom**, **Live Text** or **Select Area**, one at a time.
+Select Area is new: a rectangle drawn on the picture, copied with ⌘C at the picture's own pixels, not the screen's.
+Zoom is new: a single click zooms, as a click does today, for whoever wants it.
+Live Text moves from the picture tools to the pointer tools.
+Pictures only for now; a PDF, a movie's frame and the other kinds are left for later (below).
+Planned 2026-12-06 with the owner; nothing is built yet.
+
+## Why
+
+- **A single click zooms by accident.** A click to give the picture the keyboard, to pick the lead among several, or one that misses the text in Live Text, zooms the picture.
+  Live Text is hard to use for it: a press a little off a line zooms instead of selecting.
+- **A rectangle to copy needs the press.** A drag already moves a zoomed picture, a press held zooms while held, and a press on text selects it. A rectangle can only be drawn by a press that means nothing else, which is a tool.
+- **The copy is at the file's pixels.** macOS's own screenshot (⌃⇧⌘4) copies what is on screen; the Viewer can copy a 3,000 × 2,000 part of a 45 MP picture shown fitted at 15%, which no screenshot can.
+
+## Decided (the owner, 2026-12-06)
+
+- **A double-click zooms, in every tool**: Zoom to Fit or Last Zoom, as Z does, at the point double-clicked. Over a word with Live Text on, a double-click selects the word, as now.
+  This replaces "Z and a click zoom to the zoom last chosen in the pane" (the owner, 2026-12-04) for the click; Z is unchanged.
+- **A ⇧-double-click zooms to 100% or to fit**, as ⌃Z does, at the point double-clicked; with the Zoom tool a ⇧-click does the same.
+  ⌥ was proposed first, but it already means "the other way for Sync Pictures" for a click, a drag, a scroll, a pinch and a hold on a picture ("Sync Pictures (L)…"), and would have taken that from the double-click in Compare and over several; ⇧ means nothing on a picture, so nothing is taken. An ⌥ held with the double-click keeps its Sync meaning, and ⇧⌥ is 100% the other way for Sync Pictures.
+- **Pointer tools, one at a time**: Zoom, Live Text and Select Area. Turning one on turns the others off; turning the one that is on off leaves none.
+- **The Zoom tool**: a click zooms as Z does (Zoom to Fit or Last Zoom), a ⇧-click as ⌃Z does; the pointer is the system's zoom-in cursor where a click would zoom in and zoom-out where it would fit. A drag moves a zoomed picture, and a press held zooms while held, as with no tool.
+- **Select Area**: a drag draws a rectangle on the picture; ⌘C copies that part of the picture at its own pixels.
+  **Its size in pixels shows beside the rectangle**, at the corner being dragged, not in the bottom bar, where it would be missed.
+- **Pictures only**, for now.
+- **The pointer tool is kept per pane**, as the picture tools are: the pane's, and the app's when chosen, so a new pane starts with the last chosen; kept in a saved tab, at quit, by a pane opened from another, by Swap Panes, by tab views and by a folder's own view.
+- **In Folder View Options and Tab View Options, a line of its own**, "Pointer Tool", with a pop-up of None, Zoom, Live Text and Select Area, under the Picture Tools line. Live Text leaves the Picture Tools pull-down.
+  Folder View Options grows by that line, about 28 pt, for every view, as it keeps one height whichever view is chosen (the owner chose the line over sharing Picture Tools' line).
+  Tab View Options has the line with its own checkbox, apart from the Picture Tools row, so a tab view can set the histogram without setting a tool, and the other way.
+
+## Decided while planning (the owner may overrule)
+
+### What a press does
+
+| Tool | Pointer | Click | Drag | Press held | Double-click |
+|---|---|---|---|---|---|
+| None | Arrow; open hand over a picture larger than the pane | Gives the picture the keyboard; among several or in Compare, makes the picture the lead; nothing more | Moves a picture larger than the pane | Zooms while held, on a picture fitted | Zooms |
+| Zoom | Zoom in, or zoom out where a click would fit | Zooms as Z | Moves a picture larger than the pane | Zooms while held | Zooms |
+| Live Text | I-beam over text; elsewhere as None | Over text: selects or acts (a date, a link). Elsewhere: clears the selection, nothing more | Over text: selects. Elsewhere: moves the picture | Elsewhere: zooms while held | On a word: selects it. Elsewhere: zooms |
+| Select Area | Crosshair; open hand inside the area; the resize cursors on its handles | Outside the area: clears it | Draws an area; inside one moves it; on a handle resizes it | Nothing: a press is the start of an area | Zooms |
+
+- **With ⇧, every zoom in the table goes to 100% or to fit** (⌃Z's), in place of the zoom last chosen (Z's).
+- **A click and a double-click add up, so nothing waits.** The first click of a double-click does what a click does (the keyboard, the lead, a selection cleared), and the second zooms; a click is never held back to see whether a second comes.
+- **Among several and in Compare, a click picks the lead without zooming**, where today it zooms too. The Zoom tool's click zooms there too, with Sync Pictures as a click does today.
+- **Scroll, pinch, the arrow keys, Z, ⌃Z, the zoom keys and the bar's zoom work in every tool.** With Select Area on, they are how a picture is moved, as a drag draws.
+
+### Where each tool applies
+
+- **Zoom** applies wherever pictures show in the Viewer: one, several, Compare.
+- **Live Text and Select Area** apply to one picture shown alone, as Live Text does today: with several shown or in Compare their buttons are hidden and their menu items dimmed, and T or M beeps. The pane's tool stays chosen, and comes back on one picture.
+- **Not over a PDF, text or a document**: the tools are the Picture menu's and the bar's over a picture only. Nor in Quick Look, Preview Grid or Rows, the Info panel's picture or the Navigator.
+- **Not over an animation**: Select Area's area would be of one frame; M beeps and the item is dimmed, as Live Text's is.
+
+### Select Area
+
+- **The area is in the picture's own pixels**, kept as the picture zooms, moves and turns, as a Live Text selection is: whole pixels, inside the picture, at least 1 × 1. A drag shorter than a click's 3 points is a click.
+- **A drag past the pane's edge with the picture zoomed scrolls it**, as a selection drag does in any Mac view (`autoscroll(with:)`).
+- **How it looks**: the picture outside the area dimmed a little, the area's edge a thin light line with a dark one beside it so it shows on any picture, eight small handles, all of it drawn by the app over the picture (no system marquee exists).
+- **The size**: a small capsule, dark and translucent, with the width and height in the picture's own pixels ("3,104 × 2,071"), digits of one width so it doesn't jitter. It sits just outside the corner being dragged, below and right of it as the pointer is, and comes inside the area where the pane's edge would cut it. After the drag it stays at the area's lower right corner, so what ⌘C will copy is always said. While the area is moved, the size doesn't change and the capsule moves with it.
+- **⌘C copies the area** while there is one, as it copies the text selected with Live Text: Edit ▸ Copy, one command acting on what is selected, its title still "Copy" (as Live Text's is). With no area, ⌘C does what it does today.
+- **A right-click inside the area** gives a menu of one item, Copy Area, which does what ⌘C does. Outside it, the right-click is the list's item menu, as today.
+- **Esc clears the area**, at the level a Live Text selection is cleared now; it doesn't turn the tool off.
+- **The area is cleared** when another file shows, when the file changes on disk, when the picture is turned, when several show and when the tool is turned off. Zoom, moves and a resized pane keep it.
+- **No area is drawn ahead**: turning the tool on shows the crosshair and nothing else.
+
+### What is copied
+
+- **The part of the file at its own pixels** (`PictureReader.part`, which the Viewer already uses for the part shown at 100%): a RAW rendered from its data, any other picture decoded and cut. Off the main thread, as `part` is used now.
+- **What the picture shows**: turned as it is turned in the Viewer; a RAW's rendering, or its embedded JPEG at that JPEG's own pixels where Embedded JPEG (J) shows it, so the copy looks as the picture does. The size beside the area is of the version shown, so it changes with J.
+- **On the clipboard as PNG and TIFF**, its colour profile kept, as Copy Contents does; light above white is left out (made for the display's usual range), as most apps that paste read none.
+- **A toast says what was copied**: "Copied area", with its size in pixels, as Copy Text in Picture's says its lines.
+- **Large areas**: Copy Contents copies up to 100 MB of image. An area of a 100 MP picture as TIFF is about 400 MB; how large an area can be copied, and whether TIFF is given only when asked for (a pasteboard item's data provider), is measured in step 1.
+- **It is the general clipboard, not the app's own clipboard of files**, as Copy Contents and Copy Text in Picture are.
+
+### Live Text
+
+- **Live Text is a pointer tool**: on, it takes the press over text as today, and analyzes the picture shown as today. Turned off by Zoom or Select Area, its outlines go and nothing is analyzed, as when it is turned off now.
+- **Copy Text in Picture** stays as it is, beside Live Text, dimmed while Live Text is off.
+- **Saved settings with Live Text on** (`PictureToolsShown.liveText` in a pane, a saved tab, a tab view, a folder's view, the app's) are read as Pointer Tool: Live Text, so no one's Viewer changes.
+
+## The commands, buttons and keys
+
+Every new command is a row of `ShortcutCommands.all` and follows [process/commands.md](../process/commands.md). Two new commands; Live Text keeps its row and key.
+
+### Zoom Tool (new)
+
+| | |
+|---|---|
+| Table row | `viewerZoomTool`, label "Zoom Tool", group Viewer ("Zoom" alone reads as a zoom command) |
+| Key at first | None: chosen once and left, as the Navigator has none. Settings → Shortcuts can give it one (not `keyless`). Free single letters today: B, D, G, K, N, O, P, U, V, W, X, Y. |
+| Picture menu | "Zoom Tool", checked while on, first of the pointer tools' group |
+| Viewer bar | A button with `plus.magnifyingglass`, tooltip "Zoom Tool", first of the pointer tools' group, blue while on. Shown over one picture, several and Compare. |
+| Show in Toolbar | `ViewerToolbarItem.zoomTool` under a new heading, Pointer Tools, **ticked at first**, so the group shows as a group. Left out for room early: after Focus Peaking, as Z and the double-click do what it does. |
+| Command palette | Listed by the table; named in `CommandPalette.run(of:)`'s `.windowKey` case. No symbol, as no Viewer tool has one there. |
+| Help | `HelpContent.shortcutItems`, under Photos: "Zoom the picture with a single click, as Z does, until turned off". A row in the Photos topic's tools: "{viewerZoomTool} zooms with a click; with no tool, a double-click zooms." |
+
+### Select Area (new)
+
+| | |
+|---|---|
+| Table row | `viewerSelectArea`, label "Select Area", group Viewer |
+| Key at first | **M**, the marquee's key in most picture editors; free today. A viewer key as T is: the Viewer's while it has the keyboard, typed by text being edited and by the find bar. |
+| Picture menu | "Select Area", with its checkmark and M, after Zoom Tool. Dimmed with several shown, in Compare, for an animation and before the picture is drawn. |
+| Viewer bar | A button with `rectangle.dashed`, tooltip "Select Area (M)", after Zoom Tool's, blue while on. Hidden with several shown or in Compare, as Live Text's is. Left out for room with "each other picture tool". |
+| Show in Toolbar | `ViewerToolbarItem.selectArea` under Pointer Tools, **ticked at first**. |
+| Command palette | Listed by the table, named in the `.windowKey` case. |
+| Help | Under Photos: "Draw an area on the picture to copy it at the picture's own pixels". A row in the Photos topic: "{viewerSelectArea} draws an area on the picture; ⌘C copies it at its full size." |
+
+### Live Text (moved)
+
+Its row, T and its symbol stay. In the Picture menu and on the bar it moves from the picture tools' group into the pointer tools', after Select Area, with Copy Text in Picture after it where ticked. Show in Toolbar lists it under Pointer Tools, still ticked at first. Its Help row says it is one of the pointer tools.
+
+### The Viewer's Picture menu
+
+The pointer tools are a group of their own, right after the picture tools (Histogram, Exposure Warnings, Focus Peaking, Info over Picture, Navigator, Embedded JPEG), each with its checkmark (none checked when no tool is on):
+
+| Item | Key | Dimmed |
+|---|---|---|
+| Zoom Tool | none at first | before a picture is drawn |
+| Select Area | M | several shown, Compare, an animation, before the picture is drawn |
+| Live Text | T | as today |
+| Copy Text in Picture | none at first | as today |
+
+### The bar
+
+The pointer tools sit together as one group of the bar, 4 pt apart within and 10 pt from the groups beside them, right after the picture's tools group, so that one turning the others off reads as one control. Over several or in Compare the group is Zoom Tool's button alone.
+
+### What doesn't get a new command
+
+- **Copy Area**: no row. ⌘C (Edit ▸ Copy) copies the area, and the right-click menu inside the area has the item; as with Live Text's selection, which has no Copy row of its own.
+- **A key or item for "no tool"**: the tool on is turned off by its own key, button or item.
+- **The app's menu bar**: nothing new, as the Viewer keeps what it does in its own bar and menus.
+
+### The tables and goldens they touch
+
+- `PictureTool` (`zoomTool`, `selectArea`; `liveText` moved to the pointer tools' group), `PictureToolsShown` (`liveText: Bool` replaced by `pointerTool: PointerTool`, `none`, `zoom`, `liveText`, `selectArea`, decoded from `liveText` where a setting was saved before it; `rows`, `summary`, `changes(from:appliedTo:)`), `ViewerToolbarItem` (`zoomTool`, `selectArea`, the Pointer Tools heading, the default ticks).
+- `ShortcutCommandTable` (two rows), `ShortcutSettingsModel` where the viewer's rows are listed, `CommandPalette` (`.windowKey`), `HelpTopics` (two lines, three rows).
+- Folder View Options' and Tab View Options' rows (a Pointer Tool line, its unsaved dot, its checkbox in Tab View Options).
+- Goldens, by hand: `shortcut-resolution.json` (two bindings, M in `commandByShortcut`) and `help-content.json` (the lines, and the searches their words now match).
+- The lists kept by hand in `ShortcutsTests` and `ApplicationMenuLayoutTests` where they name the viewer's commands.
+
+## How it is built
+
+- **The press** stays in `PictureCanvas` (`ViewerImageView.swift`): `mouseUp` sends the click count with the click; `ViewerImageView` zooms on a count of 2 (and, with the Zoom tool, on 1), so `clickZooms` becomes the tool's question. The hold (`canHold`) asks the tool too.
+- **The area** is a view of its own over the canvas, as `PictureTextView` is over the picture, given the picture's place as drawn at every zoom, move and layout, its area kept in upright picture pixels and turned for drawing with `uprightRect(of:pixelSize:rotation:)`'s inverse. It takes presses only while Select Area is on; its geometry (an area from a drag, clamped and made whole; the handle hit; the capsule's place by the corner and the pane's edges) is plain functions in FTFoundation, tested without a window.
+- **The copy**: the canvas's `copy(_:)` asks for the area first, then the text, then as today; `copiesWhatIsSelected` says yes while there is an area. The part is read off the main thread, as the part at 100% is, and written to the pasteboard when made; a second ⌘C meanwhile is the same copy, not a second one.
+- **The cursors**: macOS 15's `NSCursor.zoomIn`, `.zoomOut` and `frameResize(position:directions:)`, `NSCursor.crosshair` and the hands, set in `resetCursorRects` as the open hand is today.
+- **No work in the background**: nothing is read until ⌘C; the area costs only its drawing. No line in [state/battery.md](../state/battery.md).
+
+## Steps
+
+1. **A spike, kept out of the branch**, its answers written here before anything is built:
+   - a click and a double-click on the canvas with Live Text's overlay over it: the double-click off text reaches the canvas, on a word it selects the word;
+   - `NSCursor.zoomIn`, `.zoomOut` and `frameResize` on macOS 26, and the cursor rects with the overlay over the picture;
+   - `PictureReader.part` for areas of a 24 MP JPEG, a 45 MP and a 50 MP RAW, a HEIC with a gain map and a picture turned in the Viewer: the time, the memory, the colour profile kept, the copy the same as the picture shown at 100%, and the embedded JPEG's part where J shows it;
+   - the pasteboard: PNG and TIFF of a whole 50 MP area (sizes, time to write), and whether TIFF given when asked for is read by Preview, Pages, Keynote, Mail, Slack and a browser.
+2. **The double-click**: the click count, the zoom on a double-click, a click no longer zooming, the lead picked without a zoom among several; the hold unchanged. Its tests, and the decision and the guide changed with it.
+3. **The model and the commands**: `PointerTool` and `PictureToolsShown.pointerTool` read from settings saved with `liveText`, one tool at a time; the two table rows, the palette, Help and the goldens, with their tests passing (`scripts/ci.sh --scope 'CommandPalette|Shortcut|CommandAvailability|ApplicationMenu|Toolbar|HelpContent|PictureTools'`).
+4. **The Zoom tool**: its click, its cursors, its button and menu item, over one, several and Compare.
+5. **Select Area**: the area view, its drawing, handles, capsule, autoscroll, Esc, clearing, the right-click menu, and ⌘C's copy with its toast.
+6. **Folder View Options and Tab View Options**: the Pointer Tool line, its unsaved dot and Save, its checkbox in Tab View Options, the popover one line taller.
+7. **Tests**: the settings read back from `liveText`; one tool at a time; availability alone, with several, in Compare and for an animation; the bar's group and its hiding; the area's geometry (a drag to whole pixels inside the picture, turned, zoomed; the handles; the capsule at each corner and edge); the copy of a fixture's area at its own pixels, its size and type on a test pasteboard. The hand check runs through a scratch `--automation` scenario ([tools/capture/README.md](../../tools/capture/README.md)) on a JPEG, a RAW with J on and off, and a turned picture; never with real keys, real clicks or windows taking the keyboard.
+8. **The docs**: [decisions/views.md](../decisions/views.md): the click and Z decision (a double-click zooms; replaced the click), the hold's lines, the lead's click among several, Live Text's lines (a pointer tool; elsewhere a click no longer zooms), the Picture Tools pull-down and the tab view's row, the bar's groups and the order left out for room, Show in Toolbar's headings and defaults, the Picture menu's list, Esc's levels, and the Previews' "Dropped" line (copying part of a picture is back, in the Viewer); a new decision for the pointer tools and Select Area. [features.md](../features.md) and the guide's Photos page; Help as above.
+
+## Left for later
+
+- **PDFs**: an area of a page copied as PDF (still vector, so it pastes sharp) and as a PNG at about 300 dpi. The most useful kind after pictures; the PDF view's own selection would have to give way to the tool.
+- **A movie's frame**: Copy Frame at the movie's own size, and an area of a paused frame.
+- **Not planned**: presentations, Word, Excel, Keynote and Pages, whose pictures are Quick Look's at a fixed size (an area would be a screenshot under another name), and text, which has no size of its own and selects as text.
+- **More for an area**: Save Area as…, Crop to Area, ⇧ to keep a square, the arrow keys to nudge it, a ratio. None asked for.
+- **VoiceOver for the area**: the tool and ⌘C are reachable, the area itself not yet adjustable without a pointer.
