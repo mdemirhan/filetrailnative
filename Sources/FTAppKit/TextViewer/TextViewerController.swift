@@ -2677,6 +2677,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// The window lost the keyboard, or another picture shows: the mouse held on a picture (one of several too) lets go, as
     /// if released now.
     func letGoOfHolds() {
+        // An area being drawn ends where it is, as a hold lets go.
+        pictures.main.panel.area.cancelDrag()
         imageView.letGoOfHold()
         pictures.candidate.imageView.letGoOfHold()
         for slot in pictures.severalSlots { slot.imageView.letGoOfHold() }

@@ -449,13 +449,24 @@ extension MainWindowController {
                 .success, title: CopyContents.copiedTitle(.text),
                 message: "\(FormatLocale.count(lines)) \(lines == 1 ? "line" : "lines")")
         }
-        // Copy of Select Area's area says what it took, or that it couldn't.
-        viewer.pictures.onCopiedArea = { [weak self] size in
-            if let size {
-                _ = self?.notifications?.toasts.push(
+        // Copy of Select Area's area says it is under way where it takes a while, then what it took, or that it
+        // couldn't; the toast saying it was under way goes as it ends.
+        var copyingToast: String?
+        viewer.pictures.onAreaCopy = { [weak self] event in
+            guard let toasts = self?.notifications?.toasts else { return }
+            if event == .slow {
+                if let shown = copyingToast { toasts.dismiss(shown) }
+                copyingToast = toasts.push(.info, title: CopyContents.copyingTitle, message: nil)
+                return
+            }
+            if let shown = copyingToast { toasts.dismiss(shown) }
+            copyingToast = nil
+            switch event {
+            case .copied(let size):
+                _ = toasts.push(
                     .success, title: CopyContents.copiedAreaTitle, message: CopyContents.copiedAreaMessage(size))
-            } else {
-                _ = self?.notifications?.toasts.push(.info, title: CopyContents.areaNotCopiedTitle, message: nil)
+            case .failed: _ = toasts.push(.info, title: CopyContents.areaNotCopiedTitle, message: nil)
+            case .slow, .dropped: break
             }
         }
         viewer.onClose = { [weak self, weak pane] in

@@ -1011,6 +1011,36 @@ extension ExplorerWindowlessTests {
             #expect(image.isActualSize)
         }
 
+        // The Zoom tool's pointer says what a click does: on a picture smaller than the pane, shown as it opens, a click
+        // enlarges it to fit, then shrinks it back; on a large one fitted, a click zooms in, then fits.
+        @Test func theZoomToolsPointerSaysWhichWayAClickZooms() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "s.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("l.jpg"))
+                try TestPictures.writeJPEG(width: 160, height: 100, color: .red, to: harness.folder.appending("s.jpg"))
+            }
+            let viewer = try open(real(harness, "s.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            #expect(viewer.runPictureCommand(.viewerZoomTool))
+            let canvas = try #require(image.documentView)
+            func middle() -> NSPoint { image.convert(NSPoint(x: image.bounds.midX, y: image.bounds.midY), to: nil) }
+            #expect(image.isActualSize && !image.clickZoomsOut)
+            try click(canvas, at: middle(), in: window)
+            #expect(image.scale > 1 && image.clickZoomsOut)
+            try click(canvas, at: middle(), in: window)
+            #expect(image.isActualSize && !image.clickZoomsOut)
+            let large = try open(real(harness, "l.jpg"), in: tab)
+            #expect(await waitUntil { large.path == real(harness, "l.jpg") && large.pictures.main.drawn != nil })
+            #expect(large.imageView === image && image.fit != .none && !image.clickZoomsOut)
+            try click(canvas, at: middle(), in: window)
+            #expect(image.isActualSize && image.clickZoomsOut)
+        }
+
         // One pointer tool at a time: M, T and the Zoom tool each turn the one on before off, the same key again turns
         // its own off. The tool is the pane's and the app's, as the picture tools are.
         @Test func pointerToolsAreOneAtATimeAndThePanes() async throws {
@@ -1067,8 +1097,8 @@ extension ExplorerWindowlessTests {
             let pasteboard = NSPasteboard(name: NSPasteboard.Name("pointer-tools-\(UUID().uuidString)"))
             defer { pasteboard.releaseGlobally() }
             viewer.pictures.pasteboard = pasteboard
-            var copied: [CGSize?] = []
-            viewer.pictures.onCopiedArea = { copied.append($0) }
+            var copied: [ViewerPictures.AreaCopyEvent] = []
+            viewer.pictures.onAreaCopy = { if $0 != .slow { copied.append($0) } }
             #expect(viewer.pictureCommandApplies(.viewerSelectArea))
             try press("m", 46, in: tab)
             let area = slot.panel.area
@@ -1099,7 +1129,19 @@ extension ExplorerWindowlessTests {
             #expect(try color(of: firstData, x: split, y: first.pixelsHigh / 2) == "blue")
             #expect(try color(of: firstData, x: 0, y: 0) == "red")
             #expect(try color(of: firstData, x: first.pixelsWide - 1, y: first.pixelsHigh - 1) == "blue")
-            #expect(copied == [drawn.size])
+            #expect(copied == [.copied(drawn.size)])
+            // Copy asked again, and again, while one is made: one copy, its picture made once.
+            let made = viewer.pictures.areaCopiesMade
+            #expect(viewer.performEdit(.editCopy) && viewer.performEdit(.editCopy) && viewer.performEdit(.editCopy))
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 2 })
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(viewer.pictures.areaCopiesMade == made + 1 && copied == [.copied(drawn.size), .copied(drawn.size)])
+            // Something else copied while a copy is made: that copy doesn't take its place.
+            #expect(viewer.performEdit(.editCopy))
+            pasteboard.clearContents()
+            pasteboard.setString("newer", forType: .string)
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 3 })
+            #expect(copied.last == .dropped && pasteboard.string(forType: .string) == "newer")
             // The right-click menu: Copy Area first inside the area, not outside it.
             let inside = try onPicture(image, x: 0.5, down: 0.5)
             let outside = try onPicture(image, x: 0.1, down: 0.1)
@@ -1132,14 +1174,19 @@ extension ExplorerWindowlessTests {
             #expect(image.shownSize == NSSize(width: 1600, height: 2400))
             area.select(CGRect(x: 200, y: 100, width: 1200, height: 900))
             #expect(viewer.performEdit(.editCopy))
-            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 2 })
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 4 })
             let turnedData = try #require(pasteboard.data(forType: .png))
             let turned = try #require(NSBitmapImageRep(data: turnedData))
             #expect(turned.pixelsWide == 1200 && turned.pixelsHigh == 900)
             #expect(try color(of: turnedData, x: 600, y: 450) == "red")
-            // Another file: no area, Select Area still on.
+            // Another file in the middle of a drag: no area, and the rest of that drag draws none on it; Select Area still
+            // on.
+            area.mouseDown(with: try #require(MouseEvents.event(.leftMouseDown, at: inside, in: window)))
+            area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: outside, in: window)))
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "q.jpg") && slot.drawn != nil })
+            area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: inside, in: window)))
+            area.mouseUp(with: try #require(MouseEvents.event(.leftMouseUp, at: inside, in: window)))
             #expect(area.area == nil && area.isActive)
             // Compare has none: M doesn't apply, the area is off, and on again once Compare ends.
             try press("c", 8, in: tab)

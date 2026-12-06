@@ -244,6 +244,9 @@ final class ViewerImageView: NSScrollView {
         // How it shows now is what the person's first change starts from, whether or not the fit moved the view (one
         // as large as the last picture's moves nothing, and tells nothing).
         lastView = view
+        // The Zoom tool's pointer for this picture, which may zoom the other way from the one before.
+        cursorZoomsOut = nil
+        zoomCursorMayHaveChanged()
         onChange()
     }
 
@@ -399,13 +402,24 @@ final class ViewerImageView: NSScrollView {
         }
     }
 
-    /// Whether a click with the Zoom tool would fit the picture rather than zoom in, as `toggleZoom` decides.
-    private var clickFits: Bool { fit == .none || abs(scale - zoomTarget) < 0.001 }
+    /// The scale a click with the Zoom tool goes to, as `toggleZoom` decides it: fitted, or at the zoom last chosen,
+    /// the pane's fit; a small picture shown as it opens, enlarged to fit; else the zoom last chosen.
+    private var clickScale: CGFloat {
+        let target = zoomTarget
+        if fit == .none || abs(scale - target) < 0.001 { return fitScale }
+        if abs(target - min(1, fitScale)) < 0.001 { return min(1, fitScale) }
+        return target
+    }
 
-    /// The pointer over the picture: with the Zoom tool the system's zoom in, or zoom out where a click would fit; else
-    /// the open hand over a picture larger than the pane, which a drag moves; nil for the arrow.
+    /// Whether a click with the Zoom tool makes the picture smaller: its pointer is zoom out then.
+    var clickZoomsOut: Bool { clickScale < scale - 0.001 }
+
+    /// The pointer over the picture: with the Zoom tool the system's zoom in, or zoom out where a click makes it
+    /// smaller; with Select Area none of its own, the area's crosshair over it; else the open hand over a picture
+    /// larger than the pane, which a drag moves; nil for the arrow.
     private var cursor: NSCursor? {
-        if pointerTool == .zoom, image != nil { return clickFits ? .zoomOut : .zoomIn }
+        if pointerTool == .zoom, image != nil { return clickZoomsOut ? .zoomOut : .zoomIn }
+        if pointerTool == .selectArea { return nil }
         return isLargerThanPane ? .openHand : nil
     }
 
@@ -413,12 +427,12 @@ final class ViewerImageView: NSScrollView {
     /// step of a scroll.
     private var cursorZoomsOut: Bool?
 
-    /// The Zoom tool's pointer follows a zoom made another way (Z, a key, a pinch).
+    /// The Zoom tool's pointer follows a zoom made another way (Z, a key, a pinch) and another picture shown.
     private func zoomCursorMayHaveChanged() {
         guard pointerTool == .zoom, image != nil else { return }
-        let fits = clickFits
-        guard fits != cursorZoomsOut else { return }
-        cursorZoomsOut = fits
+        let zoomsOut = clickZoomsOut
+        guard zoomsOut != cursorZoomsOut else { return }
+        cursorZoomsOut = zoomsOut
         canvas.window?.invalidateCursorRects(for: canvas)
     }
 

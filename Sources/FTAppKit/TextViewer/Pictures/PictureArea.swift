@@ -36,17 +36,28 @@ final class PictureAreaView: NSView {
         didSet {
             guard area != oldValue else { return }
             place()
-            window?.invalidateCursorRects(for: self)
+            // During a drag the pointer is the drag's own (`dragCursor`); its places are set again once it ends.
+            if drag == nil { window?.invalidateCursorRects(for: self) }
             if (area == nil) != (oldValue == nil) { onPresenceChange() }
         }
     }
 
-    /// The area goes; true if there was one.
+    /// The area goes, and a drag under way with it (Esc, another file, a turn); true if there was one.
     @discardableResult
     func clear() -> Bool {
+        if drag != nil { cancelDrag() }
         guard area != nil else { return false }
         area = nil
         return true
+    }
+
+    /// A drag under way ends where it is, as its mouse-up won't come: the window lost the keyboard, or the view left
+    /// its window.
+    func cancelDrag() {
+        guard drag != nil else { return }
+        endDrag()
+        place()
+        window?.invalidateCursorRects(for: self)
     }
 
     /// Sets the area, in the pixels of the picture as it shows: a test seam, as a drag would draw it.
@@ -108,11 +119,20 @@ final class PictureAreaView: NSView {
         place()
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { cancelDrag() }
+    }
+
+    isolated deinit {
+        scrollLink?.invalidate()
+    }
+
     /// The picture moved, zoomed or was laid out: the area follows it.
     func pictureMoved() {
         guard area != nil else { return }
         place()
-        window?.invalidateCursorRects(for: self)
+        if drag == nil { window?.invalidateCursorRects(for: self) }
     }
 
     /// The pixels of the picture as it shows, turned as it is; nil with no picture drawn.
@@ -122,11 +142,31 @@ final class PictureAreaView: NSView {
         return size.width >= 1 && size.height >= 1 ? size : nil
     }
 
-    /// The area where it is drawn in this view now, on the screen's pixels; nil with none.
+    /// The area where it is drawn in this view now, on the screen's pixels, a point each way at least so an area of a
+    /// few pixels on a picture fitted small still shows; nil with none.
     var areaFrame: NSRect? {
         guard let area, let picture else { return nil }
-        let rect = picture.rect(ofShownPixels: area, in: self)
-        return rect.isEmpty ? nil : backingAlignedRect(rect, options: .alignAllEdgesNearest)
+        var rect = picture.rect(ofShownPixels: area, in: self)
+        guard !rect.isNull, rect.width > 0 || rect.height > 0 else { return nil }
+        rect = rect.insetBy(dx: min(0, (rect.width - 1) / 2), dy: min(0, (rect.height - 1) / 2))
+        return backingAlignedRect(rect, options: .alignAllEdgesNearest)
+    }
+
+    /// Where the picture's room is in this view: its clip view's, so a press on a scroll bar beside it, kept by a mouse
+    /// or "Show scroll bars: Always", is the scroll bar's.
+    private var room: NSRect {
+        guard let picture else { return .zero }
+        return convert(picture.contentView.frame, from: picture).intersection(bounds)
+    }
+
+    /// Whether `point`, in this view, is over one of the picture's scroll bars as it shows: an overlay one shown as
+    /// the pointer nears it is the scroll bar's too.
+    private func overScroller(_ point: NSPoint) -> Bool {
+        guard let picture else { return false }
+        return [picture.verticalScroller, picture.horizontalScroller].contains { scroller in
+            guard let scroller, !scroller.isHiddenOrHasHiddenAncestor, scroller.alphaValue > 0.01 else { return false }
+            return convert(scroller.bounds, from: scroller).contains(point)
+        }
     }
 
     /// The paths and the label for the area where it is drawn now; nothing with none.
@@ -139,15 +179,23 @@ final class PictureAreaView: NSView {
             label.isHidden = true
             return
         }
-        // The picture outside the area dimmed, within what of it shows.
+        // The picture outside the area dimmed, within what of it shows: none where none of it shows, and all of it
+        // where the area is off the part shown.
         let drawn = convert(picture.pictureFrame, from: picture).intersection(bounds)
-        let dimmed = CGMutablePath()
-        dimmed.addRect(drawn)
-        dimmed.addRect(frame.intersection(drawn))
-        dim.path = dimmed
-        // A light line just inside the edge and a dark one just outside it, so it shows on any picture.
+        if drawn.isNull || drawn.isEmpty {
+            dim.path = nil
+        } else {
+            let dimmed = CGMutablePath()
+            dimmed.addRect(drawn)
+            let hole = frame.intersection(drawn)
+            if !hole.isNull, !hole.isEmpty { dimmed.addRect(hole) }
+            dim.path = dimmed
+        }
+        // A light line just inside the edge and a dark one just outside it, so it shows on any picture; one too small
+        // for a line inside has the dark one alone.
         outerEdge.path = CGPath(rect: frame.insetBy(dx: -0.5, dy: -0.5), transform: nil)
-        innerEdge.path = CGPath(rect: frame.insetBy(dx: 0.5, dy: 0.5), transform: nil)
+        innerEdge.path =
+            frame.width >= 2 && frame.height >= 2 ? CGPath(rect: frame.insetBy(dx: 0.5, dy: 0.5), transform: nil) : nil
         let side = Self.gripSide
         let handles = CGMutablePath()
         for handle in PictureAreaGeometry.handles(on: frame) {
@@ -205,14 +253,13 @@ final class PictureAreaView: NSView {
     /// Moves the picture while a drag is past the pane's edge, a step a frame.
     private var scrollLink: CADisplayLink?
 
-    /// Only while the tool is on, over the picture's room: presses anywhere there are the area's.
+    /// Only while the tool is on, over the picture's room and not on a scroll bar: presses anywhere there are the
+    /// area's. A click that only brings the window forward is the window's, as on the picture without the tool.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard isActive, !isHidden, let picture else { return nil }
+        guard isActive, !isHidden, picture != nil else { return nil }
         let local = convert(point, from: superview)
-        return convert(picture.bounds, from: picture).contains(local) ? self : nil
+        return room.contains(local) && !overScroller(local) ? self : nil
     }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
         guard let picture, let size = pictureSize else { return }
@@ -243,10 +290,10 @@ final class PictureAreaView: NSView {
                 return
             }
             current.moved = true
-            if case .moving = current.kind { NSCursor.closedHand.set() }
         }
         drag = current
         follow()
+        dragCursor.set()
         scrollWhilePastEdge()
     }
 
@@ -306,6 +353,16 @@ final class PictureAreaView: NSView {
         place()
     }
 
+    /// The pointer while a drag goes on: the crosshair drawing, the closed hand moving, and the resize pointer of the
+    /// handle being dragged, as it turns over.
+    private var dragCursor: NSCursor {
+        switch drag?.kind {
+        case .moving: .closedHand
+        case .resizing(let handle): .frameResize(position: handle.cursorPosition, directions: .all)
+        default: .crosshair
+        }
+    }
+
     /// The corner at the pointer of a drag from `start` to `end`.
     private static func corner(from start: CGPoint, to end: CGPoint) -> PictureAreaHandle {
         switch (end.x < start.x, end.y < start.y) {
@@ -318,8 +375,8 @@ final class PictureAreaView: NSView {
 
     /// How far past the pane's edge the pointer is, in points from each side, as a step to move the picture by.
     private var pastEdge: CGPoint {
-        guard let drag, let picture else { return .zero }
-        let room = convert(picture.bounds, from: picture)
+        guard let drag else { return .zero }
+        let room = self.room
         let point = convert(drag.pointer, from: nil)
         func step(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
             let over = value < low ? value - low : value > high ? value - high : 0
@@ -372,10 +429,10 @@ final class PictureAreaView: NSView {
     // MARK: The pointer
 
     override func resetCursorRects() {
-        guard isActive, let picture else { return }
-        addCursorRect(convert(picture.bounds, from: picture).intersection(bounds), cursor: .crosshair)
+        guard isActive, picture != nil else { return }
+        addCursorRect(room, cursor: .crosshair)
         guard let frame = areaFrame else { return }
-        addCursorRect(frame.intersection(bounds), cursor: .openHand)
+        addCursorRect(frame.intersection(room), cursor: .openHand)
         let side = Self.gripSide + 4
         for handle in PictureAreaGeometry.handles(on: frame) {
             let point = handle.point(on: frame)
@@ -485,7 +542,9 @@ enum PictureAreaCopy {
     /// its orientation says, so only the part is drawn anew. Nil where ImageIO reads no picture there.
     private nonisolated static func storedPart(_ url: URL, rect: CGRect) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let stored = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            let stored = CGImageSourceCreateImageAtIndex(source, 0, nil),
+            // A CMYK or Lab picture, which a PNG can't hold, is rendered to RGB by Core Image instead.
+            let model = stored.colorSpace?.model, model == .rgb || model == .monochrome
         else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let orientation = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
@@ -520,6 +579,27 @@ enum PictureAreaCopy {
         case 3: 8
         default: 1
         }
+    }
+
+    /// `image` as a PNG, its colour profile kept; one PNG can't hold as it is (a float picture) drawn into RGB first.
+    /// Nil where neither can be written.
+    nonisolated static func clipboardPNG(_ image: CGImage) -> Data? {
+        png(image) ?? rgb(image).flatMap(png)
+    }
+
+    /// `image` drawn into 8-bit RGB, in its own colour space where that is RGB, else in sRGB.
+    nonisolated static func rgb(_ image: CGImage) -> CGImage? {
+        let space =
+            image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)
+            ?? CGColorSpaceCreateDeviceRGB()
+        guard
+            let context = CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
     }
 
     /// `image` as a PNG, its colour profile kept; nil where it can't be written.

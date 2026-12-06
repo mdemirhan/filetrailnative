@@ -493,7 +493,6 @@
     "tab view show preview rows": {"swift": "tabViewOptions.show.previewRows"},
     "tab view show viewer": {"swift": "tabViewOptions.show.viewer"},
     "tab view pointer tool": {"swift": "tabViewOptions.pointerTool"},
-    "tab view show viewer": {"swift": "tabViewOptions.show.viewer"},
     "tab view follow": {"swift": "tabViewOptions.follow"},
     "tab view read or edit": {"swift": "tabViewOptions.readEdit"},
     "tab view folder": {"swift": "tabViewOptions.folder"},

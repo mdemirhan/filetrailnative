@@ -364,6 +364,8 @@ final class PictureSlot {
         } else {
             opening = (fit, scale, middle)
             drawn = nil
+            // No picture to draw an area on until this one is drawn.
+            updatePointer()
             imageView.show(nil, pixelSize: .zero, kept: fit, scale: scale)
             panel.hideNavigator()
             // The histogram and the info come back once the picture is drawn (`toolsChanged`), not as empty boxes.

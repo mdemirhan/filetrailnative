@@ -768,35 +768,87 @@ final class ViewerPictures {
     /// The area drawn on the picture shown goes; true if there was one (Esc's first step).
     func clearArea() -> Bool { main.panel.area.clear() }
 
-    /// Told what Copy copied of an area: its size in pixels, as the area said it; nil where it couldn't be made.
-    var onCopiedArea: (CGSize?) -> Void = { _ in }
-    /// The area being made for the clipboard, off the main thread.
-    private var areaCopying: Task<Void, Never>?
+    /// What Copy of an area tells, for its toasts: that it takes a while (past `areaCopySlowDelay`, as Copy Contents
+    /// says of a slow disk), that it is on the clipboard with the size in pixels of what was put there, that it
+    /// couldn't be made, or that it was let go, something else having been copied meanwhile.
+    enum AreaCopyEvent: Equatable {
+        case slow
+        case copied(CGSize)
+        case failed
+        case dropped
+    }
+
+    var onAreaCopy: (AreaCopyEvent) -> Void = { _ in }
+    /// How long a copy is made before a toast says it is under way.
+    var areaCopySlowDelay: Duration = .milliseconds(500)
+
+    /// What a copy is of: asked for again while it is made, it is that copy, not another.
+    private struct AreaCopyKey: Equatable {
+        let path: String
+        let modified: Date?
+        let upright: CGRect
+        let rotation: PictureRotation
+    }
+
+    /// The copy being made, and how many were asked for: one is made at a time, a later one waiting for the one before
+    /// to end (whose work can't be stopped once begun, and whose result is let go), so held-down keys or several
+    /// presses never make several pictures of a large file at once.
+    private var areaCopying: (key: AreaCopyKey, task: Task<Void, Never>)?
+    private var areaCopies = 0
+    /// How many copies had their picture made, for a test.
+    private(set) var areaCopiesMade = 0
 
     /// Copy with an area drawn: the part of the file under it at its own pixels, turned as it shows, as a PNG on the
-    /// clipboard once made; false with no area. The clipboard is left as it was until then, and a copy asked for
-    /// meanwhile takes the place of the one being made.
+    /// clipboard once made; false with no area. The clipboard is left as it was until then, and isn't written at all
+    /// if something else was copied meanwhile. A RAW's part takes its turn with the RAWs the loader renders.
     @discardableResult
     func copyArea() -> Bool {
         guard hasAreaSelected, let rect = main.panel.area.area, let path = main.path, let header = main.header
         else { return false }
-        let upright = main.imageView.uprightPixels(ofShown: rect).integral
-        let rotation = main.imageView.rotation
+        let key = AreaCopyKey(
+            path: path, modified: main.versions.modified, upright: main.imageView.uprightPixels(ofShown: rect).integral,
+            rotation: main.imageView.rotation)
+        if areaCopying?.key == key { return true }
+        areaCopies += 1
+        let number = areaCopies
+        let before = areaCopying?.task
         let url = DiskPath(path).url(isDirectory: false)
         let pasteboard = self.pasteboard
-        areaCopying?.cancel()
-        areaCopying = Task { [weak self] in
-            let png = await PictureWork.run {
-                PictureAreaCopy.image(url, header: header, upright: upright, rotation: rotation)
-                    .flatMap(PictureAreaCopy.png)
+        let copiedAt = pasteboard.changeCount
+        let loader = self.loader
+        let tell = onAreaCopy
+        let slowDelay = areaCopySlowDelay
+        let task = Task { @MainActor [weak self] in
+            // The copy before ends first; one asked for after this one meanwhile takes its place. A viewer gone
+            // meanwhile asks for no other, so its copy still lands.
+            await before?.value
+            let current: @MainActor () -> Bool = { self.map { $0.areaCopies == number } ?? true }
+            guard current() else { return }
+            let slow = Task { @MainActor in
+                try? await Task.sleep(for: slowDelay)
+                if !Task.isCancelled { tell(.slow) }
             }
-            guard !Task.isCancelled, let self else { return }
-            self.areaCopying = nil
-            guard let png else { return self.onCopiedArea(nil) }
+            defer { slow.cancel() }
+            let work: @Sendable () -> (png: Data, size: CGSize)? = {
+                guard
+                    let image = PictureAreaCopy.image(
+                        url, header: header, upright: key.upright, rotation: key.rotation),
+                    let png = PictureAreaCopy.clipboardPNG(image)
+                else { return nil }
+                return (png, CGSize(width: image.width, height: image.height))
+            }
+            self?.areaCopiesMade += 1
+            let made = header.isRaw ? await loader.renderingPart(work) : await PictureWork.run(work)
+            slow.cancel()
+            if let self, self.areaCopies == number { self.areaCopying = nil }
+            // A later copy asked for, or something else copied since: this one is let go.
+            guard current(), pasteboard.changeCount == copiedAt else { return tell(.dropped) }
+            guard let made else { return tell(.failed) }
             pasteboard.clearContents()
-            pasteboard.setData(png, forType: .png)
-            self.onCopiedArea(rect.size)
+            pasteboard.setData(made.png, forType: .png)
+            tell(.copied(made.size))
         }
+        areaCopying = (key, task)
         return true
     }
 

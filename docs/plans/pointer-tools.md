@@ -198,3 +198,21 @@ The spike was folded into the building: each of its questions was answered in th
 | 50 MP JPEG | whole | 0.33 s | 1.02 s | 48 MB |
 
 All of it off the main thread. A drag changes the paths of four shape layers and the label's frame, and the bars hear only of an area coming or going, not of each step.
+
+ImageIO's PNG has one setting, its row filter, and no compression level. On a whole 50 MP picture (median of three, debug build): its default took 1.38 s and 65 MB for the RAW, 1.01 s and 48 MB for the JPEG; no filter was slower and larger (1.58 s, 89 MB; 1.16 s, 65 MB); Sub and Up were within 0.1 s either way. The memory the PNG adds is about its own size, beside the picture decoded (about 200 MB at 50 MP). The default stays.
+
+### After the first reviews (2026-12-06)
+
+Opus, Gemini and Fable reviewed the branch; none found a blocker. Fixed:
+
+- **Copy is made one at a time.** Copy asked again for the same area while it is made (a key held, a second press) is that copy; one of another area waits for the one before, whose work can't be stopped once begun and whose result is let go; a RAW's part takes its turn with the loader's RAW renderings. Before, each press began another decode and PNG beside the others.
+- **A copy never takes the place of a newer one**: something copied while it is made, it is let go. A viewer closed meanwhile still lands its copy.
+- **The toast says the size of the picture put on the clipboard**, which for a RAW whose rendering trims the sensor's edges, or one cut from its embedded JPEG, isn't the header's.
+- **"Copying…"** shows past half a second, as Copy Contents' toast does for a slow disk.
+- **CMYK and Lab pictures** are rendered to RGB by Core Image, float ones drawn into RGB before the PNG is written; before, the PNG couldn't be written and the copy failed.
+- **The area leaves the scroll bars alone** (its room is the clip view's, and an overlay scroller showing is the scroller's), **doesn't take the click that brings the window forward**, and **ends a drag** the window losing the keyboard, the view leaving its window, Esc, another file or a turn cuts short, its display link with it.
+- **The pointers**: the Zoom tool's says which way a click zooms (a small picture shown as it opens is enlarged by a click, so its pointer is zoom in), set again for each picture; with Select Area on, the picture asks for no open hand under the area's crosshair; during a drag the pointer is the drag's (the closed hand moving, the resize pointer of the handle), its places set again once it ends, not at every step.
+- **Empty rects**: the dimming and the edges are drawn only where there is something to draw, an area a few pixels wide on a picture fitted small showing a point wide.
+- A duplicate entry in `tools/capture/elements.json`.
+
+Left, with why: a saved Live Text pointer tool shows as None in the pop-up on a Mac whose VisionKit reads no text (it can't run there, and the value is kept unless the pop-up is changed); the PNG's encoding settings (measured, above: nothing worth taking).

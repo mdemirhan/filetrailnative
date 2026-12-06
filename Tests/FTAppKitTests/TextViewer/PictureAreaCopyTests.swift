@@ -71,6 +71,113 @@ struct PictureAreaCopyTests {
         )
     }
 
+    /// A folder of its own for a test's files, gone at its end.
+    private func folder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "area-copy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    /// `image` written to `url` as `type`, with `properties`.
+    private func write(_ image: CGImage, to url: URL, as type: UTType, _ properties: [CFString: Any] = [:]) throws {
+        let destination = try #require(
+            CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+    }
+
+    /// A picture `width` by `height`, its left half `left` and its right half `right`, in `space`.
+    private func halves(
+        width: Int, height: Int, space: CGColorSpace, left: [CGFloat], right: [CGFloat], bits: Int = 8,
+        info: UInt32 = CGImageAlphaInfo.noneSkipLast.rawValue
+    ) throws -> CGImage {
+        let context = try #require(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: bits, bytesPerRow: 0, space: space,
+                bitmapInfo: info))
+        context.setFillColor(try #require(CGColor(colorSpace: space, components: left)))
+        context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+        context.setFillColor(try #require(CGColor(colorSpace: space, components: right)))
+        context.fill(CGRect(x: width / 2, y: 0, width: width - width / 2, height: height))
+        return try #require(context.makeImage())
+    }
+
+    /// The red and blue of `image` at `x`, `y` from its top left, as sRGB shows it, from 0 to 255.
+    private func redAndBlue(_ image: CGImage, x: Int, y: Int) throws -> (red: Int, blue: Int) {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        try pixel.withUnsafeMutableBytes { bytes in
+            let context = try #require(
+                CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+        }
+        return (Int(pixel[0]), Int(pixel[2]))
+    }
+
+    // A JPEG turned by its EXIF orientation (6, a quarter right, as phones save portraits) is copied upright: its
+    // stored left half, red, is the picture's top.
+    @Test func aPictureTurnedByItsOrientationIsCopiedUpright() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "turned.jpg")
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let stored = try halves(width: 400, height: 200, space: srgb, left: [1, 0, 0, 1], right: [0, 0, 1, 1])
+        try write(stored, to: url, as: .jpeg, [kCGImagePropertyOrientation: 6])
+        let header = try #require(PictureReader.header(url, path: url.path))
+        #expect(header.pixelSize == CGSize(width: 200, height: 400))
+        let top = try #require(
+            PictureAreaCopy.image(
+                url, header: header, upright: CGRect(x: 20, y: 20, width: 160, height: 160), rotation: PictureRotation()
+            ))
+        let bottom = try #require(
+            PictureAreaCopy.image(
+                url, header: header, upright: CGRect(x: 20, y: 220, width: 160, height: 160),
+                rotation: PictureRotation()))
+        #expect(top.width == 160 && top.height == 160)
+        let red = try redAndBlue(top, x: 80, y: 80)
+        let blue = try redAndBlue(bottom, x: 80, y: 80)
+        #expect(red.red > 200 && red.blue < 60, "\(red)")
+        #expect(blue.blue > 200 && blue.red < 60, "\(blue)")
+    }
+
+    // A CMYK JPEG, which a PNG can't hold, and a float TIFF are copied too, in RGB.
+    @Test func picturesAPNGCantHoldAsTheyAreAreCopiedInRGB() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let cmyk = try #require(CGColorSpace(name: CGColorSpace.genericCMYK))
+        let print = try halves(
+            width: 200, height: 100, space: cmyk, left: [0, 1, 1, 0, 1], right: [1, 1, 0, 0, 1],
+            info: CGImageAlphaInfo.none.rawValue)
+        let cmykURL = folder.appending(path: "print.jpg")
+        try write(print, to: cmykURL, as: .jpeg)
+        let linear = try #require(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+        let float = try halves(
+            width: 200, height: 100, space: linear, left: [1, 0, 0, 1], right: [0, 0, 1, 1], bits: 32,
+            info: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue)
+        let floatURL = folder.appending(path: "float.tiff")
+        try write(float, to: floatURL, as: .tiff)
+        for url in [cmykURL, floatURL] {
+            let header = try #require(PictureReader.header(url, path: url.path), "\(url.lastPathComponent)")
+            let part = try #require(
+                PictureAreaCopy.image(
+                    url, header: header, upright: CGRect(x: 10, y: 10, width: 180, height: 80),
+                    rotation: PictureRotation()),
+                "\(url.lastPathComponent)")
+            let png = try #require(PictureAreaCopy.clipboardPNG(part), "\(url.lastPathComponent)")
+            let read = try #require(
+                CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+            #expect(read.width == 180 && read.height == 80, "\(url.lastPathComponent)")
+            #expect(read.colorSpace?.model == .rgb, "\(url.lastPathComponent)")
+            let left = try redAndBlue(read, x: 20, y: 40)
+            let right = try redAndBlue(read, x: 160, y: 40)
+            // Red on the left and blue on the right, as near as CMYK's inks come to them.
+            #expect(left.red > left.blue + 100, "\(url.lastPathComponent) \(left)")
+            #expect(right.blue > right.red + 60, "\(url.lastPathComponent) \(right)")
+        }
+    }
+
     // A PNG's part is its own pixels, its colour space kept; turned as the Viewer shows it, the part turns too.
     @Test func aPictureIsCopiedAtItsOwnPixelsInItsOwnColorSpace() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "area-copy-\(UUID().uuidString)")
@@ -94,6 +201,11 @@ struct PictureAreaCopyTests {
         let cropped = try #require(whole.cropping(to: rect))
         let expected = try #require(PictureTurn.turned(cropped, orientation: 6))
         #expect(try pixels(turned) == pixels(expected))
+        // Turned right, the part's top left is its bottom left upright, its top right its top left.
+        let upright = try pixels(cropped)
+        let right = try pixels(turned)
+        #expect(Array(right[0..<3]) == Array(upright[(2 * 4) * 4..<(2 * 4) * 4 + 3]))
+        #expect(Array(right[(3 - 1) * 4..<(3 - 1) * 4 + 3]) == Array(upright[0..<3]))
         let png = try #require(PictureAreaCopy.png(part))
         let read = try #require(
             CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
