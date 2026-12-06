@@ -1194,6 +1194,33 @@ extension ExplorerWindowlessTests {
             try click(area, at: try onPicture(image, x: 0.5, down: 0.5), count: 2, .shift, in: window)
             #expect(image.isActualSize && area.area == drawn)
             image.fitToPane()
+            // An area in a corner, and one much narrower than the pane: the place stops at the picture's edges short of
+            // the area's middle, and a double-click again still fits.
+            for corner in [
+                CGRect(x: 0, y: 0, width: 1200, height: 800), CGRect(x: 2300, y: 0, width: 100, height: 1600),
+            ] {
+                area.select(corner)
+                let frame = try #require(area.areaFrame)
+                let middle = area.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
+                try click(area, at: middle, count: 2, in: window)
+                #expect(image.fit == .none && abs(image.scale - image.scale(fillingShown: corner)) < 0.001, "\(corner)")
+                let again = try #require(area.areaFrame)
+                try click(
+                    area, at: area.convert(NSPoint(x: again.midX, y: again.midY), to: nil), count: 2,
+                    in: window)
+                #expect(image.fit != .none, "\(corner)")
+            }
+            // An area a few points wide is all handles: a double-click in it zooms to it still.
+            let tiny = CGRect(x: 1190, y: 790, width: 20, height: 20)
+            area.select(tiny)
+            let tinyFrame = try #require(area.areaFrame)
+            #expect(tinyFrame.width < 12)
+            try click(
+                area, at: area.convert(NSPoint(x: tinyFrame.midX, y: tinyFrame.midY), to: nil),
+                count: 2, in: window)
+            #expect(abs(image.scale - image.scale(fillingShown: tiny)) < 0.001)
+            image.fitToPane()
+            area.select(drawn)
             // A drag inside moves it, held inside the picture; one on a corner resizes it.
             try drag(area, from: inside, to: try onPicture(image, x: 0.95, down: 0.5), in: window)
             let moved = try #require(area.area)
@@ -1227,12 +1254,15 @@ extension ExplorerWindowlessTests {
             area.select(CGRect(x: 100, y: 100, width: 300, height: 200))
             let before = try #require(area.area)
             let grab = try #require(area.areaFrame)
-            let grabbed = window.contentView!.convert(NSPoint(x: grab.midX, y: grab.midY), from: area)
+            let grabbed = area.convert(NSPoint(x: grab.midX, y: grab.midY), to: nil)
             area.mouseDown(with: try #require(MouseEvents.event(.leftMouseDown, at: grabbed, in: window)))
+            area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: inside, in: window)))
+            #expect(area.area != before)
+            let partway = try #require(area.area)
             viewer.letGoOfHolds()
             area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: outside, in: window)))
             area.mouseUp(with: try #require(MouseEvents.event(.leftMouseUp, at: outside, in: window)))
-            #expect(area.area == before)
+            #expect(area.area == partway)
             // A click that only brings the window forward isn't the area's, nor is a press on a scroll bar kept beside
             // the picture.
             #expect(!area.acceptsFirstMouse(for: nil))
@@ -1240,15 +1270,13 @@ extension ExplorerWindowlessTests {
             image.zoom(to: 1)
             window.layoutIfNeeded()
             let scroller = try #require(image.verticalScroller)
-            if !scroller.isHidden {
-                let onScroller = area.superview!.convert(
-                    NSPoint(x: scroller.bounds.midX, y: scroller.bounds.midY), from: scroller)
-                #expect(area.hitTest(onScroller) == nil)
-                let onPictureRoom = area.superview!.convert(
-                    NSPoint(x: image.contentView.bounds.midX, y: image.contentView.bounds.midY), from: image.contentView
-                )
-                #expect(area.hitTest(onPictureRoom) === area)
-            }
+            try #require(!scroller.isHidden)
+            let onScroller = area.superview!.convert(
+                NSPoint(x: scroller.bounds.midX, y: scroller.bounds.midY), from: scroller)
+            #expect(area.hitTest(onScroller) == nil)
+            let onPictureRoom = area.superview!.convert(
+                NSPoint(x: image.contentView.bounds.midX, y: image.contentView.bounds.midY), from: image.contentView)
+            #expect(area.hitTest(onPictureRoom) === area)
             image.scrollerStyle = NSScroller.preferredScrollerStyle
             image.fitToPane()
             area.clear()

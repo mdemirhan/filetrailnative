@@ -213,11 +213,21 @@ struct PictureAreaCopyTests {
                 shouldInterpolate: false, intent: .defaultIntent))
         let url = folder.appending(path: "palette.png")
         try write(palette, to: url, as: .png)
+        let read = try #require(
+            CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        #expect(read.colorSpace?.model == .indexed)
         let header = try #require(PictureReader.header(url, path: url.path))
         let part = try #require(
             PictureAreaCopy.image(
                 url, header: header, upright: CGRect(x: 10, y: 5, width: 20, height: 10), rotation: PictureRotation()))
-        #expect(part.width == 20 && part.height == 10)
+        #expect(part.width == 20 && part.height == 10 && part.colorSpace?.model == .indexed)
+        // Its PNG reads back with its pixels.
+        let png = try #require(PictureAreaCopy.clipboardPNG(part))
+        let pasted = try #require(
+            CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        let pastedLeft = try redAndBlue(pasted, x: 2, y: 5)
+        let pastedRight = try redAndBlue(pasted, x: 17, y: 5)
+        #expect(pastedLeft.red == 255 && pastedRight.blue == 255, "\(pastedLeft) \(pastedRight)")
         let left = try redAndBlue(part, x: 2, y: 5)
         let right = try redAndBlue(part, x: 17, y: 5)
         #expect(left.red == 255 && left.blue == 0 && right.blue == 255 && right.red == 0, "\(left) \(right)")

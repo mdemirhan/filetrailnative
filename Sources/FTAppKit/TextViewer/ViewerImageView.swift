@@ -223,17 +223,18 @@ final class ViewerImageView: NSScrollView {
         let target = scale(fillingShown: rect)
         let size = shownSize
         let middle = CGPoint(x: rect.midX / size.width, y: rect.midY / size.height)
-        let place = self.place
+        let before = view
         byUser {
-            if fit == .none, abs(scale - target) < 0.001, abs(place.middle.x - middle.x) < 0.01,
-                abs(place.middle.y - middle.y) < 0.01
-            {
-                fitToPane()
-                return
-            }
             fit = .none
             magnification = target
             center(on: middle)
+            // Shown so already, the zoom changing nothing on screen (the area at the picture's edge, which the place
+            // stops at, as much as one in its middle): the picture fits again.
+            let moved = hypot(view.origin.x - before.origin.x, view.origin.y - before.origin.y) * target
+            if before.fit == .none, abs(before.scale - target) < 0.001, moved < 0.5 {
+                fitToPane()
+                return
+            }
             onChange()
         }
     }

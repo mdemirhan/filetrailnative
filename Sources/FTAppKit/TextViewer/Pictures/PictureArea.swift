@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// Select Area's area over the picture shown alone (the owner, 2026-12-06): while the tool is on, a drag anywhere over
 /// the picture's room draws an area on it, a drag inside the area moves it and one on a handle resizes it; a click
-/// outside it clears it and a double-click anywhere zooms, as on the picture. The area is kept in the pixels of the
+/// outside it clears it; a double-click inside it zooms to it (Zoom to Area), anywhere else zooms as on the picture. The area is kept in the pixels of the
 /// picture as it shows, so it follows the zoom and the place; its size in those pixels shows beside it, by the corner
 /// being dragged. The picture outside it is dimmed a little.
 ///
@@ -300,7 +300,15 @@ final class PictureAreaView: NSView {
         }
         // A click: the second of a double-click inside the area zooms to it (with ⇧ to 100%, as anywhere), elsewhere
         // zooms there as on the picture; a click outside the area clears it.
-        if ended.count > 0, ended.count % 2 == 0, !ended.shift, case .moving = ended.kind {
+        // On a handle too: an area a few points wide is all handles, and a handle has no double-click of its own.
+        let inside = areaFrame?.contains(convert(event.locationInWindow, from: nil)) == true
+        let insideKind: Bool =
+            switch ended.kind {
+            case .moving: true
+            case .resizing: inside
+            case .drawing: false
+            }
+        if ended.count > 0, ended.count % 2 == 0, !ended.shift, insideKind {
             zoomToArea()
         } else if ended.count > 0, ended.count % 2 == 0 {
             picture?.areaClicked(
@@ -534,7 +542,10 @@ enum PictureAreaCopy {
         }
         guard let part else { return nil }
         guard rotation.quarters != 0 else { return part }
-        return PictureTurn.turned(part, orientation: orientation(rotation))
+        // A space with no 8-bit context (extended range, an input-only profile) is drawn into RGB first.
+        let turn = orientation(rotation)
+        return PictureTurn.turned(part, orientation: turn)
+            ?? rgb(part).flatMap { PictureTurn.turned($0, orientation: turn) }
     }
 
     /// The part `rect` of a picture ImageIO reads, upright: cut from the picture as the file stores it, then turned as
@@ -623,7 +634,7 @@ enum PictureAreaCopy {
     }
 }
 
-/// What Copy Area in the right-click menu calls: the menu's item needs an object to send its action to.
+/// What Copy Area and Zoom to Area in the right-click menu call: a menu's item needs an object to send its action to.
 final class AreaMenuTarget: NSObject {
     private let copy: () -> Void
     private let zoom: () -> Void
