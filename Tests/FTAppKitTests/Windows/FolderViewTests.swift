@@ -1174,6 +1174,22 @@ extension ExplorerWindowlessTests {
             }
         }
 
+        // Every row's name fits whole before its control with its changed dot after it: no name is cut off or wraps,
+        // and no dot is drawn smaller to make room.
+        @Test func everyRowsNameFitsWithItsDot() {
+            for setting in FolderViewSetting.eachView {
+                guard let mode = setting.ownView, FolderViewSetting.options(of: mode).count > 1 else { continue }
+                #expect(
+                    FolderViewPopover.lineIndent + FolderViewPopover.nameRoom(setting.lineTitle)
+                        <= FolderViewPopover.linesControlColumn, "\(setting.lineTitle)")
+            }
+            for title in ["View", "Group By", "Sort By", "Folders First"] {
+                #expect(FolderViewPopover.nameRoom(title) <= FolderViewPopover.controlColumn, "\(title)")
+            }
+            let dot = ViewOptionsControls.changedMark("Saved: Window")
+            #expect(dot.fittingSize == NSSize(width: UnsavedDot.diameter, height: UnsavedDot.diameter))
+        }
+
         // "Each View's Options" checked keeps the views not kept yet, with their values on screen, and leaves one kept
         // already as it is on screen, an unsaved change of it included; unchecked, none is kept.
         @Test func eachViewsOptionsBoxKeepsOnlyTheViewsNotKeptYet() async throws {

@@ -290,7 +290,7 @@ extension ExplorerWindowlessTests {
                 if !oneLine {
                     let box = SheetInput.control(lineBox, in: popover.contentView, as: NSButton.self)
                     #expect(box?.state == .on, "\(option): its line's checkbox")
-                    #expect(box?.superview?.subviews.contains { $0 is NSImageView } == true, "\(option): its dot")
+                    #expect(box?.superview?.subviews.contains { $0 is UnsavedDot } == true, "\(option): its dot")
                 }
             }
             // Changed back by hand: no change.

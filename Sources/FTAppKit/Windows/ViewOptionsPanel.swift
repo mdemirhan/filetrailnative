@@ -222,7 +222,7 @@ private final class ViewOptionsTab: NSView {
     private let mode: ExplorerViewMode
     private let check = BadgeImage()
     private let some = BadgeImage()
-    private let dot = BadgeImage()
+    private let dot = UnsavedDot(passesClicks: true)
     private let fill = NSBox()
     var badges: [NSView] { [check, some, dot] }
     private(set) var showsKept: NSControl.StateValue = .off
@@ -250,9 +250,6 @@ private final class ViewOptionsTab: NSView {
             .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .controlAccentColor]))
         some.image = NSImage(systemSymbolName: "minus.circle.fill", accessibilityDescription: nil)
         some.symbolConfiguration = check.symbolConfiguration
-        dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
-        dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
-        dot.contentTintColor = .systemOrange
         // The button says what they mark.
         check.setAccessibilityElement(false)
         some.setAccessibilityElement(false)
@@ -306,6 +303,44 @@ private final class BadgeImage: NSImageView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
+/// The orange dot of a change not saved, drawn at one size wherever it shows: by a setting's name, over a view's icon,
+/// over the status bar's folder view symbol. Never squeezed by a row short of room, so every dot looks the same.
+@MainActor
+final class UnsavedDot: NSView {
+    /// Its width and height.
+    static let diameter = 7.0
+    /// Drawn only, so a click or the pointer over it goes to what is under it (a view's icon).
+    private let passesClicks: Bool
+
+    /// `tooltip` says what is saved.
+    init(tooltip: String? = nil, passesClicks: Bool = false) {
+        self.passesClicks = passesClicks
+        super.init(frame: NSRect(x: 0, y: 0, width: Self.diameter, height: Self.diameter))
+        toolTip = tooltip
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: Self.diameter).isActive = true
+        heightAnchor.constraint(equalToConstant: Self.diameter).isActive = true
+        for axis in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+            setContentHuggingPriority(.required, for: axis)
+            setContentCompressionResistancePriority(.required, for: axis)
+        }
+        setAccessibilityElement(!passesClicks)
+        setAccessibilityRole(.image)
+        setAccessibilityLabel("Not saved")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: Self.diameter, height: Self.diameter) }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { passesClicks ? nil : super.hitTest(point) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.systemOrange.setFill()
+        NSBezierPath(ovalIn: bounds).fill()
+    }
+}
+
 /// What Folder View Options and Tab View Options make alike.
 @MainActor
 enum ViewOptionsControls {
@@ -314,12 +349,7 @@ enum ViewOptionsControls {
 
     /// A small dot by a setting's name while it is changed and not saved; its tooltip says what is saved.
     static func changedMark(_ tooltip: String) -> NSView {
-        let dot = NSImageView(
-            image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Not saved") ?? NSImage())
-        dot.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 6, weight: .regular)
-        dot.contentTintColor = .systemOrange
-        dot.toolTip = tooltip
-        return dot
+        UnsavedDot(tooltip: tooltip)
     }
 
     /// The toolbar's symbol for each view, on `popup`'s items, which are `modes` in order.

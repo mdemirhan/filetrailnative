@@ -55,6 +55,11 @@ final class FolderViewPopover {
     /// changed, whole.
     static let controlColumn = 128.0
     static let linesControlColumn = 146.0
+    /// The room a name of a row needs before its control: its checkbox titled `title`, a changed dot after it, and the
+    /// gap to the control.
+    static func nameRoom(_ title: String) -> Double {
+        NSButton(checkboxWithTitle: title, target: nil, action: nil).fittingSize.width + 5 + UnsavedDot.diameter + 8
+    }
     /// A pop-up's width, the same for every choice so it doesn't change as one is chosen; Sort By's direction is
     /// narrower, beside its field. The popover's left column has them a little narrower.
     static let popUpWidth = 160.0
@@ -411,8 +416,10 @@ final class FolderViewPopover {
         return popup
     }
 
-    /// A row's name with a dot after it while `changed`.
+    /// A row's name with a dot after it while `changed`. The name is never squeezed: the controls' column leaves it
+    /// room, its dot included (`nameRoom`).
     private func named(_ name: NSView, changed: String?) -> NSView {
+        name.setContentCompressionResistancePriority(.required, for: .horizontal)
         guard let changed else { return name }
         let stack = NSStackView(views: [name, ViewOptionsControls.changedMark(changed)])
         stack.orientation = .horizontal

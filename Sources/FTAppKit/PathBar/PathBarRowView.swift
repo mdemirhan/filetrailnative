@@ -773,7 +773,9 @@ final class FolderViewButton: NSButton {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard mark?.changed == true else { return }
-        let dot = NSRect(x: bounds.maxX - 6, y: isFlipped ? 0 : bounds.maxY - 6, width: 6, height: 6)
+        // The size of every dot of a change not saved (`UnsavedDot`).
+        let size = UnsavedDot.diameter
+        let dot = NSRect(x: bounds.maxX - size, y: isFlipped ? 0 : bounds.maxY - size, width: size, height: size)
         NSColor.windowBackgroundColor.setFill()
         NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
         NSColor.systemOrange.setFill()
