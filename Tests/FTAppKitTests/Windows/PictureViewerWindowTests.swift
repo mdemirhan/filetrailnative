@@ -3,7 +3,9 @@ import FTFileSystem
 import FTFoundation
 import FTTestSupport
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import FTAppKit
 
@@ -814,17 +816,22 @@ extension ExplorerWindowlessTests {
             #expect(image.isActualSize && abs(image.place.middle.x - 0.5) < 0.02)
             try press("z", 6, in: tab)
             #expect(image.fit != .none)
-            // A click at the left: zoomed there; once it rests, the pane keeps the place.
+            // A click at the left zooms nothing; a double-click there zooms there, and once it rests, the pane keeps
+            // the place.
             let canvas = try #require(image.documentView)
             let left = try onPicture(image, x: 0.2)
-            func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
+            func mouse(_ type: NSEvent.EventType, count: Int) throws -> NSEvent {
                 try #require(
                     NSEvent.mouseEvent(
                         with: type, location: left, modifierFlags: [], timestamp: 0,
-                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)
+                )
             }
-            canvas.mouseDown(with: try mouse(.leftMouseDown))
-            canvas.mouseUp(with: try mouse(.leftMouseUp))
+            canvas.mouseDown(with: try mouse(.leftMouseDown, count: 1))
+            canvas.mouseUp(with: try mouse(.leftMouseUp, count: 1))
+            #expect(image.fit != .none)
+            canvas.mouseDown(with: try mouse(.leftMouseDown, count: 2))
+            canvas.mouseUp(with: try mouse(.leftMouseUp, count: 2))
             #expect(image.isActualSize && image.place.middle.x < 0.4)
             #expect(await waitUntil { (tab.activePane.viewerLastPlace?.x ?? 1) < 0.4 })
             // Z fits, and Z zooms at that place again.
@@ -871,6 +878,283 @@ extension ExplorerWindowlessTests {
             let canvas = try #require(image.documentView)
             let fitted = canvas.convert(canvas.bounds, to: nil)
             return NSPoint(x: fitted.minX + fitted.width * x, y: fitted.minY + fitted.height * y)
+        }
+
+        // MARK: The pointer tools
+
+        /// A PNG `width` by `height` pixels, its left half red and its right half blue, kept without loss.
+        private func writeHalves(width: Int, height: Int, to url: URL) throws {
+            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try #require(
+                CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+            context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            context.fill(CGRect(x: width / 2, y: 0, width: width - width / 2, height: height))
+            let image = try #require(context.makeImage())
+            let destination = try #require(
+                CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, image, nil)
+            #expect(CGImageDestinationFinalize(destination))
+        }
+
+        /// `count` clicks in a row on `view` at `point`, in the window, the last with that count, `flags` held.
+        private func click(
+            _ view: NSView, at point: NSPoint, count: Int = 1, _ flags: NSEvent.ModifierFlags = [], in window: NSWindow
+        ) throws {
+            for number in 1...count {
+                view.mouseDown(
+                    with: try #require(
+                        MouseEvents.event(.leftMouseDown, at: point, in: window, clickCount: number, modifiers: flags)))
+                view.mouseUp(
+                    with: try #require(
+                        MouseEvents.event(.leftMouseUp, at: point, in: window, clickCount: number, modifiers: flags)))
+            }
+        }
+
+        /// A drag on `view` from `start` to `end`, in the window, through the middle of the two.
+        private func drag(_ view: NSView, from start: NSPoint, to end: NSPoint, in window: NSWindow) throws {
+            let middle = NSPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+            view.mouseDown(with: try #require(MouseEvents.event(.leftMouseDown, at: start, in: window)))
+            view.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: middle, in: window)))
+            view.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: end, in: window)))
+            view.mouseUp(with: try #require(MouseEvents.event(.leftMouseUp, at: end, in: window)))
+        }
+
+        /// Where a share of the picture `image` shows, fitted, in the window, its share down from the picture's top.
+        private func onPicture(_ image: ViewerImageView, x: CGFloat, down: CGFloat) throws -> NSPoint {
+            try onPicture(image, x: x, y: 1 - down)
+        }
+
+        /// The color of the PNG `data` at pixel `x`, `y` from its top left, as its colour profile shows it in sRGB: red,
+        /// blue or neither.
+        private func color(of data: Data, x: Int, y: Int) throws -> String {
+            let image = try #require(
+                CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+            )
+            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let drawn = try pixel.withUnsafeMutableBytes { bytes in
+                let context = try #require(
+                    CGContext(
+                        data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.interpolationQuality = .none
+                // The pixel wanted at the context's one pixel: Core Graphics' y runs up from the foot.
+                context.draw(
+                    image,
+                    in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+                return true
+            }
+            #expect(drawn)
+            if pixel[0] > 230 && pixel[2] < 25 { return "red" }
+            if pixel[2] > 230 && pixel[0] < 25 { return "blue" }
+            return "neither \(pixel)"
+        }
+
+        // A click on a picture zooms nothing; a double-click zooms to the zoom last chosen and back, ⇧ to 100% and
+        // back (the owner, 2026-12-06). The Zoom tool zooms with a click, a double-click counting once, ⇧ to 100%;
+        // off again, a click zooms nothing.
+        @Test func aDoubleClickZoomsAndTheZoomToolZoomsWithAClick() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let canvas = try #require(image.documentView)
+            func middle() -> NSPoint { image.convert(NSPoint(x: image.bounds.midX, y: image.bounds.midY), to: nil) }
+            try click(canvas, at: middle(), in: window)
+            #expect(image.fit != .none)
+            // A zoom chosen above the picture fitted, which a double-click zooms to; ⇧ goes to 100% instead.
+            let chosen = (image.scale * 1.6 * 100).rounded() / 100
+            #expect(chosen < 0.9)
+            image.zoom(to: chosen)
+            image.fitToPane()
+            try click(canvas, at: middle(), count: 2, in: window)
+            #expect(abs(image.scale - chosen) < 0.001 && image.fit == .none)
+            try click(canvas, at: middle(), count: 2, in: window)
+            #expect(image.fit != .none)
+            try click(canvas, at: middle(), count: 2, .shift, in: window)
+            #expect(image.isActualSize)
+            try click(canvas, at: middle(), count: 2, .shift, in: window)
+            #expect(image.fit != .none)
+            // 100% by ⇧ is the zoom chosen now, as ⌃Z's is: a zoom by hand puts the one chosen before back.
+            image.zoom(to: chosen)
+            image.fitToPane()
+            // The Zoom tool: a click zooms, a click fits, a double-click zooms once, ⇧ to 100% and back.
+            #expect(viewer.runPictureCommand(.viewerZoomTool))
+            #expect(image.pointerTool == .zoom && viewer.settings.pictureTools.pointer == .zoom)
+            try click(canvas, at: middle(), in: window)
+            #expect(abs(image.scale - chosen) < 0.001)
+            try click(canvas, at: middle(), in: window)
+            #expect(image.fit != .none)
+            try click(canvas, at: middle(), count: 2, in: window)
+            #expect(abs(image.scale - chosen) < 0.001 && image.fit == .none)
+            try click(canvas, at: middle(), .shift, in: window)
+            #expect(image.isActualSize)
+            try click(canvas, at: middle(), .shift, in: window)
+            #expect(image.fit != .none)
+            // Off: a click zooms nothing again, a double-click still does.
+            #expect(viewer.runPictureCommand(.viewerZoomTool))
+            #expect(image.pointerTool == PointerTool.none && viewer.settings.pictureTools.pointer == PointerTool.none)
+            try click(canvas, at: middle(), in: window)
+            #expect(image.fit != .none)
+            try click(canvas, at: middle(), count: 2, in: window)
+            #expect(image.isActualSize)
+        }
+
+        // One pointer tool at a time: M, T and the Zoom tool each turn the one on before off, the same key again turns
+        // its own off. The tool is the pane's and the app's, as the picture tools are.
+        @Test func pointerToolsAreOneAtATimeAndThePanes() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "p.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .blue, to: harness.folder.appending("p.jpg"))
+            }
+            let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            #expect(viewer.settings.pictureTools.pointer == PointerTool.none && !slot.panel.area.isActive)
+            try press("m", 46, in: tab)
+            #expect(viewer.settings.pictureTools.pointer == .selectArea && slot.panel.area.isActive)
+            #expect(slot.imageView.pointerTool == .selectArea)
+            #expect(tab.activePane.viewerSettings(tab.preferences).pictureTools.pointer == .selectArea)
+            #expect(tab.preferences.textViewerSettings.pictureTools.pointer == .selectArea)
+            #expect(viewer.pictureBar?.on.contains(.selectArea) == true && viewer.pictureBar?.alone == true)
+            if PictureTextReader.isSupported {
+                try press("t", 17, in: tab)
+                #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
+                #expect(viewer.pictureBar?.on.contains(.selectArea) == false)
+            }
+            #expect(viewer.runPictureCommand(.viewerZoomTool))
+            #expect(viewer.settings.pictureTools.pointer == .zoom && !slot.panel.area.isActive)
+            #expect(slot.panel.text.isHidden)
+            try press("m", 46, in: tab)
+            #expect(viewer.settings.pictureTools.pointer == .selectArea)
+            try press("m", 46, in: tab)
+            #expect(viewer.settings.pictureTools.pointer == PointerTool.none && !slot.panel.area.isActive)
+            #expect(tab.preferences.textViewerSettings.pictureTools.pointer == PointerTool.none)
+        }
+
+        // M turns Select Area on: a drag over the picture draws an area, in the picture's own pixels; Copy puts that
+        // part of the file on the clipboard as a PNG at its own pixels, turned as it shows. A click outside the area
+        // clears it, and a double-click zooms as on the picture; Esc clears it before leaving anything; a turn and
+        // another file clear it too. Copy Area leads the right-click menu inside the area only. Compare and several
+        // shown have no Select Area, the picture shown alone again has it.
+        @Test func selectAreaCopiesThePartAtThePicturesOwnPixels() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "q.jpg") {
+                try writeHalves(width: 2400, height: 1600, to: harness.folder.appending("p.png"))
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .green, to: harness.folder.appending("q.jpg"))
+            }
+            let viewer = try open(real(harness, "p.png"), in: tab)
+            let slot = viewer.pictures.main
+            let image = slot.imageView
+            #expect(await waitUntil { slot.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let pasteboard = NSPasteboard(name: NSPasteboard.Name("pointer-tools-\(UUID().uuidString)"))
+            defer { pasteboard.releaseGlobally() }
+            viewer.pictures.pasteboard = pasteboard
+            var copied: [CGSize?] = []
+            viewer.pictures.onCopiedArea = { copied.append($0) }
+            #expect(viewer.pictureCommandApplies(.viewerSelectArea))
+            try press("m", 46, in: tab)
+            let area = slot.panel.area
+            #expect(area.isActive && area.area == nil && !viewer.pictures.hasAreaSelected)
+            // From a quarter to three quarters of the picture each way: across its two halves.
+            try drag(
+                area, from: try onPicture(image, x: 0.25, down: 0.25), to: try onPicture(image, x: 0.75, down: 0.75),
+                in: window)
+            let drawn = try #require(area.area)
+            #expect(abs(drawn.minX - 600) <= 2 && abs(drawn.minY - 400) <= 2, "\(drawn)")
+            #expect(abs(drawn.width - 1200) <= 3 && abs(drawn.height - 800) <= 3, "\(drawn)")
+            #expect(drawn == drawn.integral)
+            #expect(viewer.pictures.hasAreaSelected)
+            // The area follows the zoom: drawn where the picture shows it, zoomed or fitted, and kept.
+            let frame = try #require(area.areaFrame)
+            image.fitToPane()
+            #expect(area.area == drawn && area.areaFrame == frame)
+            // Copy: the part at the file's own pixels, red left of the picture's middle and blue right of it.
+            window.makeFirstResponder(image.keyboardView)
+            #expect(viewer.copiesWhatIsSelected)
+            #expect(viewer.performEdit(.editCopy))
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && pasteboard.data(forType: .png) != nil })
+            let firstData = try #require(pasteboard.data(forType: .png))
+            let first = try #require(NSBitmapImageRep(data: firstData))
+            #expect(first.pixelsWide == Int(drawn.width) && first.pixelsHigh == Int(drawn.height))
+            let split = 1200 - Int(drawn.minX)
+            #expect(try color(of: firstData, x: split - 1, y: first.pixelsHigh / 2) == "red")
+            #expect(try color(of: firstData, x: split, y: first.pixelsHigh / 2) == "blue")
+            #expect(try color(of: firstData, x: 0, y: 0) == "red")
+            #expect(try color(of: firstData, x: first.pixelsWide - 1, y: first.pixelsHigh - 1) == "blue")
+            #expect(copied == [drawn.size])
+            // The right-click menu: Copy Area first inside the area, not outside it.
+            let inside = try onPicture(image, x: 0.5, down: 0.5)
+            let outside = try onPicture(image, x: 0.1, down: 0.1)
+            #expect(viewer.pictures.areaMenu(atWindowPoint: inside)?.items.map(\.title) == ["Copy Area"])
+            #expect(viewer.pictures.areaMenu(atWindowPoint: outside) == nil)
+            #expect(
+                viewer.fileContextMenu(adding: viewer.pictures.areaMenu(atWindowPoint: inside))?.items.first?.title
+                    == "Copy Area")
+            // A drag inside moves it, held inside the picture; one on a corner resizes it.
+            try drag(area, from: inside, to: try onPicture(image, x: 0.95, down: 0.5), in: window)
+            let moved = try #require(area.area)
+            #expect(moved.size == drawn.size && moved.maxX == 2400 && abs(moved.minY - drawn.minY) <= 2)
+            // A click outside clears it; a double-click there zooms, the area gone.
+            try click(area, at: outside, in: window)
+            #expect(area.area == nil && !viewer.pictures.hasAreaSelected && image.fit != .none)
+            try click(area, at: outside, count: 2, in: window)
+            #expect(image.fit == .none && area.area == nil)
+            image.fitToPane()
+            // Esc clears an area before it leaves anything, and Copy copies the file again.
+            area.select(CGRect(x: 100, y: 100, width: 300, height: 200))
+            #expect(area.area == CGRect(x: 100, y: 100, width: 300, height: 200))
+            try press("\u{1b}", 53, in: tab)
+            #expect(area.area == nil && tab.activePane.viewer === viewer)
+            #expect(!viewer.copiesWhatIsSelected)
+            // Turned right, the area goes; one drawn on the picture turned copies the file's pixels turned: the top of
+            // the picture turned right is its left, red.
+            area.select(CGRect(x: 100, y: 100, width: 300, height: 200))
+            try press("r", 15, in: tab)
+            #expect(area.area == nil)
+            #expect(image.shownSize == NSSize(width: 1600, height: 2400))
+            area.select(CGRect(x: 200, y: 100, width: 1200, height: 900))
+            #expect(viewer.performEdit(.editCopy))
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 2 })
+            let turnedData = try #require(pasteboard.data(forType: .png))
+            let turned = try #require(NSBitmapImageRep(data: turnedData))
+            #expect(turned.pixelsWide == 1200 && turned.pixelsHigh == 900)
+            #expect(try color(of: turnedData, x: 600, y: 450) == "red")
+            // Another file: no area, Select Area still on.
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "q.jpg") && slot.drawn != nil })
+            #expect(area.area == nil && area.isActive)
+            // Compare has none: M doesn't apply, the area is off, and on again once Compare ends.
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing && viewer.pictures.candidate.drawn != nil })
+            #expect(!viewer.pictureCommandApplies(.viewerSelectArea) && !area.isActive)
+            #expect(viewer.pictureBar?.alone == false && viewer.pictureCommandApplies(.viewerZoomTool))
+            // Compare ended, the two shown together have none either; one shown alone has it on again.
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { !viewer.isComparing && viewer.showsSeveral })
+            #expect(!viewer.pictureCommandApplies(.viewerSelectArea) && !area.isActive)
+            #expect(viewer.pictureCommandApplies(.viewerZoomTool))
+            let alone = try open(real(harness, "q.jpg"), in: tab)
+            #expect(await waitUntil { !alone.showsSeveral && alone.pictures.main.drawn != nil })
+            #expect(await waitUntil { alone.pictures.main.panel.area.isActive })
+            #expect(alone.pictureCommandApplies(.viewerSelectArea))
         }
 
         // Z zooms to the zoom last chosen in the pane, 100% at first: a zoom chosen by hand (200%, Zoom to 100%) is the
@@ -970,11 +1254,12 @@ extension ExplorerWindowlessTests {
             window.layoutIfNeeded()
             let canvas = try #require(image.documentView)
             let fitted = canvas.convert(canvas.bounds, to: nil)
-            func mouse(_ type: NSEvent.EventType, _ point: NSPoint) throws -> NSEvent {
+            func mouse(_ type: NSEvent.EventType, _ point: NSPoint, count: Int = 1) throws -> NSEvent {
                 try #require(
                     NSEvent.mouseEvent(
                         with: type, location: point, modifierFlags: [], timestamp: 0,
-                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)
+                )
             }
             let left = NSPoint(x: fitted.minX + fitted.width * 0.25, y: fitted.midY)
             canvas.mouseDown(with: try mouse(.leftMouseDown, left))
@@ -987,9 +1272,12 @@ extension ExplorerWindowlessTests {
             #expect(image.place.middle.x > 0.5)
             canvas.mouseUp(with: try mouse(.leftMouseUp, right))
             #expect(!image.isHeld && !image.isActualSize && image.fit != .none)
-            // A click: 100% at the point, and it stays.
+            // A double-click: 100% at the point, and it stays.
             canvas.mouseDown(with: try mouse(.leftMouseDown, left))
             canvas.mouseUp(with: try mouse(.leftMouseUp, left))
+            #expect(image.fit != .none)
+            canvas.mouseDown(with: try mouse(.leftMouseDown, left, count: 2))
+            canvas.mouseUp(with: try mouse(.leftMouseUp, left, count: 2))
             #expect(image.isActualSize && !image.isHeld)
             try await Task.sleep(for: .milliseconds(400))
             #expect(image.isActualSize && !image.isHeld)
@@ -1724,22 +2012,30 @@ extension ExplorerWindowlessTests {
         }
 
         /// A click in the middle of `view`, with ⌥ held where `option` says, as the system sends it.
-        private func click(_ view: ViewerImageView, option: Bool, in tab: MainWindowController) throws {
+        /// A double-click in the middle of `view`, ⌥ held where `option`: its two clicks, the second's count 2, as the
+        /// mouse makes them.
+        private func doubleClick(_ view: ViewerImageView, option: Bool, in tab: MainWindowController) throws {
             let window = try #require(tab.window)
             let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
             let modifiers: NSEvent.ModifierFlags = option ? [.option] : []
             let frameView = try #require(window.contentView?.superview)
             let target = try #require(frameView.hitTest(point))
             #expect(target.isDescendant(of: view), "\(target)")
-            target.mouseDown(
-                with: try #require(MouseEvents.event(.leftMouseDown, at: point, in: window, modifiers: modifiers)))
-            target.mouseUp(
-                with: try #require(MouseEvents.event(.leftMouseUp, at: point, in: window, modifiers: modifiers)))
+            for count in 1...2 {
+                target.mouseDown(
+                    with: try #require(
+                        MouseEvents.event(
+                            .leftMouseDown, at: point, in: window, clickCount: count, modifiers: modifiers)))
+                target.mouseUp(
+                    with: try #require(
+                        MouseEvents.event(.leftMouseUp, at: point, in: window, clickCount: count, modifiers: modifiers))
+                )
+            }
         }
 
-        // With Sync Pictures on, an ⌥-click zooms one picture alone; a window made larger then fits the select again
-        // as a layout does, which zooms nothing else (only what the person does moves the others); a plain click on the
-        // select lines both up at 100%, at the same place of each.
+        // With Sync Pictures on, an ⌥-double-click zooms one picture alone; a window made larger then fits the select
+        // again as a layout does, which zooms nothing else (only what the person does moves the others); a plain
+        // double-click on the select lines both up at 100%, at the same place of each.
         @Test func syncFollowsOnlyWhatThePersonDoes() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1760,7 +2056,7 @@ extension ExplorerWindowlessTests {
             let candidate = viewer.pictures.candidate.imageView
             #expect(select.fit != .none && candidate.fit != .none)
 
-            try click(candidate, option: true, in: tab)
+            try doubleClick(candidate, option: true, in: tab)
             #expect(candidate.isActualSize && select.fit != .none)
 
             var frame = window.frame
@@ -1769,7 +2065,7 @@ extension ExplorerWindowlessTests {
             window.layoutIfNeeded()
             #expect(select.fit != .none && candidate.isActualSize)
 
-            try click(select, option: false, in: tab)
+            try doubleClick(select, option: false, in: tab)
             #expect(select.isActualSize && candidate.isActualSize)
             #expect(abs(select.place.middle.x - candidate.place.middle.x) < 0.001)
             #expect(abs(select.place.middle.y - candidate.place.middle.y) < 0.001)

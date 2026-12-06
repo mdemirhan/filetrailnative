@@ -172,3 +172,29 @@ The pointer tools sit together as one group of the bar, 4 pt apart within and 10
 - **Not planned**: presentations, Word, Excel, Keynote and Pages, whose pictures are Quick Look's at a fixed size (an area would be a screenshot under another name), and text, which has no size of its own and selects as text.
 - **More for an area**: Save Area as…, Crop to Area, ⇧ to keep a square, the arrow keys to nudge it, a ratio. None asked for.
 - **VoiceOver for the area**: the tool and ⌘C are reachable, the area itself not yet adjustable without a pointer.
+
+## Built (2026-12-06)
+
+The spike was folded into the building: each of its questions was answered in the app and in the tests.
+
+### What changed while building
+
+- **Folder View Options and Tab View Options keep the Pointer Tool line with the Viewer's other lines.** The plan gave it its own unsaved dot and, in Tab View Options, its own checkbox apart from a Picture Tools row; the code had moved on since the decision that plan line read from. Both now keep the Viewer's lines as one setting under one Viewer checkbox (Background, Sidecar Files, Read or Edit, Follow in a tab view, Picture Tools), so a checkbox of its own would have been the only one of its kind. The line is a fifth line of the Viewer's, the popover one line taller as decided. The pointer tool is kept inside the picture tools' record (`PictureToolsShown.pointer`), which every place that keeps the picture tools already carries (a pane, the app, a saved tab, a tab view, a folder's view).
+- **Copy Area leads the Viewer's right-click menu inside the area**, a separator, then the file's items, rather than a menu of one item: as the text's own items lead the menu over text. Outside the area the menu is the file's, as before.
+- **The copy is the file's own pixels, whichever version shows.** A picture ImageIO reads is decoded as the file stores it, cut there (`PictureAreaGeometry.storedRect`, checked against turning the whole picture for all eight orientations) and turned upright, so its colour space and its pixels are kept exactly; a RAW is rendered from its data in Display P3, as the Viewer renders it; a RAW macOS can't render is cut from its embedded JPEG. The plan had the embedded JPEG's pixels where J shows it: that is the camera's preview, often smaller than the sensor, so the size beside the area would have had to be read from the JPEG first, and the copy wouldn't have been the picture's own pixels.
+- **PNG only, not PNG and TIFF.** Every app that pastes a picture reads PNG, and Copy Contents already gives a JPEG alone as its own bytes; a TIFF of a whole 50 MP area is about 200 MB more on the clipboard for nothing.
+- **What a toast says**: "Copied area" and the size in pixels; "Couldn't copy the area" where the part couldn't be made.
+- **The automation's `picture` step** takes `modifiers`, a timed drag (`ms`), a held press (`hold`) and points of the part on screen (`"of": "shown"`), and says the area and the pointer tool after; the `command` step runs the window's key commands as the palette does (the Zoom tool has no key).
+
+### Measured (debug build, Apple M4 Max)
+
+| File | Area | Made | PNG | Size |
+|---|---|---|---|---|
+| 50 MP Sony ARW | 576 × 864 | 0.14 s | 0.01 s | under 1 MB |
+| 50 MP Sony ARW | 2,880 × 4,320 | 0.16 s | 0.33 s | 16 MB |
+| 50 MP Sony ARW | whole, 5,760 × 8,640 | 0.51 s | 1.36 s | 65 MB |
+| 50 MP JPEG | 576 × 864 | 0.04 s | 0.01 s | under 1 MB |
+| 50 MP JPEG | 2,880 × 4,320 | 0.09 s | 0.24 s | 11 MB |
+| 50 MP JPEG | whole | 0.33 s | 1.02 s | 48 MB |
+
+All of it off the main thread. A drag changes the paths of four shape layers and the label's frame, and the bars hear only of an area coming or going, not of each step.

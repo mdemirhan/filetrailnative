@@ -62,6 +62,12 @@
                 controller.openTagKeySettings()
                 return .init(.ok)
             }
+            // A command the window's keys run, the viewer's among them (the Zoom tool, which has no key at first): run
+            // as the command palette runs it.
+            if !all.contains(id), let key = ShortcutCommandID(rawValue: id), AppCommand(rawValue: id) == nil {
+                return controller.runPaletteKeyCommand(key)
+                    ? .init(.ok) : .init(.failed, "\(id) doesn't apply now")
+            }
             guard all.contains(id) else { return .init(.failed, "unknown command \(id)") }
             guard supported.contains(id), let command = AppCommand(rawValue: id) else {
                 return .init(.unsupported, "\(id) is left to the system here")

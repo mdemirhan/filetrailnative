@@ -1349,6 +1349,11 @@ extension ExplorerWindowlessTests {
             let look = ViewerKeeps(background: .black, sidecars: .files, editing: true, pictureTools: tools)
             #expect(FolderViewText.viewer(look).hasPrefix("on Black \u{00B7} Edit \u{00B7} "))
             #expect(FolderViewText.viewer(look, follows: false).contains("own selection"))
+            // The pointer tool is named where there is one.
+            #expect(!FolderViewText.viewer(look).contains("Zoom Tool"))
+            tools.pointer = .zoom
+            let zooming = ViewerKeeps(background: .black, sidecars: .files, editing: true, pictureTools: tools)
+            #expect(FolderViewText.viewer(zooming).hasSuffix("\u{00B7} Zoom Tool"))
         }
 
         // A size typed and not taken yet is taken as another view's options are chosen, as a button takes it: the

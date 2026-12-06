@@ -147,6 +147,30 @@ public enum PictureAreaGeometry {
         return CGPoint(x: x, y: y)
     }
 
+    /// `rect`, a box of a picture upright (as its EXIF `orientation`, 1 to 8, shows it, from its top left), in the
+    /// pixels the file stores, `stored` wide and high, from their top left: where to cut the stored picture before it
+    /// is turned upright. Any other orientation is taken as 1.
+    public static func storedRect(ofUpright rect: CGRect, stored: CGSize, orientation: Int) -> CGRect {
+        let (w, h) = (stored.width, stored.height)
+        func inStored(_ point: CGPoint) -> CGPoint {
+            let (x, y) = (point.x, point.y)
+            switch orientation {
+            case 2: return CGPoint(x: w - x, y: y)
+            case 3: return CGPoint(x: w - x, y: h - y)
+            case 4: return CGPoint(x: x, y: h - y)
+            case 5: return CGPoint(x: y, y: x)
+            case 6: return CGPoint(x: y, y: h - x)
+            case 7: return CGPoint(x: w - y, y: h - x)
+            case 8: return CGPoint(x: w - y, y: x)
+            default: return point
+            }
+        }
+        let one = inStored(CGPoint(x: rect.minX, y: rect.minY))
+        let other = inStored(CGPoint(x: rect.maxX, y: rect.maxY))
+        return CGRect(
+            x: min(one.x, other.x), y: min(one.y, other.y), width: abs(one.x - other.x), height: abs(one.y - other.y))
+    }
+
     /// The size an area says, its width and height in pixels: "3,104 × 2,071".
     public static func sizeText(_ size: CGSize) -> String {
         "\(FormatLocale.count(Int(size.width.rounded()))) × \(FormatLocale.count(Int(size.height.rounded())))"

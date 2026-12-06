@@ -458,18 +458,42 @@ final class PictureAreaLabel: NSView {
 /// clipboard.
 enum PictureAreaCopy {
     /// The part `upright` of the picture at `url` (in its upright pixels, from the top left) at its own pixels, turned
-    /// `rotation` as the Viewer shows it: a RAW rendered from its data, any other picture decoded and cut; a RAW macOS
-    /// can't render from its embedded JPEG, which is then the picture's own pixels (`PictureReader.unsupportedRaw`).
-    /// Without the light above white, which pasted pictures don't keep. Nil where it can't be made.
+    /// `rotation` as the Viewer shows it. A picture ImageIO reads is decoded as the file holds it and cut, its colour
+    /// space kept, so the copy is the file's own pixels; a RAW is rendered from its data (`PictureReader.part`), and
+    /// one macOS can't render is cut from its embedded JPEG, which is then the picture's own pixels
+    /// (`PictureReader.unsupportedRaw`). Without the light above white, which pasted pictures don't keep. Nil where it
+    /// can't be made.
     nonisolated static func image(
         _ url: URL, header: PictureHeader, upright: CGRect, rotation: PictureRotation
     ) -> CGImage? {
-        let part =
-            PictureReader.part(url, header: header, rect: upright, hdr: false)?.image
-            ?? embeddedPart(url, header: header, rect: upright)
+        let part: CGImage?
+        if header.isRaw {
+            part =
+                PictureReader.part(url, header: header, rect: upright, hdr: false)?.image
+                ?? embeddedPart(url, header: header, rect: upright)
+        } else {
+            part =
+                storedPart(url, rect: upright)
+                ?? PictureReader.part(url, header: header, rect: upright, hdr: false)?.image
+        }
         guard let part else { return nil }
         guard rotation.quarters != 0 else { return part }
         return PictureTurn.turned(part, orientation: orientation(rotation))
+    }
+
+    /// The part `rect` of a picture ImageIO reads, upright: cut from the picture as the file stores it, then turned as
+    /// its orientation says, so only the part is drawn anew. Nil where ImageIO reads no picture there.
+    private nonisolated static func storedPart(_ url: URL, rect: CGRect) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let stored = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let orientation = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+        let size = CGSize(width: stored.width, height: stored.height)
+        let cut = PictureAreaGeometry.storedRect(ofUpright: rect, stored: size, orientation: orientation)
+            .integral.intersection(CGRect(origin: .zero, size: size))
+        guard !cut.isEmpty, let part = stored.cropping(to: cut) else { return nil }
+        return (1...8).contains(orientation) ? PictureTurn.turned(part, orientation: UInt8(orientation)) : part
     }
 
     /// The part of a RAW's embedded JPEG, for one macOS can't render: its rect taken in proportion, as the JPEG may be

@@ -95,12 +95,12 @@ struct ViewerHeaderLayoutTests {
     // RAW's badge after the name; a narrow bar leaves them out before the steps to the other files, and the Picture
     // menu lists every tool, dimmed where it doesn't apply, the filmstrip staying in ⋯.
     @Test func thePicturesToolsSitBeforeTheMenuAndGoFirstFromANarrowBar() throws {
-        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 900, height: ViewerHeaderView.height))
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1000, height: ViewerHeaderView.height))
         var picture = state("IMG_0001.CR3", 3, of: 40)
         picture.isText = false
         picture.pictureBar = .init(
             on: [.filmstrip, .histogram], enabled: Set(PictureTool.allCases), badge: "Embedded JPEG", rendering: true,
-            liveText: true)
+            alone: true, liveText: true)
         picture.pictureMenu = true
         picture.keys.tools = [.viewerHistogram: "H", .viewerCompare: "C"]
         picture.filmstrip = .init(enabled: true, on: true)
@@ -116,17 +116,21 @@ struct ViewerHeaderLayoutTests {
         let tools = try PictureTool.allCases.filter { $0 != .sync && $0 != .scores }.map {
             try frame("textViewer.tool.\($0.rawValue)", in: header)
         }
-        // Histogram, Warnings, Focus Peaking, Focus Point, Info and Live Text together; Compare and Filmstrip
-        // together, a group's gap apart.
+        // Histogram, Warnings, Focus Peaking, Focus Point and Info together; the pointer tools, Zoom, Select Area and
+        // Live Text, together, as one turning the others off (the owner, 2026-12-06); Compare and Filmstrip together;
+        // a group's gap apart.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
                 && near(tools[1].maxX + style.inGroupGap, tools[2].minX)
                 && near(tools[2].maxX + style.inGroupGap, tools[3].minX)
-                && near(tools[3].maxX + style.inGroupGap, tools[4].minX)
-                && near(tools[4].maxX + style.inGroupGap, tools[5].minX))
-        #expect(near(tools[5].maxX + style.groupGap, tools[6].minX))
-        #expect(near(tools[6].maxX + style.inGroupGap, tools[7].minX))
+                && near(tools[3].maxX + style.inGroupGap, tools[4].minX))
+        #expect(near(tools[4].maxX + style.groupGap, tools[5].minX))
+        #expect(
+            near(tools[5].maxX + style.inGroupGap, tools[6].minX)
+                && near(tools[6].maxX + style.inGroupGap, tools[7].minX))
+        #expect(near(tools[7].maxX + style.groupGap, tools[8].minX))
+        #expect(near(tools[8].maxX + style.inGroupGap, tools[9].minX))
         #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
@@ -161,7 +165,7 @@ struct ViewerHeaderLayoutTests {
 
         // Focus Peaking's button is the first left out as the bar narrows, before Rotate: ⌃P and the menu have it.
         func hidden(_ id: String) -> Bool? { header.subviews.first { $0.accessibilityIdentifier() == id }?.isHidden }
-        var width = 900.0
+        var width = 1000.0
         while width > 420, hidden("textViewer.tool.focusPeaking") == false {
             width -= 4
             header.setFrameSize(NSSize(width: width, height: ViewerHeaderView.height))
@@ -446,7 +450,7 @@ struct ViewerHeaderLayoutTests {
         let info = try frame("textViewer.tool.info", in: header)
         let navigator = try frame("textViewer.item.navigator", in: header)
         #expect(near(info.maxX + style.inGroupGap, navigator.minX))
-        #expect(near(navigator.maxX + style.groupGap, try frame("textViewer.tool.compare", in: header).minX))
+        #expect(near(navigator.maxX + style.groupGap, try frame("textViewer.tool.zoomTool", in: header).minX))
         let button = try #require(view("item.navigator", in: header) as? NSButton)
         #expect(button.state == .on && button.toolTip == "Navigator (N)")
         // Ticked, a button that doesn't apply to the file shown stays off the bar: Find, under a picture.
@@ -551,8 +555,8 @@ struct ViewerHeaderLayoutTests {
             menu.items.map(\.title)
                 == withoutLiveTextWhereUnsupported([
                     "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Scores",
-                    "Info over Picture", "Live Text", "Copy Text in Picture", "Navigator", "Embedded JPEG",
-                    "Compare, Sync and Selection", "Compare",
+                    "Info over Picture", "Navigator", "Embedded JPEG", "Pointer Tools", "Zoom Tool", "Select Area",
+                    "Live Text", "Copy Text in Picture", "Compare, Sync and Selection", "Compare",
                     "Make Select",
                     "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces and Subjects",
@@ -564,8 +568,9 @@ struct ViewerHeaderLayoutTests {
         #expect(
             checked(menu)
                 == withoutLiveTextWhereUnsupported([
-                    "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture", "Live Text",
-                    "Compare", "Sync Pictures", "Zoom to Faces and Subjects", "Zoom", "Rotate", "Filmstrip",
+                    "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture", "Zoom Tool",
+                    "Select Area", "Live Text", "Compare", "Sync Pictures", "Zoom to Faces and Subjects", "Zoom",
+                    "Rotate", "Filmstrip",
                 ]))
         #expect(menu.items.last?.isEnabled == false)
         let unticked = try choosing("Rotate", in: menu, of: header, from: shown.settings)
