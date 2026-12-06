@@ -581,10 +581,15 @@ public struct NameMatcher: Sendable {
     /// one character with others (a ligature, a letter and its accent) marks the whole character.
     public func marks(in name: String) -> [HighlightRange] {
         let folded = FoldedText(name)
+        return marks(in: folded, FoldedName(folded), scratch: FitScratch())
+    }
+
+    /// The same of a name folded already, weighed in `scratch`.
+    func marks(in folded: FoldedText, _ name: FoldedName, scratch: FitScratch) -> [HighlightRange] {
         let positions: [Int]
         if let run = firstRun(in: folded.letters) {
             positions = Array(run)
-        } else if mode == .fuzzy, let fit = bestFit(FoldedName(folded), scratch: FitScratch(), positions: true) {
+        } else if mode == .fuzzy, let fit = bestFit(name, scratch: scratch, positions: true) {
             positions = fit.positions
         } else {
             return []
@@ -605,6 +610,11 @@ public struct NameMatcher: Sendable {
     /// each other and letters that start words count for more, and a gap or a late start for less.
     public func score(_ name: String) -> Int? {
         bestFit(FoldedName(FoldedText(name)), scratch: FitScratch(), positions: false)?.score
+    }
+
+    /// The same of a name folded already, weighed in `scratch`.
+    func score(_ name: FoldedName, scratch: FitScratch) -> Int? {
+        bestFit(name, scratch: scratch, positions: false)?.score
     }
 
     private static let matchScore = 16

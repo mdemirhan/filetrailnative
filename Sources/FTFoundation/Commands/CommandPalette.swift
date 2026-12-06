@@ -328,9 +328,10 @@ public enum CommandPalette {
     /// just what was typed comes first ("copy" is Copy, not Copy to Other Pane), then the most recently run, then the
     /// table's order, but for a command whose whole name begins another's, which comes before it ("dup" is Duplicate
     /// before Duplicate Tab).
-    public static func sections(_ entries: [CommandPaletteEntry], query: String, recent: [String])
-        -> [CommandPaletteSection]
-    {
+    public static func sections(
+        _ entries: [CommandPaletteEntry], query: String, recent: [String],
+        titles: CommandPaletteTitles = CommandPaletteTitles()
+    ) -> [CommandPaletteSection] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard let matcher = NameMatcher(trimmed, mode: .fuzzy) else {
             return browsingSections(entries, recent: recent)
@@ -343,21 +344,22 @@ public enum CommandPalette {
             var score: Int
             var order: Int
             var isNamedSo = false
-        }
-        /// A title as it is compared with what was typed: without the "…" of a command that asks more.
-        func name(_ title: String) -> String {
-            title.hasSuffix("\u{2026}") ? String(title.dropLast()) : title
+            var title: CommandPaletteTitles.Title
         }
         let exact = NameMatcher(trimmed, mode: .contains)
+        let typedCount = trimmed.count
+        let scratch = titles.scratch
         var hits: [Hit] = []
         for (order, entry) in entries.enumerated() {
-            if let score = matcher.score(entry.title) {
+            let title = titles.title(entry.title)
+            if let score = matcher.score(title.folded, scratch: scratch) {
                 hits.append(
                     Hit(
-                        row: CommandPaletteRow(entry: entry, marks: matcher.marks(in: entry.title)), score: score,
-                        order: order,
-                        isNamedSo: name(entry.title).count == trimmed.count
-                            && exact?.isContained(in: entry.title) == true))
+                        row: CommandPaletteRow(
+                            entry: entry, marks: matcher.marks(in: title.text, title.folded, scratch: scratch)),
+                        score: score, order: order,
+                        isNamedSo: title.nameCount == typedCount && exact?.isContained(in: entry.title) == true,
+                        title: title))
                 continue
             }
             // Below every title that fits: each word in the place or the title.
@@ -366,7 +368,9 @@ public enum CommandPalette {
             guard words.allSatisfy({ $0.isContained(in: text) }) else { continue }
             let marks = words.flatMap { $0.isContained(in: entry.title) ? $0.marks(in: entry.title) : [] }
             hits.append(
-                Hit(row: CommandPaletteRow(entry: entry, marks: merged(marks)), score: Int.min / 2, order: order))
+                Hit(
+                    row: CommandPaletteRow(entry: entry, marks: merged(marks)), score: Int.min / 2, order: order,
+                    title: title))
         }
         let recency = Dictionary(recent.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { a, _ in a })
         hits.sort { left, right in
@@ -379,16 +383,19 @@ public enum CommandPalette {
             return left.order < right.order
         }
         // A command whose whole name begins another's comes before it where the two fit alike and neither was run
-        // more recently: "dup" is Duplicate before Duplicate Tab, "open" Open before Open in New Tab.
-        func alike(_ a: Hit, _ b: Hit) -> Bool {
-            a.row.entry.enabled == b.row.entry.enabled && a.score == b.score
-                && recency[a.row.entry.id] == recency[b.row.entry.id]
-        }
+        // more recently: "dup" is Duplicate before Duplicate Tab, "open" Open before Open in New Tab. Hits that fit
+        // alike are next to each other, as the order puts the ones that can run first and then the best fit: only
+        // those are looked through.
         var at = 0
         while at < hits.count {
-            let longer = name(hits[at].row.entry.title)
-            let shorter = hits.indices.dropFirst(at + 1).first { index in
-                alike(hits[at], hits[index]) && longer.hasPrefix(name(hits[index].row.entry.title) + " ")
+            let hit = hits[at]
+            var end = at + 1
+            while end < hits.count, hits[end].row.entry.enabled == hit.row.entry.enabled, hits[end].score == hit.score {
+                end += 1
+            }
+            let recent = recency[hit.row.entry.id]
+            let shorter = (at + 1..<end).first { index in
+                recency[hits[index].row.entry.id] == recent && hit.title.name.hasPrefix(hits[index].title.nameAndSpace)
             }
             if let shorter {
                 hits.insert(hits.remove(at: shorter), at: at)
@@ -517,5 +524,45 @@ public enum CommandPalette {
         case .settings: .settings
         default: nil
         }
+    }
+}
+
+/// The commands' titles made ready to be matched with what is typed, kept while the app runs: a title is folded the
+/// first time it is matched, and the next keystrokes, and the next times the palette opens, only compare. A title the
+/// menu changes ("Undo Rename") is kept as another; past `limit` titles the cache starts over.
+public final class CommandPaletteTitles {
+    struct Title {
+        let text: FoldedText
+        let folded: FoldedName
+        /// The title as it is compared with what was typed: without the "…" of a command that asks more.
+        let name: String
+        let nameCount: Int
+        let nameAndSpace: String
+
+        init(_ title: String) {
+            text = FoldedText(title)
+            folded = FoldedName(text)
+            name = title.hasSuffix("\u{2026}") ? String(title.dropLast()) : title
+            nameCount = name.count
+            nameAndSpace = name + " "
+        }
+    }
+
+    private var titles: [String: Title] = [:]
+    /// Room to weigh one title after another.
+    let scratch = FitScratch()
+    static let limit = 2_000
+
+    public init() {}
+
+    /// The titles kept.
+    public var count: Int { titles.count }
+
+    func title(_ title: String) -> Title {
+        if let known = titles[title] { return known }
+        if titles.count >= Self.limit { titles.removeAll(keepingCapacity: true) }
+        let made = Title(title)
+        titles[title] = made
+        return made
     }
 }

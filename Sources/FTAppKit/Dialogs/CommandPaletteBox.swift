@@ -26,8 +26,20 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     let helpLabel = PlainLabel(labelWithString: "")
     let emptyLabel = PlainLabel(wrappingLabelWithString: "")
     private(set) var sections: [CommandPaletteSection] = []
+    /// Every row of every section, in order.
+    private(set) var rows: [CommandPaletteRow] = []
+    /// Where each row starts in the list, and the heading above it when it is the first of a section.
+    private var rowTops: [CGFloat] = []
+    private var headings: [(title: String, top: CGFloat)] = []
+    /// The rows in view, top down, and the headings in view: only the rows that can be seen have a view, which is
+    /// moved to another row as the list scrolls or what is typed changes (opening the box with a view for each of
+    /// some two hundred commands took a tenth of a second, and every keystroke as long again).
     private(set) var rowViews: [CommandPaletteRowView] = []
     private var headingViews: [PlainLabel] = []
+    private var spareRows: [CommandPaletteRowView] = []
+    private var spareHeadings: [PlainLabel] = []
+    /// The titles made ready for matching, kept while the app runs.
+    private static let titles = CommandPaletteTitles()
     /// The row selected, among every row of every section.
     private(set) var selectedIndex = 0
 
@@ -60,6 +72,10 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
         scroll.borderType = .noBorder
         scroll.documentView = listContent
         scroll.setAccessibilityIdentifier("commandPalette.list")
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(listScrolled(_:)), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView)
         addSubview(scroll)
         emptyLabel.font = Self.emptyFont
         emptyLabel.alignment = .center
@@ -85,13 +101,9 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
 
     var field: GoToField { shell.field }
 
-    /// Every row shown, in order.
-    var rows: [CommandPaletteRow] { sections.flatMap(\.rows) }
-
     /// The row selected, if any is shown.
     var selectedRow: CommandPaletteRow? {
-        let rows = rows
-        return rows.indices.contains(selectedIndex) ? rows[selectedIndex] : nil
+        rows.indices.contains(selectedIndex) ? rows[selectedIndex] : nil
     }
 
     // MARK: Typing
@@ -104,7 +116,6 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     func textChanged(_ value: String) {
         if field.stringValue != value { field.stringValue = value }
         showRows()
-        listContent.scroll(.zero)
     }
 
     @objc private func clearPressed(_ sender: Any?) {
@@ -186,10 +197,10 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     // MARK: Mouse
 
     func rowClicked(_ index: Int) {
-        guard rowViews.indices.contains(index) else { return }
+        guard rows.indices.contains(index) else { return }
         selectedIndex = index
         markSelection()
-        run(rowViews[index].row.entry)
+        run(rows[index].entry)
     }
 
     /// The pointer moved over row `index`, at `point` in the window: the row is selected, unless the keyboard chose
@@ -216,54 +227,146 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
         shell.applyTheme(theme)
         footer.applyTheme(theme)
         let secondary = NSColor(theme.palette.textSecondary)
-        for label in [hintLabel, countLabel, emptyLabel] + headingViews { label.textColor = secondary }
+        for label in [hintLabel, countLabel, emptyLabel] + headingViews + spareHeadings { label.textColor = secondary }
         helpLabel.textColor = NSColor(theme.palette.textPrimary)
-        for row in rowViews { row.applyTheme(theme) }
+        for row in rowViews + spareRows { row.applyTheme(theme) }
     }
 
     /// The sections for what is typed, drawn again.
     private func showRows() {
-        sections = CommandPalette.sections(entries, query: field.stringValue, recent: recent)
-        for view in rowViews { view.removeFromSuperview() }
-        for view in headingViews { view.removeFromSuperview() }
-        rowViews = []
-        headingViews = []
-        var index = 0
+        sections = CommandPalette.sections(entries, query: field.stringValue, recent: recent, titles: Self.titles)
+        rows = []
+        rowTops = []
+        headings = []
+        let headingHeight = CGFloat(DialogLayout.CommandPalette.headingHeight)
+        var y: CGFloat = 0
         for section in sections {
             if let title = section.title {
-                let heading = PlainLabel(labelWithString: title)
-                heading.font = Self.headingFont
-                heading.textColor = NSColor(theme.palette.textSecondary)
-                heading.setAccessibilityIdentifier("commandPalette.heading")
-                listContent.addSubview(heading)
-                headingViews.append(heading)
+                headings.append((title, y))
+                y += headingHeight
             }
             for row in section.rows {
-                let view = CommandPaletteRowView(index: index, row: row, theme: theme)
-                view.box = self
-                listContent.addSubview(view)
-                rowViews.append(view)
-                index += 1
+                rows.append(row)
+                rowTops.append(y)
+                y += rowHeight
             }
         }
         // The first row that can run: Return does something.
-        selectedIndex = rowViews.firstIndex { $0.row.entry.enabled } ?? 0
+        selectedIndex = rows.firstIndex { $0.entry.enabled } ?? 0
         keyboardChose = true
         pointerRest = nil
         let typed = !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
         shell.clearButton.isHidden = field.stringValue.isEmpty
         emptyLabel.stringValue = "No command matches \u{201C}\(field.stringValue)\u{201D}."
-        emptyLabel.isHidden = !rowViews.isEmpty
-        scroll.isHidden = rowViews.isEmpty
-        let count = rowViews.count
+        emptyLabel.isHidden = !rows.isEmpty
+        scroll.isHidden = rows.isEmpty
+        let count = rows.count
         countLabel.stringValue =
             typed
             ? "\(FormatLocale.count(count)) \(count == 1 ? "command" : "commands")"
             : "\(FormatLocale.count(entries.count)) commands"
+        // Every row view is given the row now in its place.
+        for view in rowViews { view.index = -1 }
+        // From the top, before the rows are given their views: filling them where the list was scrolled would be done
+        // twice.
+        listContent.frame.size.height = listHeight
+        listContent.scroll(.zero)
+        showRowsInView()
         markSelection()
         shell.needsLayout = true
         needsLayout = true
         superview?.needsLayout = true
+    }
+
+    @objc private func listScrolled(_ notification: Notification) {
+        showRowsInView()
+    }
+
+    /// How far past the top and the bottom of the list's view rows are given a view, so a scroll shows them drawn.
+    private var overscan: CGFloat { rowHeight * 6 }
+
+    /// Gives a view to each row and heading in view, or about to be, taking them from rows gone out of view, and
+    /// puts them in place.
+    private func showRowsInView() {
+        let visible = listContent.visibleRect
+        // Before the box is first laid out, the first page.
+        let top = visible.isEmpty ? 0 : visible.minY
+        let height = visible.isEmpty ? CGFloat(DialogLayout.CommandPalette.visibleRows) * rowHeight : visible.height
+        let from = top - overscan
+        let to = top + height + overscan
+        let width = listContent.bounds.width
+        // The rows that start before the bottom and end after the top.
+        let first = firstRow(endingAfter: from)
+        var shown: [Int] = []
+        var index = first
+        while index < rows.count, rowTops[index] < to {
+            shown.append(index)
+            index += 1
+        }
+        var kept: [Int: CommandPaletteRowView] = [:]
+        for view in rowViews {
+            if view.index >= 0, shown.contains(view.index), kept[view.index] == nil {
+                kept[view.index] = view
+            } else {
+                view.isHidden = true
+                spareRows.append(view)
+            }
+        }
+        rowViews = shown.map { index in
+            let view: CommandPaletteRowView
+            if let known = kept[index] {
+                view = known
+            } else if let spare = spareRows.popLast() {
+                view = spare
+                view.show(index: index, row: rows[index])
+                view.isHidden = false
+            } else {
+                view = CommandPaletteRowView(index: index, row: rows[index], theme: theme)
+                view.box = self
+                listContent.addSubview(view)
+            }
+            view.isSelected = index == selectedIndex
+            view.frame = NSRect(x: 0, y: rowTops[index], width: width, height: rowHeight)
+            return view
+        }
+        // The headings over the rows in view.
+        let headingHeight = CGFloat(DialogLayout.CommandPalette.headingHeight)
+        spareHeadings += headingViews
+        headingViews = []
+        let goTo = DialogLayout.GoTo.self
+        let inset = GoToRowView.cellInset
+        let padding = CGFloat(goTo.rowPaddingHorizontal)
+        let textHeight = GoToRowView.lineHeight(Self.headingFont)
+        for heading in headings where heading.top + headingHeight > from && heading.top < to {
+            let label: PlainLabel
+            if let spare = spareHeadings.popLast() {
+                label = spare
+            } else {
+                label = PlainLabel(labelWithString: "")
+                label.font = Self.headingFont
+                label.textColor = NSColor(theme.palette.textSecondary)
+                label.setAccessibilityIdentifier("commandPalette.heading")
+                listContent.addSubview(label)
+            }
+            label.stringValue = heading.title
+            label.isHidden = false
+            label.frame = NSRect(
+                x: padding - inset, y: heading.top + headingHeight - textHeight - 4,
+                width: max(0, width - 2 * padding) + 2 * inset, height: textHeight)
+            headingViews.append(label)
+        }
+        for label in spareHeadings { label.isHidden = true }
+    }
+
+    /// The first row whose bottom is below `y`.
+    private func firstRow(endingAfter y: CGFloat) -> Int {
+        var low = 0
+        var high = rows.count
+        while low < high {
+            let middle = (low + high) / 2
+            if rowTops[middle] + rowHeight <= y { low = middle + 1 } else { high = middle }
+        }
+        return low
     }
 
     private func markSelection() {
@@ -273,11 +376,13 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     }
 
     private func scrollSelectionIntoView() {
-        guard rowViews.indices.contains(selectedIndex) else { return }
-        var rect = rowViews[selectedIndex].frame
+        guard rowTops.indices.contains(selectedIndex) else { return }
+        var rect = NSRect(x: 0, y: rowTops[selectedIndex], width: listContent.bounds.width, height: rowHeight)
         // The first row of a section brings its heading along.
-        if let heading = headingViews.first(where: { abs($0.frame.maxY - rect.minY) < 1 }) {
-            rect = rect.union(heading.frame)
+        let headingHeight = CGFloat(DialogLayout.CommandPalette.headingHeight)
+        if headings.contains(where: { abs($0.top + headingHeight - rect.minY) < 1 }) {
+            rect.origin.y -= headingHeight
+            rect.size.height += headingHeight
         }
         listContent.scrollToVisible(rect)
     }
@@ -288,8 +393,7 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
 
     /// The list's height with every row and heading.
     private var listHeight: CGFloat {
-        CGFloat(rowViews.count) * rowHeight
-            + CGFloat(headingViews.count) * CGFloat(DialogLayout.CommandPalette.headingHeight)
+        CGFloat(rows.count) * rowHeight + CGFloat(headings.count) * CGFloat(DialogLayout.CommandPalette.headingHeight)
     }
 
     private var footerHeight: CGFloat {
@@ -316,7 +420,7 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
         let width = min(CGFloat(layout.width), max(0, size.width - CGFloat(goTo.viewportInset)))
         let maxHeight = max(0, size.height - CGFloat(goTo.heightInset))
         let list: CGFloat =
-            rowViews.isEmpty
+            rows.isEmpty
             ? CGFloat(layout.emptyTop + layout.emptyBottom) + emptyHeight(width: width)
             : min(listHeight, CGFloat(layout.visibleRows) * rowHeight)
         return NSSize(width: width, height: min(fixedHeight + list, maxHeight))
@@ -349,7 +453,7 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
             height: textHeight)
         let sectionX = CGFloat(goTo.sectionHorizontal)
         let listBottom = bounds.height - footerHeight - CGFloat(goTo.sectionBottom)
-        if rowViews.isEmpty {
+        if rows.isEmpty {
             let emptyInset = sectionX + CGFloat(goTo.emptyHorizontal)
             emptyLabel.frame = NSRect(
                 x: emptyInset, y: y + CGFloat(layout.emptyTop), width: max(0, width - 2 * emptyInset),
@@ -357,27 +461,8 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
             return
         }
         scroll.frame = NSRect(x: sectionX, y: y, width: max(0, width - 2 * sectionX), height: max(0, listBottom - y))
-        let contentWidth = scroll.contentSize.width
-        listContent.frame = NSRect(x: 0, y: 0, width: contentWidth, height: listHeight)
-        var rowY: CGFloat = 0
-        var headings = headingViews.makeIterator()
-        var rowIndex = 0
-        let headingHeight = CGFloat(layout.headingHeight)
-        let headingTextHeight = GoToRowView.lineHeight(Self.headingFont)
-        for section in sections {
-            if section.title != nil, let heading = headings.next() {
-                let padding = CGFloat(goTo.rowPaddingHorizontal)
-                heading.frame = NSRect(
-                    x: padding - inset, y: rowY + headingHeight - headingTextHeight - 4,
-                    width: max(0, contentWidth - 2 * padding) + 2 * inset, height: headingTextHeight)
-                rowY += headingHeight
-            }
-            for _ in section.rows {
-                rowViews[rowIndex].frame = NSRect(x: 0, y: rowY, width: contentWidth, height: rowHeight)
-                rowY += rowHeight
-                rowIndex += 1
-            }
-        }
+        listContent.frame = NSRect(x: 0, y: 0, width: scroll.contentSize.width, height: listHeight)
+        showRowsInView()
     }
 }
 
@@ -392,8 +477,9 @@ final class PaletteListView: NSView {
 /// that can't run now is dimmed.
 @MainActor
 final class CommandPaletteRowView: NSView, ThemeApplying {
-    let index: Int
-    let row: CommandPaletteRow
+    /// The row it shows, which changes as the list scrolls or what is typed changes; -1 while it waits for one.
+    var index: Int
+    private(set) var row: CommandPaletteRow
     let iconView = NSImageView()
     let titleLabel = NSTextField(labelWithString: "")
     let placeLabel = PlainLabel(labelWithString: "")
@@ -412,11 +498,8 @@ final class CommandPaletteRowView: NSView, ThemeApplying {
         self.row = row
         self.theme = theme
         super.init(frame: .zero)
-        let entry = row.entry
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(entry.title)
-        setAccessibilityEnabled(entry.enabled)
         setAccessibilityIdentifier("commandPalette.row")
         for label in [titleLabel, placeLabel, checkLabel, keysLabel] {
             label.isBordered = false
@@ -430,22 +513,41 @@ final class CommandPaletteRowView: NSView, ThemeApplying {
         titleLabel.setAccessibilityIdentifier("commandPalette.row.title")
         placeLabel.font = Self.detailFont
         placeLabel.lineBreakMode = .byTruncatingTail
-        placeLabel.stringValue = entry.place.map { $0.replacingOccurrences(of: " > ", with: " \u{203A} ") } ?? ""
         placeLabel.setAccessibilityIdentifier("commandPalette.row.place")
         checkLabel.font = Self.detailFont
         checkLabel.alignment = .center
-        checkLabel.stringValue = entry.checked ? "\u{2713}" : ""
         checkLabel.setAccessibilityIdentifier("commandPalette.row.check")
         keysLabel.font = Self.detailFont
         keysLabel.alignment = .right
-        keysLabel.stringValue = entry.keys.map { $0 == "esc" ? "Esc" : $0 }.joined()
         keysLabel.setAccessibilityIdentifier("commandPalette.row.keys")
         iconView.imageScaling = .scaleProportionallyDown
-        if let icon = entry.icon {
-            iconView.image = SymbolGlyph.image(icon.symbolName, pointSize: DesignTokens.typeScale.body)
-        }
         addSubview(iconView)
+        show(index: index, row: row)
+    }
+
+    /// Shows `row`, the list's row `index`.
+    func show(index: Int, row: CommandPaletteRow) {
+        self.index = index
+        self.row = row
+        let entry = row.entry
+        setAccessibilityLabel(entry.title)
+        setAccessibilityEnabled(entry.enabled)
+        placeLabel.stringValue = entry.place.map { $0.replacingOccurrences(of: " > ", with: " \u{203A} ") } ?? ""
+        checkLabel.stringValue = entry.checked ? "\u{2713}" : ""
+        keysLabel.stringValue = entry.keys.map { $0 == "esc" ? "Esc" : $0 }.joined()
+        iconView.image = entry.icon.map { Self.symbol($0.symbolName) }
         applyColors()
+        needsLayout = true
+    }
+
+    /// The commands' symbols, made once each.
+    private static var symbols: [String: NSImage] = [:]
+
+    private static func symbol(_ name: String) -> NSImage {
+        if let known = symbols[name] { return known }
+        let image = SymbolGlyph.image(name, pointSize: DesignTokens.typeScale.body)
+        symbols[name] = image
+        return image
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

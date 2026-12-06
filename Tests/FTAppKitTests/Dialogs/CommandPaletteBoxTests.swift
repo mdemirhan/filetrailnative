@@ -205,6 +205,45 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Only the rows that can be seen have a view, each showing its own row: opening the box with a view for every
+        // command, and making them all again at each keystroke, took a tenth of a second each time. Choosing the last
+        // command brings it into view, the views moved to the rows now there.
+        @Test func onlyTheRowsInViewHaveAView() async throws {
+            let (harness, tab, menu) = try await open()
+            defer { NSApp.mainMenu = nil }
+            let box = try openBox(tab, menu)
+            let limit = DialogLayout.CommandPalette.visibleRows * 2
+            func showsItsOwnRows() -> Bool {
+                box.rowViews.allSatisfy { !$0.isHidden && $0.row == box.rows[$0.index] }
+            }
+            #expect(box.rows.count > 100)
+            #expect(box.rowViews.count <= limit)
+            #expect(box.rowViews.first?.index == 0)
+            #expect(showsItsOwnRows())
+            box.moveSelection(box.rows.count)
+            let last = try #require(box.rowViews.first { $0.index == box.rows.count - 1 })
+            #expect(last.isSelected)
+            #expect(box.scroll.documentVisibleRect.contains(last.frame))
+            #expect(box.rowViews.count <= limit)
+            #expect(showsItsOwnRows())
+            #expect(box.rowViews.filter(\.isSelected).count == 1)
+            // Coming up onto the first row of a group brings the group's heading into view with it.
+            let groups = box.sections.dropLast()
+            let firstOfLast = groups.reduce(0) { $0 + $1.rows.count }
+            box.moveSelection(firstOfLast - box.selectedIndex)
+            let first = try #require(box.rowViews.first { $0.index == firstOfLast })
+            #expect(first.isSelected)
+            let headingTop = first.frame.minY - CGFloat(DialogLayout.CommandPalette.headingHeight)
+            #expect(box.scroll.documentVisibleRect.minY <= headingTop + 0.5)
+            #expect(box.scroll.documentVisibleRect.minY > headingTop - CGFloat(DesignTokens.controlHeights.large))
+            type("o", into: box)
+            #expect(box.rowViews.first?.index == 0)
+            #expect(box.rowViews.count <= limit)
+            #expect(showsItsOwnRows())
+            box.onClose()
+            await harness.close()
+        }
+
         // Close Window from the palette closes the window with every tab of it, as File ▸ Close Window does.
         @Test func closeWindowClosesEveryTabOfTheWindow() async throws {
             let (harness, tab, menu) = try await open()
