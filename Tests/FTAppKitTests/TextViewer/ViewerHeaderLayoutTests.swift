@@ -489,9 +489,13 @@ struct ViewerHeaderLayoutTests {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1400, height: ViewerHeaderView.height))
         var custom = picture()
         custom.settings.toolbarItems = [
-            .makeSelect, .swapCompare, .sync, .extendSelection, .rawPreview, .nextAfterTagKey,
+            .makeSelect, .swapCompare, .sync, .extendSelection, .rawPreview, .useSavedEdits, .autoAdjust,
+            .nextAfterTagKey,
         ]
         custom.tools[.viewerMakeSelect] = .init(enabled: false, on: false)
+        custom.tools[.viewerUseSavedEdits] = .init(enabled: true, on: true)
+        // Dimmed under Embedded JPEG Only, still ticked.
+        custom.tools[.viewerAutoAdjust] = .init(enabled: false, on: true)
         custom.tools[.viewerSyncPictures] = .init(enabled: true, on: true)
         header.update(custom)
         header.layoutSubtreeIfNeeded()
@@ -504,9 +508,11 @@ struct ViewerHeaderLayoutTests {
             }
         }
         #expect((view("item.makeSelect", in: header) as? NSButton)?.isEnabled == false)
+        let autoAdjust = view("item.autoAdjust", in: header) as? NSButton
+        #expect(autoAdjust?.isEnabled == false && autoAdjust?.state == .on)
         for id in [
             "item.swapCompare", "tool.sync", "item.extendSelection.left", "item.extendSelection.right",
-            "item.rawPreview",
+            "item.rawPreview", "item.useSavedEdits",
             "item.nextAfterTagKey",
         ] {
             (view(id, in: header) as? NSButton)?.performClick(nil)
@@ -514,10 +520,11 @@ struct ViewerHeaderLayoutTests {
         #expect(
             asked == [
                 "viewerSwapCompare", "viewerSyncPictures", "viewerExtendSelectionLeft", "viewerExtendSelectionRight",
-                "viewerRawPreview", "next true",
+                "viewerRawPreview", "viewerUseSavedEdits", "next true",
             ])
         // The viewer hasn't said it changed: the toggles show what they showed.
         #expect((view("item.rawPreview", in: header) as? NSButton)?.state == .off)
+        #expect((view("item.useSavedEdits", in: header) as? NSButton)?.state == .on)
         #expect((view("item.nextAfterTagKey", in: header) as? NSButton)?.state == .off)
         #expect((view("tool.sync", in: header) as? NSButton)?.state == .on)
 
@@ -557,7 +564,8 @@ struct ViewerHeaderLayoutTests {
             menu.items.map(\.title)
                 == withoutLiveTextWhereUnsupported([
                     "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Scores",
-                    "Info over Picture", "Navigator", "Embedded JPEG", "Pointer Tools", "Zoom Tool", "Select Area",
+                    "Info over Picture", "Navigator", "Embedded JPEG", "Use Saved Edits", "Auto-Adjust",
+                    "Pointer Tools", "Zoom Tool", "Select Area",
                     "Live Text", "Compare, Sync and Selection", "Compare",
                     "Make Select",
                     "Swap Select and Candidate",

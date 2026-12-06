@@ -40,7 +40,10 @@ import Testing
         #expect(
             listed(.picture)["Picture Tools"] == [
                 .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
+                .useSavedEdits, .autoAdjust,
             ] && listed(.picture)["Text"] == nil)
+        // The RAW switches are Show in Toolbar's to tick: not on the default bar.
+        #expect(ViewerToolbarItem.defaults.isDisjoint(with: [.useSavedEdits, .autoAdjust]))
         #expect(ViewerToolbarSection.sections(for: .text).map(\.title) == ["Text", "Every File"])
         #expect(listed(.text)["Text"] == [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor])
         #expect(listed(.pdf)["Text"] == [.find] && listed(.pdf)["Zoom and Turn"] == [.zoom])

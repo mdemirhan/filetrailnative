@@ -15,8 +15,9 @@ public enum ViewerFileKind: Sendable, Equatable, CaseIterable {
 /// A button, or a pair of them, that the viewer's bar shows where it applies and Show in Toolbar has it ticked. The
 /// case order is the bar's order from left to right, and Show in Toolbar's within each section.
 public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable {
-    // The picture's tools.
-    case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, navigator, rawPreview
+    // The picture's tools, then how the pane's RAWs are rendered.
+    case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, navigator, rawPreview, useSavedEdits,
+        autoAdjust
     // The pointer tools, one at a time.
     case zoomTool, selectArea, liveText
     // Text's.
@@ -40,6 +41,8 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .liveText: "Live Text"
         case .navigator: "Navigator"
         case .rawPreview: "Embedded JPEG"
+        case .useSavedEdits: "Use Saved Edits"
+        case .autoAdjust: "Auto-Adjust"
         case .find: "Find"
         case .wrapLines: "Wrap Lines"
         case .lineNumbers: "Line Numbers"
@@ -63,7 +66,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     public var kinds: Set<ViewerFileKind> {
         switch self {
         case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .zoomTool, .selectArea,
-            .liveText, .navigator, .rawPreview, .compare, .makeSelect, .swapCompare, .sync,
+            .liveText, .navigator, .rawPreview, .useSavedEdits, .autoAdjust, .compare, .makeSelect, .swapCompare, .sync,
             .extendSelection, .faces, .focusZoom, .rotate:
             [.picture]
         case .wrapLines, .lineNumbers, .textSize: [.text]
@@ -96,7 +99,10 @@ public struct ViewerToolbarSection: Sendable, Equatable {
     public static let all: [ViewerToolbarSection] = [
         ViewerToolbarSection(
             title: "Picture Tools",
-            items: [.histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview]),
+            items: [
+                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
+                .useSavedEdits, .autoAdjust,
+            ]),
         ViewerToolbarSection(title: "Pointer Tools", items: [.zoomTool, .selectArea, .liveText]),
         ViewerToolbarSection(
             title: "Compare, Sync and Selection", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSelection]),

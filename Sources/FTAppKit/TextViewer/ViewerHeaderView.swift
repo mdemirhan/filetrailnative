@@ -249,8 +249,8 @@ final class ViewerHeaderView: NSView {
         case .faces: [facesButton]
         case .zoom: zoomGroup
         case .rotate: rotateGroup
-        case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
-            .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom:
+        case .navigator, .rawPreview, .useSavedEdits, .autoAdjust, .find, .wrapLines, .lineNumbers, .textSize,
+            .openInEditor, .makeSelect, .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom:
             itemButtons[item] ?? []
         }
     }
@@ -262,7 +262,9 @@ final class ViewerHeaderView: NSView {
     /// clusters. The menus are one of their own.
     private func cluster(_ item: ViewerToolbarItem) -> Int {
         switch item {
-        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview: 0
+        case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
+            .useSavedEdits, .autoAdjust:
+            0
         // One control of their own, as one turning the others off.
         case .zoomTool, .selectArea, .liveText: 5
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
@@ -418,6 +420,16 @@ final class ViewerHeaderView: NSView {
                     .rawPreview, symbol: "arrow.triangle.2.circlepath.camera", tip: label(.viewerRawPreview),
                     toggles: true, press: command(.viewerRawPreview))
             ],
+            .useSavedEdits: [
+                button(
+                    .useSavedEdits, symbol: "slider.horizontal.3", tip: label(.viewerUseSavedEdits), toggles: true,
+                    press: command(.viewerUseSavedEdits))
+            ],
+            .autoAdjust: [
+                button(
+                    .autoAdjust, symbol: "wand.and.stars", tip: label(.viewerAutoAdjust), toggles: true,
+                    press: command(.viewerAutoAdjust))
+            ],
             .find: [button(.find, symbol: "magnifyingglass", tip: "Find") { [weak self] _ in self?.onAction(.find) }],
             .wrapLines: [
                 button(.wrapLines, symbol: "arrow.turn.down.left", tip: "Wrap Lines", toggles: true) { [weak self] _ in
@@ -488,6 +500,8 @@ final class ViewerHeaderView: NSView {
         return switch item {
         case .navigator: state.tools[.viewerNavigator]?.on ?? false
         case .rawPreview: state.tools[.viewerRawPreview]?.on ?? false
+        case .useSavedEdits: state.tools[.viewerUseSavedEdits]?.on ?? false
+        case .autoAdjust: state.tools[.viewerAutoAdjust]?.on ?? false
         case .wrapLines: state.settings.wrapLines
         case .lineNumbers: state.settings.lineNumbers
         case .nextAfterTagKey: state.showsNextAfterTagKey
@@ -509,6 +523,8 @@ final class ViewerHeaderView: NSView {
         case .zoomTool: state.pictureBar != nil
         case .exposureWarnings, .focusPeaking, .focusPoint, .scores, .rawPreview, .compare:
             state.pictureBar != nil
+        // The pane's, over every picture shown; dimmed where their menu items are.
+        case .useSavedEdits, .autoAdjust: state.pictureBar != nil
         // Several shown too.
         case .faces, .focusZoom, .navigator, .rotate, .extendSelection: state.pictureMenu
         // With two pictures or more shown together, Compare's or several selected.
@@ -535,9 +551,12 @@ final class ViewerHeaderView: NSView {
         show(
             .navigator, enabled: tool(.viewerNavigator).enabled, on: tool(.viewerNavigator).on,
             key: next.keys.tools[.viewerNavigator])
-        show(
-            .rawPreview, enabled: tool(.viewerRawPreview).enabled, on: tool(.viewerRawPreview).on,
-            key: next.keys.tools[.viewerRawPreview])
+        for (item, id) in [
+            (ViewerToolbarItem.rawPreview, ShortcutCommandID.viewerRawPreview), (.useSavedEdits, .viewerUseSavedEdits),
+            (.autoAdjust, .viewerAutoAdjust),
+        ] {
+            show(item, enabled: tool(id).enabled, on: tool(id).on, key: next.keys.tools[id])
+        }
         show(.find, key: "⌘F")
         show(.wrapLines, on: next.settings.wrapLines, key: nil)
         show(.lineNumbers, on: next.settings.lineNumbers, key: nil)
@@ -1025,8 +1044,8 @@ final class ViewerHeaderView: NSView {
         // badge, Find, the picture's tools (the focus point first, Select Area and Live Text among them), Sync Pictures, the filmstrip, Compare, the file's tags with its stars, the place among the folder's
         // files and its steps.
         let leftOut: [[NSView]] = [
-            controls(.focusPeaking), controls(.zoomTool), controls(.navigator), controls(.rawPreview),
-            controls(.scores),
+            controls(.focusPeaking), controls(.zoomTool), controls(.navigator), controls(.autoAdjust),
+            controls(.useSavedEdits), controls(.rawPreview), controls(.scores),
             controls(.focusZoom), controls(.makeSelect),
             controls(.swapCompare), controls(.extendSelection), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
