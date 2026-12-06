@@ -1345,6 +1345,12 @@ final class ViewerPictures {
         // alone, so taking a picture out never also leads with the one that slides into its place.
         listenForClicks(on: panel)
         panel.overlay.pointer = { [weak self] in self?.pointer() }
+        // The picture's open hand leaves out the ✕, whose press takes the picture out: the arrow shows there.
+        slot.imageView.pointerHole = { [weak panel] in
+            guard let panel, let frame = panel.overlay.takeOutFrame else { return nil }
+            return panel.imageView.convert(frame, from: panel.overlay)
+        }
+        panel.overlay.onTakeOutPlaceChange = { [weak panel] in panel?.imageView.pointerHoleChanged() }
         return slot
     }
 

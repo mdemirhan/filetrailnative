@@ -72,3 +72,21 @@ public enum PictureDecodeSize {
         return max(1, Int((max(size.width, size.height) * scale).rounded()))
     }
 }
+
+/// Places on screen for a pointer: a box with a hole in it, as the boxes that cover the rest.
+public enum PointerRects {
+    /// `rect` without `hole`, as up to four boxes: the band above the hole, the one below, and the two beside it
+    /// between them; `rect` whole where the hole misses it, nothing where it covers it.
+    public static func rects(_ rect: CGRect, without hole: CGRect?) -> [CGRect] {
+        guard let hole, !rect.isEmpty else { return rect.isEmpty ? [] : [rect] }
+        let cut = rect.intersection(hole)
+        guard !cut.isNull, !cut.isEmpty else { return [rect] }
+        let bands = [
+            CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: cut.minY - rect.minY),
+            CGRect(x: rect.minX, y: cut.maxY, width: rect.width, height: rect.maxY - cut.maxY),
+            CGRect(x: rect.minX, y: cut.minY, width: cut.minX - rect.minX, height: cut.height),
+            CGRect(x: cut.maxX, y: cut.minY, width: rect.maxX - cut.maxX, height: cut.height),
+        ]
+        return bands.filter { $0.width > 0 && $0.height > 0 }
+    }
+}

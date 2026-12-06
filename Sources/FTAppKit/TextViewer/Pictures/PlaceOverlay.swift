@@ -148,6 +148,20 @@ final class PlaceOverlay: NSView {
         takesClick(at: convert(point, from: superview), inWindow: false) ? takeOut : nil
     }
 
+    /// Where the ✕ is while it shows, in this view; nil while it doesn't.
+    var takeOutFrame: NSRect? { takeOut.isHidden || isHiddenOrHasHiddenAncestor ? nil : takeOut.frame }
+    /// The ✕ came, went or moved: the picture's pointer leaves it out (`ViewerImageView.pointerHole`).
+    var onTakeOutPlaceChange: () -> Void = {}
+    private var takeOutPlace: NSRect?
+
+    /// Tells of the ✕'s place where it changed.
+    private func takeOutPlaceMayHaveChanged() {
+        let place = takeOutFrame
+        guard place != takeOutPlace else { return }
+        takeOutPlace = place
+        onTakeOutPlaceChange()
+    }
+
     /// Whether a click at `point` (in the window, or with `inWindow` false in this view) is the ✕'s, shown there.
     func takesClick(at point: NSPoint, inWindow: Bool = true) -> Bool {
         guard !takeOut.isHidden, !isHiddenOrHasHiddenAncestor else { return false }
@@ -172,6 +186,7 @@ final class PlaceOverlay: NSView {
         ring.isHidden = !look.isLead
         ring.layer?.borderColor = look.accent.cgColor
         takeOut.isHidden = !look.isLead && !isPointedAt
+        takeOutPlaceMayHaveChanged()
         // ⌫ takes out the lead only.
         takeOut.toolTip = look.isLead ? "Take Out of Selection (⌫)" : "Take Out of Selection"
         // Every place shows its tags: a tag key tags every item selected.
@@ -259,6 +274,7 @@ final class PlaceOverlay: NSView {
         let button: CGFloat = 22
         takeOut.frame = NSRect(
             x: shown.maxX - inset - button + 2, y: shown.minY + inset - 2, width: button, height: button)
+        takeOutPlaceMayHaveChanged()
         let width = tags.colors.isEmpty ? 0 : tags.dotsWidth
         tags.frame = NSRect(
             x: takeOut.frame.minX - 6 - width, y: takeOut.frame.midY - TagDotsView.diameter / 2, width: width,

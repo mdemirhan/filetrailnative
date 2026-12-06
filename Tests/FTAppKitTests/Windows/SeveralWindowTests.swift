@@ -103,6 +103,23 @@ extension ExplorerWindowlessTests {
         // Space on several selected shows them together, every kind: pictures drawn, a text as its preview, a folder
         // as its icon at most 128 points on its row's line; the lead ringed, the bar naming it and its place among
         // them; nothing of a file read under them.
+        // The open hand over a picture among several leaves out its ✕, whose press takes the picture out: the lead's,
+        // which always shows, is a hole in the hand; one that doesn't show, none.
+        @Test func theHandLeavesOutTheTakeOutButton() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, paths) = try await folder(harness, count: 3)
+            let viewer = try await show(paths, in: tab)
+            let pictures = viewer.pictures.severalPictures
+            let lead = try #require(pictures.first { $0.path == paths[0] })
+            let other = try #require(pictures.first { $0.path == paths[1] })
+            let hole = try #require(lead.imageView.pointerHole())
+            let button = try #require(lead.panel.overlay.takeOutFrame)
+            #expect(hole == lead.imageView.convert(button, from: lead.panel.overlay))
+            #expect(lead.imageView.cursor === NSCursor.openHand)
+            #expect(other.panel.overlay.takeOutFrame == nil && other.imageView.pointerHole() == nil)
+        }
+
         @Test func spaceShowsEverythingSelectedTogether() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

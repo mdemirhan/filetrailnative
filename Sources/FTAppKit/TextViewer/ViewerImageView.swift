@@ -119,6 +119,10 @@ final class ViewerImageView: NSScrollView {
         canvas.pasteboard = { [weak self] in self?.pasteboard ?? .general }
         canvas.onClick = { [weak self] point, press in self?.clicked(at: point, press) }
         canvas.cursor = { [weak self] in self?.cursor }
+        canvas.cursorHole = { [weak self] in
+            guard let self, let hole = self.pointerHole() else { return nil }
+            return self.canvas.convert(hole, from: self)
+        }
         canvas.onDrag = { [weak self] delta, inverts in
             guard let self else { return }
             self.byUser(inverts: inverts) { self.drag(by: delta) }
@@ -464,6 +468,15 @@ final class ViewerImageView: NSScrollView {
         if pointerTool == .zoom { return clickZoomsOut ? .zoomOut : .zoomIn }
         if pointerTool == .selectArea { return nil }
         return .openHand
+    }
+
+    /// A part of this view where a control drawn over the picture takes the press (the ✕ of a picture among several):
+    /// the picture's pointer leaves it out, so the control's own shows there; nil with none.
+    var pointerHole: () -> NSRect? = { nil }
+
+    /// The control over the picture came, went or moved: the picture's pointer is placed again around it.
+    func pointerHoleChanged() {
+        canvas.window?.invalidateCursorRects(for: canvas)
     }
 
     /// What the Zoom tool's pointer showed when its place was last set: told again only when that changes, not at every
@@ -878,6 +891,8 @@ private final class PictureCanvas: NSView {
     var onClick: (NSPoint, Press) -> Void = { _, _ in }
     /// The pointer over the picture; nil for the arrow.
     var cursor: () -> NSCursor? = { nil }
+    /// A part of the picture, in its points, where the pointer is a control's over it, not the picture's.
+    var cursorHole: () -> NSRect? = { nil }
     /// A drag moved the picture by a distance; true with ⌥ held as it was pressed.
     var onDrag: (NSSize, Bool) -> Void = { _, _ in }
     var canDrag: () -> Bool = { false }
@@ -1129,7 +1144,8 @@ private final class PictureCanvas: NSView {
     }
 
     override func resetCursorRects() {
-        if let cursor = cursor() { addCursorRect(visibleRect, cursor: cursor) }
+        guard let cursor = cursor() else { return }
+        for rect in PointerRects.rects(visibleRect, without: cursorHole()) { addCursorRect(rect, cursor: cursor) }
     }
 
     /// Copy: the area drawn on the picture where there is one, the text selected in it where there is some, else the

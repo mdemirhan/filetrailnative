@@ -37,7 +37,7 @@ Planned 2026-12-06 with the owner; nothing is built yet.
 
 | Tool | Pointer | Click | Drag | Press held | Double-click |
 |---|---|---|---|---|---|
-| None | Arrow; open hand over a picture larger than the pane | Gives the picture the keyboard; among several or in Compare, makes the picture the lead; nothing more | Moves a picture larger than the pane | Zooms while held, on a picture fitted | Zooms |
+| None | Arrow; open hand over a picture larger than the pane (the open hand over every picture since 2026-12-06, below) | Gives the picture the keyboard; among several or in Compare, makes the picture the lead; nothing more | Moves a picture larger than the pane | Zooms while held, on a picture fitted | Zooms |
 | Zoom | Zoom in, or zoom out where a click would fit | Zooms as Z | Moves a picture larger than the pane | Zooms while held | Zooms |
 | Live Text | I-beam over text; elsewhere as None | Over text: selects or acts (a date, a link). Elsewhere: clears the selection, nothing more | Over text: selects. Elsewhere: moves the picture | Elsewhere: zooms while held | On a word: selects it. Elsewhere: zooms |
 | Select Area | Crosshair; open hand inside the area; the resize cursors on its handles | Outside the area: clears it | Draws an area; inside one moves it; on a handle resizes it | Nothing: a press is the start of an area | Zooms |
@@ -234,3 +234,5 @@ Reviewed by Opus and Fable, no fault blocking. Fixed: an area already filling th
 ### The open hand over pictures (2026-12-06)
 
 The owner: with no tool, the arrow over a picture said nothing of what a press does. The pointer over a picture is now the open hand whenever no tool claims it, fitted or zoomed, as Capture One shows it; the magnifier stays the Zoom tool's. Other kinds of file keep their views' own pointers, which already say what a press does (the I-beam over text, PDFKit's and Quick Look's own, the player's).
+
+Reviewed by Opus and Fable, no fault blocking. Fixed: the ✕ of a picture among several, inside the picture's corner, would have shown the hand over a control that takes the picture out, as AppKit doesn't clip a view's pointer places under the views over it; the picture's hand now leaves the ✕ out (`PointerRects`), set again as the ✕ comes, goes or moves. Left for the owner to see in the app, as no check here shows the pointer: Live Text's I-beam over text on a fitted picture, which VisionKit sets itself over the picture's hand (the two met before only on a picture zoomed past the pane).
