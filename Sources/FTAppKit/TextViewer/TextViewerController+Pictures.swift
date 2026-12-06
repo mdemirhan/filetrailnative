@@ -44,7 +44,7 @@ extension TextViewerController {
     }
 
     /// Runs a picture tool's command: Z, ⇧Z, ⇧A, J, H, E, ⌃P, A, Q, I, M, T, C, L, R and ⇧R, ⇧→ and ⇧←, the Zoom
-    /// tool, the navigator, the filmstrip and Copy Text in Picture. False when it doesn't apply now, for the key to beep.
+    /// tool, the navigator and the filmstrip. False when it doesn't apply now, for the key to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
@@ -78,6 +78,16 @@ extension TextViewerController {
         }
         refreshChrome()
         return true
+    }
+
+    /// The pane's pointer tool becomes `tool`, as its button, item or key chooses it: kept as the pane's, and the app's.
+    func choosePointerTool(_ tool: PointerTool) {
+        guard settings.pictureTools.pointer != tool else { return }
+        var next = settings
+        next.pictureTools.pointer = tool
+        settings = next
+        onSettingsChange(next)
+        refreshChrome()
     }
 
     // MARK: Compare

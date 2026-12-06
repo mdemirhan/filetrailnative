@@ -1355,12 +1355,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Duplicate's toast. An item that is on keeps its own key.
     func keyOfDimmedItem(_ event: NSEvent) -> Bool {
         guard !isTextFieldEditing, !isDialogOpen,
-            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let id = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
+            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
+        else { return false }
+        if selectAllKeyWithNothingToSelect(pressed, event) { return true }
+        guard let id = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
             id != .openSelectedItem, let command = AppCommand(rawValue: id.rawValue), !canPerform(command),
             ShortcutPolicy.canHandle(command, shortcutContext)
         else { return false }
         if WriteStartingShortcuts.runs(id.rawValue, isRepeat: event.isARepeat) { perform(command) }
+        return true
+    }
+
+    /// Select All's key (⌘A, fixed, so not among the keys resolved above) where the Viewer view has nothing to select
+    /// and its item is dimmed: the window takes it, and Select All says so with a beep (`selectAllInViewer`), once for
+    /// a key held down. Anywhere else its item, dimmed or not, has it, and so does another window with the keyboard
+    /// (Settings' field), should the key be offered here after it.
+    private func selectAllKeyWithNothingToSelect(_ pressed: String, _ event: NSEvent) -> Bool {
+        guard ShortcutCommands.definition(.selectAll).defaults.contains(pressed),
+            NSApp.keyWindow.map({ $0 === window }) ?? true,
+            focusedPane == .content, viewerSelectAll(in: activePane) == ViewerSelectAll.nothing
+        else { return false }
+        if !event.isARepeat { selectAllInViewer(of: activePane) }
         return true
     }
 
@@ -2354,14 +2369,14 @@ extension MainWindowController: ExplorerWindowHandle {
     ])
 
     private func performCommand(_ command: AppCommand) {
-        // Select All while the keyboard is in a PDF, a picture, Quick Look's preview or text being read acts there, and
-        // Copy but over a picture and text with nothing selected: the list's selection isn't what is in front. Over a
-        // picture Copy copies the file shown, as Cut does.
-        if command == .editCopy || command == .editSelectAll,
+        // Copy while the keyboard is in a PDF, a picture, Quick Look's preview or text being read acts there, but over
+        // a picture and text with nothing selected: the list's selection isn't what is in front. Over a picture Copy
+        // copies the file shown, as Cut does. Select All in the Viewer view is decided below (`selectAllInViewer`).
+        if command == .editCopy,
             let viewer = panes.first(where: {
                 $0.viewer?.keyboardInPages == true || $0.viewer?.keyboardInReadText == true
             })?.viewer,
-            command == .editSelectAll ? viewer.selectsAllItsOwn : viewer.copiesWhatIsSelected
+            viewer.copiesWhatIsSelected
         {
             if !viewer.performEdit(command) { NSSound.beep() }
             return
@@ -2584,9 +2599,12 @@ extension MainWindowController: ExplorerWindowHandle {
         case .focusFileSearch: if !findInViewer() { focusFileSearch() }
         case .quickLookSelection: quickLookSelection()
         case .editSelectAll:
-            // Every entry while the file list has the keyboard, sent to the pane and not up a
-            // responder chain that needs the window to be key; any other view does its own Select All.
+            // The Viewer view's: what is in front, inside the one item shown or every item. Every entry while the
+            // file list has the keyboard, sent to the pane and not up a responder chain that needs the window to be
+            // key; any other view does its own Select All.
             if focusedPane == .content, viewerInView != nil {
+                // A key held down selects once: the same again would only redo the work, or beep at each repeat.
+                guard !Self.isKeyRepeat(currentEvent()) else { return }
                 selectAllInViewer(of: activePane)
             } else if focusedPane == .content {
                 content.selectAllEntries()
@@ -2784,6 +2802,9 @@ extension MainWindowController: ExplorerWindowContext {
         context.fileZoom = Set(
             (commandViewer?.zoomSteps ?? []).compactMap { AppCommand(rawValue: $0.command.rawValue) })
         context.filePageCount = commandViewer?.pageCount ?? 0
+        if focusedPane == .content, let selectAll = viewerSelectAll(in: activePane) {
+            context.viewerSelectsAll = selectAll != .nothing
+        }
         return context
     }
 

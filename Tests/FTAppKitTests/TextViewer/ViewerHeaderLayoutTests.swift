@@ -345,9 +345,9 @@ struct ViewerHeaderLayoutTests {
         return picture
     }
 
-    /// `titles`, without Live Text's where this Mac reads no text in pictures, as its menus leave them out.
+    /// `titles`, without Live Text where this Mac reads no text in pictures, as its menus leave it out.
     private func withoutLiveTextWhereUnsupported(_ titles: [String]) -> [String] {
-        PictureTextReader.isSupported ? titles : titles.filter { $0 != "Live Text" && $0 != "Copy Text in Picture" }
+        PictureTextReader.isSupported ? titles : titles.filter { $0 != "Live Text" }
     }
 
     private func view(_ id: String, in header: ViewerHeaderView) -> NSView? {
@@ -556,7 +556,7 @@ struct ViewerHeaderLayoutTests {
                 == withoutLiveTextWhereUnsupported([
                     "Picture Tools", "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Scores",
                     "Info over Picture", "Navigator", "Embedded JPEG", "Pointer Tools", "Zoom Tool", "Select Area",
-                    "Live Text", "Copy Text in Picture", "Compare, Sync and Selection", "Compare",
+                    "Live Text", "Compare, Sync and Selection", "Compare",
                     "Make Select",
                     "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces and Subjects",

@@ -357,7 +357,11 @@
             "description": "Delete the items selected in the Trash for good, asking first"
           },
           {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"},
-          {"group": "files", "shortcut": "Cmd+A", "description": "Select everything in the list"},
+          {
+            "group": "files",
+            "shortcut": "Cmd+A",
+            "description": "Select everything in the list; in the Viewer, what is in front"
+          },
           {"group": "files", "shortcut": "Cmd+Option+A", "description": "Select nothing in the list"},
           {"group": "files", "shortcut": "Cmd+Option+C", "description": "Copy the selected items’ paths as text"},
           {
@@ -1274,7 +1278,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -1813,7 +1822,11 @@
             "description": "Delete the items selected in the Trash for good, asking first"
           },
           {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"},
-          {"group": "files", "shortcut": "Cmd+A", "description": "Select everything in the list"},
+          {
+            "group": "files",
+            "shortcut": "Cmd+A",
+            "description": "Select everything in the list; in the Viewer, what is in front"
+          },
           {"group": "files", "shortcut": "Cmd+Option+A", "description": "Select nothing in the list"},
           {"group": "files", "shortcut": "Cmd+Option+C", "description": "Copy the selected items’ paths as text"},
           {
@@ -2711,7 +2724,11 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"]]},
+            {
+              "shortcuts": [],
+              "topic": "photos",
+              "rows": [["Checking", "Pointer tools"], ["Checking", "Live Text"], ["Comparing", "Compare"]]
+            },
             {
               "shortcuts": [],
               "topic": "reading",
@@ -3709,7 +3726,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -4755,7 +4777,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -5763,7 +5790,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -6788,7 +6820,11 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"]]},
+            {
+              "shortcuts": [],
+              "topic": "photos",
+              "rows": [["Checking", "Pointer tools"], ["Checking", "Live Text"], ["Comparing", "Compare"]]
+            },
             {
               "shortcuts": [],
               "topic": "reading",
@@ -7780,7 +7816,11 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"]]},
+            {
+              "shortcuts": [],
+              "topic": "photos",
+              "rows": [["Checking", "Pointer tools"], ["Checking", "Live Text"], ["Comparing", "Compare"]]
+            },
             {
               "shortcuts": [],
               "topic": "reading",
@@ -8806,7 +8846,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -9854,7 +9899,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -10863,7 +10913,16 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]},
+            {
+              "shortcuts": [],
+              "topic": "photos",
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
+            },
             {
               "shortcuts": [],
               "topic": "reading",
@@ -11923,7 +11982,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -12985,7 +13049,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -14025,7 +14094,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -15065,7 +15139,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -16074,7 +16153,12 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
             },
             {
               "shortcuts": [],
@@ -17176,7 +17260,16 @@
                 ["Look", "Full screen"]
               ]
             },
-            {"shortcuts": [], "topic": "photos", "rows": [["Comparing", "Compare"], ["Culling", "Rejects"]]},
+            {
+              "shortcuts": [],
+              "topic": "photos",
+              "rows": [
+                ["Checking", "Pointer tools"],
+                ["Checking", "Live Text"],
+                ["Comparing", "Compare"],
+                ["Culling", "Rejects"]
+              ]
+            },
             {
               "shortcuts": [],
               "topic": "reading",

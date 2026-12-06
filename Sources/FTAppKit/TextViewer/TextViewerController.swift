@@ -590,13 +590,90 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return responder.isDescendant(of: quickLook)
     }
 
-    /// Whether Select All selects in the file shown rather than the folder's items: the keyboard in text, a PDF or Quick
-    /// Look's preview, which select their own text. Over a picture, a movie or a card it selects the folder's files.
-    var selectsAllItsOwn: Bool {
-        guard let responder = view.window?.firstResponder as? NSView else { return false }
-        if keyboardInReadText { return true }
-        let parts: [NSView?] = [pdfViewIfMade, quickLook]
-        return parts.contains { $0.map(responder.isDescendant(of:)) == true }
+    /// What the large area shows, for Select All (`ViewerSelectAll`), `selected` items being selected: one alone, what
+    /// it is; two or more together, Compare's two among them; or none.
+    func selectAllShown(selected: Int) -> ViewerSelectAll.Shown {
+        guard selected > 0 else { return .none }
+        if selected > 1 || pictures.showsSeveral || pictures.isComparing { return .several }
+        switch shownBody {
+        case .text: return .one(Self.hasText(textView) ? .text : .other)
+        case .preview: return .one(Self.hasText(previewView) ? .text : .other)
+        case .pdf: return .one(pdfViewIfMade?.document != nil ? .text : .other)
+        case .quickLook: return .one(quickLookHasText ? .text : .other)
+        case .image: return .one(.picture(pictures.selectAllPicture))
+        case .media, .message, .card: return .one(.other)
+        }
+    }
+
+    /// Whether `text` has any: an empty file has nothing to select.
+    private static func hasText(_ text: NSTextView) -> Bool { (text.textStorage?.length ?? 0) > 0 }
+
+    /// Whether Quick Look shows the file as a document whose text can be selected, which Select All reaches: a page (a
+    /// Word document, a spreadsheet, HTML), loaded; not pictures (Keynote, Pages and Numbers documents, slides), a font,
+    /// nor RTF and OpenDocument text, which it shows as text that can't be selected (Find finds in it all the same).
+    private var quickLookHasText: Bool {
+        guard !showsPictures else { return false }
+        if quickLook.webView != nil { return true }
+        return quickLook.textView.map { $0.isSelectable && Self.hasText($0) } ?? false
+    }
+
+    /// Select All inside the file shown, as `target` says; `.items` is the window's to select. The keyboard goes to
+    /// what shows first, where it isn't there already, so Copy then copies what was selected. False where nothing was
+    /// selected, for the key to beep.
+    func selectAllInShown(_ target: ViewerSelectAll) -> Bool {
+        switch target {
+        case .items, .nothing:
+            return false
+        case .text:
+            giveKeyboardToShown()
+            return performEdit(.editSelectAll) && selectsSomeText
+        case .pictureText:
+            giveKeyboardToShown()
+            return pictures.selectAllPictureText()
+        case .pictureArea(let choosesTool):
+            if choosesTool { choosePointerTool(.selectArea) }
+            giveKeyboardToShown()
+            return pictures.selectWholePicture()
+        }
+    }
+
+    /// Whether Select All of the file's own selected some of it: a PDF with no text in it (a scan) selects none, as
+    /// text with none does. Quick Look's text is asked as the viewer's is; its page selects in a process of its own,
+    /// which can't be asked at once, and has text (`quickLookHasText`).
+    private var selectsSomeText: Bool {
+        switch shownBody {
+        case .text: textView.selectedRange().length > 0
+        case .preview: previewView.selectedRange().length > 0
+        case .pdf: pdfViewIfMade?.currentSelection?.string?.isEmpty == false
+        case .quickLook: quickLook.webView != nil || (quickLook.textView?.selectedRange().length ?? 0) > 0
+        case .image, .media, .message, .card: false
+        }
+    }
+
+    /// The view the file shown is in: its text, its Preview, the PDF, the view of Quick Look's document that takes the
+    /// keyboard (inside its preview, where the keyboard on the preview itself would reach no text), or the pictures;
+    /// nil for anything else.
+    private var shownBodyView: NSView? {
+        switch shownBody {
+        case .text: textView
+        case .preview: previewView
+        case .pdf: pdfViewIfMade
+        case .quickLook: quickLook.keyboardView
+        case .image: pictures.stage
+        case .media, .message, .card: nil
+        }
+    }
+
+    /// The keyboard to the file shown, where it isn't in it already: in Live Text's selection, Quick Look's document or
+    /// the PDF it stays where it is.
+    private func giveKeyboardToShown() {
+        guard let window = view.window else { return }
+        if let body = shownBodyView, let responder = window.firstResponder as? NSView,
+            responder === body || responder.isDescendant(of: body)
+        {
+            return
+        }
+        window.makeFirstResponder(keyboardView)
     }
 
     /// Whether the keyboard is in the text a press selected in the picture (Live Text).
@@ -893,9 +970,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Copy and Select All
 
-    /// Edit ▸ Copy and Select All while the keyboard is in a PDF, a picture or Quick Look's preview: the text or the
-    /// picture selected there, never the file, which isn't what is in front. Up the responders as far as the viewer,
-    /// not to the window, whose Copy copies files. False when nothing there does it.
+    /// Edit ▸ Copy and Select All while the keyboard is in text being read, a PDF, a picture or Quick Look's preview:
+    /// the text or the picture selected there, never the file, which isn't what is in front. Up the responders as far
+    /// as the viewer, not to the window, whose Copy copies files. False when nothing there does it.
     func performEdit(_ command: AppCommand) -> Bool {
         let selector: Selector
         switch command {
@@ -1897,7 +1974,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerZoomTool,
-        .viewerSelectArea, .viewerLiveText, .viewerCopyPictureText, .viewerNavigator, .viewerCompare, .viewerMakeSelect,
+        .viewerSelectArea, .viewerLiveText, .viewerNavigator, .viewerCompare, .viewerMakeSelect,
         .viewerSwapCompare,
         .viewerSyncPictures, .viewerExtendSelectionRight, .viewerExtendSelectionLeft, .viewerFilmstrip,
         .viewerRotateRight,

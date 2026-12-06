@@ -573,7 +573,7 @@ struct ShortcutsTests {
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerFocusPeaking, ["Ctrl+P"]),
             (.viewerFocusPoint, ["A"]), (.viewerScores, ["Q"]),
             (.viewerInfo, ["I"]), (.viewerZoomTool, []), (.viewerSelectArea, ["M"]), (.viewerLiveText, ["T"]),
-            (.viewerCopyPictureText, []), (.viewerNavigator, []),
+            (.viewerNavigator, []),
             (.viewerCompare, ["C"]),
             (.viewerMakeSelect, ["S"]), (.viewerSwapCompare, ["Shift+S"]), (.viewerSyncPictures, ["L"]),
             (.viewerExtendSelectionRight, ["Shift+Right"]), (.viewerExtendSelectionLeft, ["Shift+Left"]),

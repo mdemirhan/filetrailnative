@@ -210,6 +210,16 @@ final class PictureTextView: NSView {
         picture.pasteboard.setString(selectedText, forType: .string)
     }
 
+    /// Select All: every line found is selected, as a drag over all of them would; false with no text shown.
+    @discardableResult
+    func selectAllText() -> Bool {
+        guard let overlay, analysis != nil else { return false }
+        let text = overlay.text
+        guard !text.isEmpty else { return false }
+        overlay.selectedRanges = [text.startIndex..<text.endIndex]
+        return hasSelection
+    }
+
     /// Selects the whole of each line in `lines` of the text found, by their numbers from 0: a test seam, as a drag
     /// would.
     func selectLines(_ lines: [Int]) {

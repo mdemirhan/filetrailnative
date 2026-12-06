@@ -675,14 +675,40 @@ extension MainWindowController {
 
     // MARK: Selecting in the Viewer
 
-    /// ⌘A in the Viewer view: every item the strip shows, folders too, as in every view, the item shown leading.
-    func selectAllInViewer(of pane: BrowserPane) {
+    /// What Select All selects in `pane`'s Viewer view now (`ViewerSelectAll`); nil for a pane in another view. Asked
+    /// each time the menu bar is brought up to date, so it reads what is kept and works nothing out: the strip is the
+    /// list's entries (`viewerStrip`), so whether it has any is the list's.
+    func viewerSelectAll(in pane: BrowserPane) -> ViewerSelectAll? {
+        guard let viewer = viewerOfView(in: pane) else { return nil }
+        let shown = viewer.selectAllShown(selected: pane.content.selection.paths.count)
+        return ViewerSelectAll.target(shown, hasItems: !pane.content.entries.isEmpty)
+    }
+
+    /// ⌘A in the Viewer view: what is in front (the owner, 2026-12-06). Inside the one item shown, its text, the text
+    /// Live Text found or the whole picture as Select Area's area; with two or more shown, or none, every item. False
+    /// where nothing was selected, which beeps unless `beeps` is false (a test's).
+    @discardableResult
+    func selectAllInViewer(of pane: BrowserPane, beeps: Bool = true) -> Bool {
+        guard let viewer = viewerOfView(in: pane), let target = viewerSelectAll(in: pane) else { return false }
+        let selected: Bool
+        switch target {
+        case .items: selected = selectAllItemsInViewer(of: pane)
+        case .nothing: selected = false
+        case .text, .pictureText, .pictureArea: selected = viewer.selectAllInShown(target)
+        }
+        if !selected, beeps { NSSound.beep() }
+        return selected
+    }
+
+    /// Every item the strip shows, folders too, as in every view, the item shown leading; false with none.
+    private func selectAllItemsInViewer(of pane: BrowserPane) -> Bool {
         let content = pane.content
         content.applyPendingFilter()
         let items = viewerStrip(of: pane).items
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else { return false }
         let lead = viewerLead(of: pane).flatMap { lead in items.first { samePath($0, lead) } } ?? items[0]
         changeViewerSelection(in: pane, to: ContentSelection(paths: items, anchorPath: items[0], leadPath: lead))
+        return true
     }
 
     /// Deselect All in the Viewer view: nothing selected, as in every view, which the Viewer says (the owner,

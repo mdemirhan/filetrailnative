@@ -91,7 +91,7 @@ final class ViewerHeaderView: NSView {
         var several = false
         /// One picture shows alone, not several or Compare's two: Select Area's button shows only then.
         var alone = false
-        /// Live Text applies to what shows: one picture alone, on a Mac that reads text in pictures. Its buttons show
+        /// Live Text applies to what shows: one picture alone, on a Mac that reads text in pictures. Its button shows
         /// only then.
         var liveText = false
     }
@@ -109,17 +109,17 @@ final class ViewerHeaderView: NSView {
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
             .viewerRawPreview,
         ],
-        // The pointer tools, one at a time, and Copy Text in Picture with Live Text.
-        [.viewerZoomTool, .viewerSelectArea, .viewerLiveText, .viewerCopyPictureText],
+        // The pointer tools, one at a time.
+        [.viewerZoomTool, .viewerSelectArea, .viewerLiveText],
         [.viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
         [.viewerExtendSelectionRight, .viewerExtendSelectionLeft],
         [.viewerRotateRight, .viewerRotateLeft],
     ]
 
-    /// Live Text's commands and buttons, left out on a Mac that doesn't read text in pictures.
-    static let liveTextCommands: Set<ShortcutCommandID> = [.viewerLiveText, .viewerCopyPictureText]
-    static let liveTextItems: Set<ViewerToolbarItem> = [.liveText, .copyPictureText]
+    /// Live Text's command and button, left out on a Mac that doesn't read text in pictures.
+    static let liveTextCommands: Set<ShortcutCommandID> = [.viewerLiveText]
+    static let liveTextItems: Set<ViewerToolbarItem> = [.liveText]
 
     /// Every picture tool the two menus and the bar list, each once, with its state and its key (`State.tools`): Zoom
     /// to Focus Point is in both menus, with the picture's zooms in ⋯ and with the focus point in the Picture menu.
@@ -245,7 +245,7 @@ final class ViewerHeaderView: NSView {
         case .zoom: zoomGroup
         case .rotate: rotateGroup
         case .navigator, .rawPreview, .find, .wrapLines, .lineNumbers, .textSize, .openInEditor, .makeSelect,
-            .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom, .copyPictureText:
+            .swapCompare, .extendSelection, .nextAfterTagKey, .focusZoom:
             itemButtons[item] ?? []
         }
     }
@@ -259,7 +259,7 @@ final class ViewerHeaderView: NSView {
         switch item {
         case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview: 0
         // One control of their own, as one turning the others off.
-        case .zoomTool, .selectArea, .liveText, .copyPictureText: 5
+        case .zoomTool, .selectArea, .liveText: 5
         case .find, .wrapLines, .lineNumbers, .textSize, .openInEditor: 1
         case .compare, .makeSelect, .swapCompare, .sync, .extendSelection, .filmstrip, .nextAfterTagKey: 2
         case .faces, .focusZoom, .zoom: 3
@@ -441,11 +441,6 @@ final class ViewerHeaderView: NSView {
                     .makeSelect, symbol: "checkmark.rectangle", tip: label(.viewerMakeSelect),
                     press: command(.viewerMakeSelect))
             ],
-            .copyPictureText: [
-                button(
-                    .copyPictureText, symbol: "doc.on.doc", tip: label(.viewerCopyPictureText),
-                    press: command(.viewerCopyPictureText))
-            ],
             .focusZoom: [
                 button(
                     .focusZoom, symbol: "plus.viewfinder", tip: label(.viewerZoomToFocusPoint),
@@ -503,7 +498,7 @@ final class ViewerHeaderView: NSView {
         switch item {
         case .histogram, .info, .makeSelect, .swapCompare: state.pictureBar.map { !$0.several } ?? false
         // One picture alone: not over several, nor in Compare.
-        case .liveText, .copyPictureText: state.pictureBar?.liveText == true
+        case .liveText: state.pictureBar?.liveText == true
         case .selectArea: state.pictureBar?.alone == true
         // Over every picture shown, one, several or Compare's.
         case .zoomTool: state.pictureBar != nil
@@ -547,7 +542,7 @@ final class ViewerHeaderView: NSView {
         show(.openInEditor, key: nil)
         for (item, id) in [
             (ViewerToolbarItem.makeSelect, ShortcutCommandID.viewerMakeSelect), (.swapCompare, .viewerSwapCompare),
-            (.focusZoom, .viewerZoomToFocusPoint), (.copyPictureText, .viewerCopyPictureText),
+            (.focusZoom, .viewerZoomToFocusPoint),
         ] {
             show(item, enabled: tool(id).enabled, key: next.keys.tools[id])
         }
@@ -844,7 +839,7 @@ final class ViewerHeaderView: NSView {
         }
         for group in Self.pictureMenuGroups {
             bar.separate()
-            // Live Text's two only on a Mac that reads text in pictures.
+            // Live Text only on a Mac that reads text in pictures.
             for command in group where PictureTextReader.isSupported || !Self.liveTextCommands.contains(command) {
                 bar.add(command, in: state)
             }
@@ -1024,7 +1019,7 @@ final class ViewerHeaderView: NSView {
         let leftOut: [[NSView]] = [
             controls(.focusPeaking), controls(.zoomTool), controls(.navigator), controls(.rawPreview),
             controls(.scores),
-            controls(.copyPictureText), controls(.focusZoom), controls(.makeSelect),
+            controls(.focusZoom), controls(.makeSelect),
             controls(.swapCompare), controls(.extendSelection), controls(.nextAfterTagKey),
             controls(.rotate), controls(.textSize), controls(.lineNumbers), controls(.wrapLines),
             controls(.openInEditor), [zoomOutButton, zoomInButton], controls(.faces), [zoomLevelButton],

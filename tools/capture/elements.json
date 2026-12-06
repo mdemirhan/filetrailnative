@@ -532,7 +532,6 @@
     "viewer close button": {"swift": "textViewer.close"},
     "viewer picture": {"swift": "textViewer.image"},
     "viewer picture menu": {"swift": "textViewer.pictureMenu"},
-    "viewer live text button": {"swift": "textViewer.tool.liveText"},
-    "viewer copy text button": {"swift": "textViewer.item.copyPictureText"}
+    "viewer live text button": {"swift": "textViewer.tool.liveText"}
   }
 }

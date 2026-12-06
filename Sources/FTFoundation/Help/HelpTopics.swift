@@ -767,12 +767,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Pointer tools",
                             description:
-                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area that Copy copies at the picture’s own pixels (a double-click inside it zooms to it), and {viewerLiveText} selects the text in the picture."
+                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area that Copy copies at the picture’s own pixels ({selectAll} draws it over the whole picture; a double-click inside it zooms to it), and {viewerLiveText} selects the text in the picture."
                         ),
                         HelpRow(
                             label: "Live Text",
                             description:
-                                "{viewerLiveText} finds the text in the picture, to select and copy it, and its dates, addresses, numbers and links to click."
+                                "{viewerLiveText} finds the text in the picture, to select, all of it with {selectAll}, and copy, and its dates, addresses, numbers and links to click."
                         ),
                         HelpRow(
                             label: "Turn",
@@ -1266,9 +1266,6 @@ extension HelpContent {
             group: .photos, .command(.viewerLiveText),
             "Select and copy the text in the picture shown, and open its links"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerCopyPictureText),
-            "Copy all the text Live Text found in the picture shown, line by line"),
-        HelpShortcutItem(
             group: .photos, .command(.viewerNavigator),
             "Show or hide the overview of the picture in the viewer, to move the part shown"),
         HelpShortcutItem(
@@ -1359,7 +1356,8 @@ extension HelpContent {
         ),
         HelpShortcutItem(group: .files, .command(.emptyTrash), "Empty the Trash (asks first)"),
         HelpShortcutItem(group: .navigation, .command(.ejectVolume), "Eject the disk selected in the folder tree"),
-        HelpShortcutItem(group: .files, .command(.selectAll), "Select everything in the list"),
+        HelpShortcutItem(
+            group: .files, .command(.selectAll), "Select everything in the list; in the Viewer, what is in front"),
         HelpShortcutItem(group: .files, .command(.deselectAll), "Select nothing in the list"),
         HelpShortcutItem(
             group: .files, .command(.invertSelection), "Select what isn’t selected in the list, and only that"),

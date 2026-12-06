@@ -606,6 +606,25 @@ struct CommandAvailabilityTests {
                 }))
     }
 
+    // Select All is on in every view, and in the Viewer view while there is something in front to select: dimmed over a
+    // movie, a card, or a picture whose text Live Text is still finding.
+    @Test func selectAllInTheViewerFollowsWhatIsInFront() {
+        #expect(Self.run(.editSelectAll, Self.context()))
+        #expect(Self.run(.editSelectAll, Self.context { $0.viewerViewShown = true }))
+        let something = Self.context {
+            $0.viewerViewShown = true
+            $0.viewerSelectsAll = true
+        }
+        #expect(Self.run(.editSelectAll, something))
+        let nothing = Self.context {
+            $0.viewerViewShown = true
+            $0.viewerSelectsAll = false
+        }
+        #expect(!Self.run(.editSelectAll, nothing))
+        // The other edit commands don't follow it.
+        #expect(Self.run(.editCopy, nothing) == Self.run(.editCopy, something))
+    }
+
     @Test func theTrashAndEjectRules() {
         let inTrash = Self.context {
             $0.homePath = "/Users/demo"

@@ -1513,7 +1513,7 @@ final class PictureSlot {
     var textReader: @MainActor (CGImage, Int) async -> ImageAnalysis? = { image, quarters in
         await PictureTextReader.analyze(image, quarters: quarters)
     }
-    /// The text found, or let go: the bar's Copy Text in Picture is dimmed or not.
+    /// The text found, or let go: the bars and the menus follow (Select All selects it).
     var onTextFound: () -> Void = {}
     /// The text being found now, for a test.
     var isReadingText: Bool { textReading != nil }

@@ -2067,6 +2067,17 @@ extension ExplorerWindowlessTests {
             #expect((shown?["current"] as? NSNumber)?.intValue == 2)
         }
 
+        /// A PDF of one US Letter page with a grey box and no text, as a scan's page has none.
+        private func writeBlankPDF(to url: URL) throws {
+            var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+            let context = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+            context.beginPDFPage(nil)
+            context.setFillColor(gray: 0.5, alpha: 1)
+            context.fill(CGRect(x: 72, y: 72, width: 468, height: 648))
+            context.endPDFPage()
+            context.closePDF()
+        }
+
         /// A PDF of `pages` US Letter pages, each with its number.
         private func writePDF(pages: Int, to url: URL) throws {
             var box = CGRect(x: 0, y: 0, width: 612, height: 792)
@@ -2100,6 +2111,158 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.copiesWhatIsSelected)
             viewer.pdfView.selectAll(nil)
             #expect(viewer.copiesWhatIsSelected)
+        }
+
+        // Select All with one file shown selects inside it, what Copy then copies (the owner, 2026-12-06): all of a
+        // text's source, all of Markdown's Preview, all of a PDF's text, the page of a Word document Quick Look shows,
+        // not a font, RTF (text that can't be selected), a Keynote document or a scan;
+        // the keyboard goes to the file where it was elsewhere in the viewer, and the pane's selection stays the file.
+        // Text being edited and the find bar keep their own Select All, never dimmed. A sound and an empty text have
+        // nothing to select: Select All is dimmed there, and ⌘A selects no item.
+        @Test func selectAllSelectsInsideTheOneFileShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try writePDF(pages: 2, to: harness.folder.appending("d.pdf"))
+            try "# Notes\n\nSome words here.\n".write(
+                to: harness.folder.appending("m.md"), atomically: true, encoding: .utf8)
+            try writeWAV(seconds: 2, to: harness.folder.appending("s.wav"))
+            try Data().write(to: harness.folder.appending("e.txt"))
+            let text = NSAttributedString(string: "The document's words.\n")
+            try text.data(
+                from: NSRange(location: 0, length: text.length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML]
+            ).write(to: harness.folder.appending("w.docx"))
+            try FileManager.default.copyItem(
+                at: URL(fileURLWithPath: "/System/Library/Fonts/Monaco.ttf"), to: harness.folder.appending("f.ttf"))
+            try Data("not a presentation".utf8).write(to: harness.folder.appending("k.key"))
+            for (name, words) in [("r.rtf", "Rich words.\n")] {
+                let rich = NSAttributedString(string: words)
+                try rich.data(
+                    from: NSRange(location: 0, length: rich.length),
+                    documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+                ).write(to: harness.folder.appending(name))
+            }
+            try writeBlankPDF(to: harness.folder.appending("b.pdf"))
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "s.wav")) != nil })
+            let window = try #require(tab.window)
+            // Text: all of its source, the keyboard taken to it from the viewer itself.
+            let a = real(harness, "a.swift")
+            select(a, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == a && viewer.textView.string == "let a = 1\n" })
+            window.makeFirstResponder(viewer.view)
+            #expect(tab.viewerSelectAll(in: pane) == .text && tab.canPerform(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(viewer.textHasKeyboard)
+            #expect(viewer.textView.selectedRange() == NSRange(location: 0, length: viewer.textView.string.utf16.count))
+            #expect(pane.content.selection.paths == [a] && tab.viewerInView === viewer)
+            // Being edited, the text's own Select All: never dimmed by the Viewer, and the text selected.
+            viewer.setEditing(true)
+            #expect(await waitUntil { viewer.textView.isEditable && viewer.textHasKeyboard })
+            viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
+            #expect(tab.canPerform(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(viewer.textView.selectedRange().length == viewer.textView.string.utf16.count)
+            viewer.setEditing(false)
+            #expect(await waitUntil { !viewer.textView.isEditable })
+            // The find bar's field: its own Select All, never dimmed.
+            viewer.showFind()
+            #expect(await waitUntil { tab.isTextFieldEditing })
+            #expect(tab.canPerform(.editSelectAll) && tab.focusedPane == nil)
+            viewer.closeFind()
+            window.makeFirstResponder(viewer.view)
+            // An empty text: nothing to select.
+            let e = real(harness, "e.txt")
+            select(e, in: tab)
+            #expect(await waitUntil { viewer.path == e && tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing })
+            #expect(!tab.canPerform(.editSelectAll))
+            #expect(!tab.selectAllInViewer(of: pane, beeps: false))
+            // Markdown read: all of its Preview, or of its source where it shows that.
+            let m = real(harness, "m.md")
+            select(m, in: tab)
+            #expect(
+                await waitUntil {
+                    viewer.path == m
+                        && [viewer.previewView, viewer.textView].contains { $0.string.contains("Some words here.") }
+                })
+            tab.perform(.editSelectAll)
+            let markdown = try #require(window.firstResponder as? ViewerTextView)
+            #expect(markdown === viewer.previewView || markdown === viewer.textView)
+            #expect(markdown.string.contains("Some words here."))
+            #expect(markdown.selectedRange() == NSRange(location: 0, length: markdown.string.utf16.count))
+            #expect(pane.content.selection.paths == [m])
+            // A PDF: all of its text, every page.
+            let d = real(harness, "d.pdf")
+            select(d, in: tab)
+            #expect(await waitUntil { viewer.path == d && viewer.pdfView.document?.pageCount == 2 })
+            tab.perform(.editSelectAll)
+            let chosen = viewer.pdfView.currentSelection?.string ?? ""
+            #expect(chosen.contains("Page 1") && chosen.contains("Page 2"), "\(chosen)")
+            #expect(viewer.copiesWhatIsSelected && pane.content.selection.paths == [d])
+            // A Word document Quick Look shows: once its page is there, Select All selects its text.
+            let w = real(harness, "w.docx")
+            select(w, in: tab)
+            #expect(await waitUntil { viewer.path == w })
+            func selected() async -> String {
+                guard let web = viewer.quickLook.webView else { return "" }
+                return (try? await web.evaluateJavaScript("window.getSelection().toString()") as? String) ?? ""
+            }
+            // By the clock, as Quick Look reads the document in a process of its own, which a busy Mac can keep a while.
+            let deadline = ContinuousClock.now + .seconds(30)
+            var selectedPage = false
+            while ContinuousClock.now < deadline, !selectedPage {
+                // The keyboard on Quick Look's preview itself, outside its page: Select All takes it into the page.
+                if let preview = viewer.quickLook.preview { #expect(window.makeFirstResponder(preview)) }
+                if tab.viewerSelectAll(in: pane) == .text, tab.selectAllInViewer(of: pane, beeps: false) {
+                    selectedPage = await selected().contains("The document's words")
+                }
+                if !selectedPage { try? await Task.sleep(for: .milliseconds(100)) }
+            }
+            let selectedText = await selected()
+            #expect(selectedPage, "selected \"\(selectedText)\"")
+            #expect(window.firstResponder !== viewer.quickLook.preview)
+            #expect(pane.content.selection.paths == [w])
+            // A Keynote document, which Quick Look shows as pictures: nothing to select, whether it shows or not.
+            let k = real(harness, "k.key")
+            select(k, in: tab)
+            #expect(await waitUntil { viewer.path == k })
+            #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
+            #expect(!tab.selectAllInViewer(of: pane, beeps: false) && pane.content.selection.paths == [k])
+            // A PDF with no text in it, as a scan has none: Select All selects nothing there, and says so.
+            let b = real(harness, "b.pdf")
+            select(b, in: tab)
+            #expect(await waitUntil { viewer.path == b && viewer.pdfView.document != nil })
+            #expect(tab.viewerSelectAll(in: pane) == .text)
+            #expect(!tab.selectAllInViewer(of: pane, beeps: false) && pane.content.selection.paths == [b])
+            #expect(window.firstResponder === viewer.pdfView)
+            // A sound: nothing to select.
+            let s = real(harness, "s.wav")
+            select(s, in: tab)
+            #expect(await waitUntil { viewer.path == s && viewer.mediaView.player != nil })
+            #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(pane.content.selection.paths == [s])
+            // A font, after the sound, so no page of a file before it stands in for it: Quick Look shows it with no
+            // page, nothing to select, before it comes and after.
+            let f = real(harness, "f.ttf")
+            select(f, in: tab)
+            #expect(await waitUntil { viewer.path == f && viewer.quickLook.preview != nil })
+            let fontDeadline = ContinuousClock.now + .seconds(3)
+            var fontSelects = false
+            while ContinuousClock.now < fontDeadline, !fontSelects {
+                fontSelects = tab.viewerSelectAll(in: pane) != ViewerSelectAll.nothing || tab.canPerform(.editSelectAll)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            #expect(!fontSelects && !tab.selectAllInViewer(of: pane, beeps: false))
+            // RTF, which Quick Look shows as text that can't be selected: nothing to select, though Find finds in it.
+            let r = real(harness, "r.rtf")
+            select(r, in: tab)
+            #expect(await waitUntil { viewer.path == r && viewer.quickLook.textView?.string.contains("Rich") == true })
+            #expect(viewer.quickLook.textView?.isSelectable == false && viewer.canFind)
+            #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
         }
 
         /// A PDF is drawn by the viewer itself: it takes the keyboard as it opens at the pane's width, the size commands

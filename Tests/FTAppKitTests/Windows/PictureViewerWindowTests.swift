@@ -1087,6 +1087,116 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.textViewerSettings.pictureTools.pointer == PointerTool.none)
         }
 
+        // Select All over one picture is the whole picture as Select Area's area (the owner, 2026-12-06): from no
+        // pointer tool or the Zoom tool Select Area is chosen first, as M would, the pane's and the app's; Copy then
+        // copies the whole picture at its own pixels. The pane's selection doesn't change, nor the zoom. An area drawn
+        // before becomes the whole picture; Esc clears it, the tool staying; turned, the area is the picture turned.
+        // Over two pictures shown together it selects every item, the tool staying.
+        @Test func selectAllOnOnePictureIsTheWholePictureAsAnArea() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "q.jpg") {
+                try writeHalves(width: 2400, height: 1600, to: harness.folder.appending("p.png"))
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .green, to: harness.folder.appending("q.jpg"))
+            }
+            let viewer = try open(real(harness, "p.png"), in: tab)
+            let slot = viewer.pictures.main
+            let image = slot.imageView
+            let area = slot.panel.area
+            #expect(await waitUntil { slot.drawn != nil })
+            let window = try #require(tab.window)
+            window.layoutIfNeeded()
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            viewer.pictures.pasteboard = pasteboard
+            let pane = tab.activePane
+            let whole = CGRect(x: 0, y: 0, width: 2400, height: 1600)
+            #expect(viewer.settings.pictureTools.pointer == PointerTool.none)
+            #expect(tab.viewerSelectAll(in: pane) == .pictureArea(choosesTool: true))
+            #expect(!tab.menuState.disabledCommands.contains(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(viewer.settings.pictureTools.pointer == .selectArea && area.isActive)
+            #expect(pane.viewerSettings(tab.preferences).pictureTools.pointer == .selectArea)
+            #expect(tab.preferences.textViewerSettings.pictureTools.pointer == .selectArea)
+            #expect(viewer.pictureBar?.on.contains(.selectArea) == true)
+            #expect(area.area == whole && viewer.pictures.hasAreaSelected)
+            #expect(pane.content.selection.paths == [real(harness, "p.png")])
+            // Copy: the whole picture at its own pixels.
+            #expect(viewer.copiesWhatIsSelected)
+            tab.perform(.editCopy)
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && pasteboard.data(forType: .png) != nil })
+            let copied = try #require(pasteboard.data(forType: .png).flatMap { NSBitmapImageRep(data: $0) })
+            #expect(copied.pixelsWide == 2400 && copied.pixelsHigh == 1600)
+            // Esc clears it, the tool staying; ⌘A again draws it again.
+            try press("\u{1b}", 53, in: tab)
+            #expect(area.area == nil && viewer.settings.pictureTools.pointer == .selectArea)
+            #expect(tab.viewerInView === viewer)
+            #expect(tab.viewerSelectAll(in: pane) == .pictureArea(choosesTool: false))
+            // An area drawn before becomes the whole picture.
+            area.select(CGRect(x: 100, y: 100, width: 300, height: 200))
+            tab.perform(.editSelectAll)
+            #expect(area.area == whole)
+            // From the Zoom tool, zoomed in: Select Area is chosen, the whole picture its area, the zoom kept.
+            #expect(viewer.runPictureCommand(.viewerZoomTool))
+            #expect(viewer.settings.pictureTools.pointer == .zoom && area.area == nil)
+            image.zoomToggle()
+            let scale = image.scale
+            #expect(image.fit == .none)
+            tab.perform(.editSelectAll)
+            #expect(viewer.settings.pictureTools.pointer == .selectArea && area.area == whole)
+            #expect(image.scale == scale)
+            image.fitToPane()
+            // Turned, the area goes, and Select All draws the picture as it shows, turned.
+            try press("r", 15, in: tab)
+            #expect(await waitUntil { image.rotation.quarters == 1 })
+            #expect(area.area == nil)
+            tab.perform(.editSelectAll)
+            #expect(area.area == CGRect(x: 0, y: 0, width: 1600, height: 2400))
+            try press("R", 15, .shift, in: tab)
+            #expect(await waitUntil { image.rotation.quarters == 0 })
+            // Compare's two: every item, the tool staying, no area.
+            pane.content.select(paths: [real(harness, "p.png"), real(harness, "q.jpg")])
+            #expect(await waitUntil { viewer.showsSeveral })
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(tab.viewerSelectAll(in: pane) == .items)
+            #expect(tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(pane.content.selection.paths.count == pane.content.entries.count)
+            #expect(viewer.settings.pictureTools.pointer == .selectArea && !viewer.pictures.hasAreaSelected)
+            // Two pictures shown together: every item too.
+            pane.content.select(paths: [real(harness, "p.png"), real(harness, "q.jpg")])
+            #expect(await waitUntil { viewer.showsSeveral && !viewer.isComparing })
+            #expect(tab.viewerSelectAll(in: pane) == .items)
+            tab.perform(.editSelectAll)
+            #expect(pane.content.selection.paths.count == pane.content.entries.count)
+            #expect(viewer.settings.pictureTools.pointer == .selectArea && !viewer.pictures.hasAreaSelected)
+        }
+
+        // An animation takes no area and finds no text: Select All has nothing to select there, the menu's item is
+        // dimmed, and ⌘A changes neither the tool nor the selection.
+        @Test func selectAllHasNothingToSelectOverAnAnimation() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "a.gif") {
+                try TestPictures.writeGIF(
+                    width: 200, height: 150, colors: [.red, .blue], to: harness.folder.appending("a.gif"))
+            }
+            let viewer = try open(real(harness, "a.gif"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            #expect(slot.isAnimated)
+            let pane = tab.activePane
+            for pointer in [PointerTool.none, .zoom, .selectArea, .liveText] {
+                viewer.choosePointerTool(pointer)
+                #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing, "\(pointer)")
+                #expect(tab.menuState.disabledCommands.contains(.editSelectAll), "\(pointer)")
+                tab.perform(.editSelectAll)
+                #expect(viewer.settings.pictureTools.pointer == pointer && !slot.panel.area.isActive)
+                #expect(pane.content.selection.paths == [real(harness, "a.gif")])
+            }
+        }
+
         // M turns Select Area on: a drag over the picture draws an area, in the picture's own pixels; Copy puts that
         // part of the file on the clipboard as a PNG at its own pixels, turned as it shows. A click outside the area
         // clears it, and a double-click zooms as on the picture; Esc clears it before leaving anything; a turn and
@@ -1818,10 +1928,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             func titles() -> [String] { menuTitles("textViewer.menu", in: viewer) }
             let picture = menuTitles("textViewer.pictureMenu", in: viewer).filter {
-                // Live Text's two are left out where this Mac reads no text in pictures.
-                PictureTextReader.isSupported || !["Live Text", "Copy Text in Picture"].contains($0)
+                // Live Text is left out where this Mac reads no text in pictures.
+                PictureTextReader.isSupported || $0 != "Live Text"
             }
-            let liveText = PictureTextReader.isSupported ? ["Live Text", "Copy Text in Picture"] : []
+            let liveText = PictureTextReader.isSupported ? ["Live Text"] : []
             #expect(
                 picture == [
                     "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
@@ -2800,8 +2910,8 @@ extension ExplorerWindowlessTests {
 
         // T turns Live Text on: the text of the picture shown is found on the Mac, once, and shown over it, the lines
         // under the pointer taking presses and the rest of the picture not. Off, nothing shows and nothing is found;
-        // on again, what was found shows again without looking anew. A picture with no text shows none, and Copy Text
-        // in Picture is dimmed there.
+        // on again, what was found shows again without looking anew. A picture with no text shows none, and Select All
+        // has nothing to select there.
         @Test func liveTextFindsTheTextOfThePictureShownOnce() async throws {
             guard PictureTextReader.isSupported else { return }
             let harness = try ExplorerHarness.windowless()
@@ -2820,13 +2930,16 @@ extension ExplorerWindowlessTests {
             try await Task.sleep(for: .milliseconds(400))
             #expect(calls.turns.isEmpty && slot.panel.text.isHidden)
             #expect(viewer.pictureCommandApplies(.viewerLiveText))
-            #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(tab.viewerSelectAll(in: tab.activePane) == .pictureArea(choosesTool: true))
             try press("t", 17, in: tab)
+            // Still finding the text: nothing to select yet, and the menu's Select All dimmed.
+            #expect(tab.viewerSelectAll(in: tab.activePane) == ViewerSelectAll.nothing)
+            #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
             #expect(viewer.settings.pictureTools.pointer == .liveText)
             #expect(await waitUntil { slot.pictureText != nil })
             let text = try #require(slot.pictureText)
             #expect(text.contains("HARBOR STREET MARKET") && text.contains("OPEN EVERY SATURDAY"))
-            #expect(!slot.panel.text.isHidden && viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(!slot.panel.text.isHidden && tab.viewerSelectAll(in: tab.activePane) == .pictureText)
             #expect(viewer.pictureBar?.on.contains(.liveText) == true && viewer.pictureBar?.liveText == true)
             // The first line, at the picture's top left, takes a press; its empty foot doesn't, and goes to the
             // picture (the hit falls through to it).
@@ -2837,7 +2950,7 @@ extension ExplorerWindowlessTests {
             // Off: nothing shows. On again: shown again, not looked for again.
             try press("t", 17, in: tab)
             #expect(slot.panel.text.isHidden && slot.pictureText == nil)
-            #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(tab.viewerSelectAll(in: tab.activePane) == .pictureArea(choosesTool: true))
             try press("t", 17, in: tab)
             #expect(await waitUntil { slot.pictureText != nil })
             #expect(calls.turns == [0])
@@ -2846,7 +2959,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
             #expect(await waitUntil { calls.turns.count == 2 && !slot.isReadingText })
             #expect(slot.pictureText == nil && slot.panel.text.isHidden)
-            #expect(!viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(tab.viewerSelectAll(in: tab.activePane) == ViewerSelectAll.nothing)
         }
 
         // The text found follows the picture as it turns: found again for the turn it shows at, its first line, at
@@ -2904,8 +3017,8 @@ extension ExplorerWindowlessTests {
             }
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing })
-            #expect(
-                !viewer.pictureCommandApplies(.viewerLiveText) && !viewer.pictureCommandApplies(.viewerCopyPictureText))
+            #expect(!viewer.pictureCommandApplies(.viewerLiveText))
+            #expect(tab.viewerSelectAll(in: tab.activePane) == .items)
             #expect(viewer.pictureBar?.liveText == false && slot.panel.text.isHidden)
             #expect(viewer.pictures.candidate.panel.text.isHidden)
             // Esc ends Compare and shows the two together: still none.
@@ -2929,16 +3042,18 @@ extension ExplorerWindowlessTests {
             #expect(viewer.pictureCommandApplies(.viewerLiveText))
         }
 
-        // Copy Text in Picture copies every line found, as plain text, and says how many; Copy (⌘C) with no text
-        // selected copies the picture as it does without Live Text.
-        @Test func copyTextInPictureCopiesEveryLine() async throws {
+        // Select All with Live Text selects every line found, nothing else changing: the pane's selection, the tool, the
+        // zoom; Copy then copies them as plain text. Esc clears the selection first; ⌘A again selects them again. Copy
+        // (⌘C) with no text selected copies the picture as it does without Live Text.
+        @Test func selectAllWithLiveTextSelectsEveryLineForCopy() async throws {
             guard PictureTextReader.isSupported else { return }
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
-            let tab = try await tab(harness, last: "1.jpg") {
+            let tab = try await tab(harness, last: "2.jpg") {
                 try TestPictures.writeTextJPEG(
                     lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY", "CALL AHEAD"],
                     to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(width: 600, height: 400, color: .blue, to: harness.folder.appending("2.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let slot = viewer.pictures.main
@@ -2946,20 +3061,61 @@ extension ExplorerWindowlessTests {
             let board = NSPasteboard.withUniqueName()
             defer { board.releaseGlobally() }
             viewer.pictures.pasteboard = board
-            var copied: [Int] = []
-            viewer.pictures.onCopiedText = { copied.append($0) }
-            #expect(!viewer.runPictureCommand(.viewerCopyPictureText))
+            let pane = tab.activePane
+            // While Live Text is finding the text (held here until let go): nothing to select, the item dimmed, ⌘A
+            // beeping and leaving Live Text the tool.
+            let gate = TextGate()
+            gate.isOpen = false
+            slot.textReader = { image, quarters in
+                await gate.pass()
+                return await PictureTextReader.analyze(image, quarters: quarters)
+            }
             try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.isReadingText })
+            #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing)
+            #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
+            #expect(!tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
+            gate.isOpen = true
             #expect(await waitUntil { slot.pictureText != nil })
-            #expect(viewer.runPictureCommand(.viewerCopyPictureText))
+            let selected = pane.content.selection
+            let scale = slot.imageView.scale
+            // The keyboard on the viewer itself, as after a click on its bar: Select All gives it to the picture, so
+            // Copy then copies what it selected.
+            tab.window?.makeFirstResponder(viewer.view)
+            tab.perform(.editSelectAll)
+            #expect(slot.panel.text.hasSelection)
+            #expect(slot.panel.text.selectedText.contains("HARBOR STREET MARKET"))
+            #expect(slot.panel.text.selectedText.contains("OPEN EVERY SATURDAY"))
+            #expect(slot.panel.text.selectedText.contains("CALL AHEAD"))
+            #expect(pane.content.selection == selected && viewer.settings.pictureTools.pointer == .liveText)
+            #expect(slot.imageView.scale == scale && !slot.panel.area.isActive)
+            #expect(viewer.copiesWhatIsSelected)
+            tab.perform(.editCopy)
             let text = try #require(board.string(forType: .string))
-            #expect(text == slot.pictureText)
-            #expect(text.split(separator: "\n").count == 3 && copied == [3])
+            #expect(text.contains("HARBOR STREET MARKET") && text.contains("CALL AHEAD"))
+            #expect(text.split(whereSeparator: \.isNewline).count == 3, "\(text)")
+            // Esc clears the selection, Live Text staying on; ⌘A selects it all again.
+            try press("\u{1b}", 53, in: tab)
+            #expect(!slot.panel.text.hasSelection && tab.viewerInView === viewer)
+            #expect(viewer.settings.pictureTools.pointer == .liveText && slot.pictureText != nil)
+            tab.perform(.editSelectAll)
+            #expect(slot.panel.text.hasSelection)
+            try press("\u{1b}", 53, in: tab)
             // No text selected: ⌘C copies the file, as over any picture (the window's Copy, not the viewer's), and the
             // canvas's own Copy, should it be sent there, the picture.
             #expect(!slot.panel.text.hasSelection && !viewer.copiesWhatIsSelected)
             NSApp.sendAction(#selector(NSText.copy(_:)), to: slot.imageView.keyboardView, from: nil)
             #expect(board.canReadObject(forClasses: [NSImage.self]) && board.string(forType: .string) == nil)
+            // A picture with no text, Live Text on: nothing to select, and ⌘A leaves the tool and the selection be.
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(
+                await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil && !slot.isReadingText })
+            #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing)
+            #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(pane.content.selection.paths == [real(harness, "2.jpg")])
+            #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
         }
 
         // A RAW's text found in its embedded JPEG stays over it while the RAW rendered in its place is looked at, the

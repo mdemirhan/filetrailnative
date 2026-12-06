@@ -718,8 +718,6 @@ final class ViewerPictures {
             return !showsSeveral && !isComparing && main.drawn != nil && !main.isAnimated
                 && PictureTextReader.isSupported
         }
-        // The text shown has some in it (a picture with none shows nothing): no transcript is made to ask.
-        if command == .viewerCopyPictureText { return !showsSeveral && !isComparing && main.showsText }
         if showsSeveral {
             if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores]
                 .contains(command)
@@ -885,19 +883,29 @@ final class ViewerPictures {
     private lazy var areaMenuTarget = AreaMenuTarget(
         copy: { [weak self] in self?.copyArea() }, zoom: { [weak self] in self?.main.panel.area.zoomToArea() })
 
-    /// Told what Copy Text in Picture copied: its count of lines.
-    var onCopiedText: (Int) -> Void = { _ in }
-    /// Where Copy Text in Picture and Copy put what they copy: the clipboard; a test gives its own.
+    /// Where Copy puts what it copies: the clipboard; a test gives its own.
     var pasteboard = NSPasteboard.general {
         didSet { main.imageView.pasteboard = pasteboard }
     }
 
-    /// Copy Text in Picture: every line Live Text found, as plain text.
-    private func copyPictureText() {
-        guard let text = pictureText else { return }
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-        onCopiedText(text.split(whereSeparator: \.isNewline).count)
+    // MARK: Select All
+
+    /// Whether Live Text shows text it found over the picture shown alone.
+    var showsPictureText: Bool { !isComparing && !showsSeveral && main.showsText }
+
+    /// What Select All can select in the picture shown alone (`ViewerSelectAll`).
+    var selectAllPicture: ViewerSelectAll.Picture {
+        ViewerSelectAll.Picture(
+            pointer: settings.pictureTools.pointer, readsText: PictureTextReader.isSupported,
+            showsText: showsPictureText, takesArea: applies(.viewerSelectArea, canCompare: false))
+    }
+
+    /// Select All with Live Text: every line it found in the picture shown alone is selected. False with none shown.
+    func selectAllPictureText() -> Bool { showsPictureText && main.panel.text.selectAllText() }
+
+    /// Select All with Select Area: the area is the whole picture shown alone. False where Select Area isn't on for it.
+    func selectWholePicture() -> Bool {
+        !isComparing && !showsSeveral && main.showsArea && main.panel.area.selectWhole()
     }
 
     /// What the status bar says of the focus point of the picture the bars tell of (the candidate in Compare, the lead
@@ -927,7 +935,6 @@ final class ViewerPictures {
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
         case .viewerZoomToFocusPoint: zoomToSpot(.focus, by: 1)
-        case .viewerCopyPictureText: copyPictureText()
         case .viewerRawPreview: switchRaw()
         case .viewerRotateRight, .viewerRotateLeft: turn(right: command == .viewerRotateRight)
         default: break

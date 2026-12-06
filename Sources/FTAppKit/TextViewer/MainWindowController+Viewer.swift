@@ -443,12 +443,6 @@ extension MainWindowController {
             settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
-        // Copy Text in Picture says what it took, as a copy of a file's contents does.
-        viewer.pictures.onCopiedText = { [weak self] lines in
-            _ = self?.notifications?.toasts.push(
-                .success, title: CopyContents.copiedTitle(.text),
-                message: "\(FormatLocale.count(lines)) \(lines == 1 ? "line" : "lines")")
-        }
         // Copy of Select Area's area says it is under way where it takes a while, then what it took, or that it
         // couldn't; the toast saying it was under way goes as it ends.
         var copyingToast: String?

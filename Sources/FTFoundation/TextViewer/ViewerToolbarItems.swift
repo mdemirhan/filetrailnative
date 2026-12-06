@@ -17,8 +17,8 @@ public enum ViewerFileKind: Sendable, Equatable, CaseIterable {
 public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable {
     // The picture's tools.
     case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, navigator, rawPreview
-    // The pointer tools, one at a time, with Copy Text in Picture after Live Text.
-    case zoomTool, selectArea, liveText, copyPictureText
+    // The pointer tools, one at a time.
+    case zoomTool, selectArea, liveText
     // Text's.
     case find, wrapLines, lineNumbers, textSize, openInEditor
     // Compare's, Sync Pictures and the selection's, then what every file in the Viewer has.
@@ -38,7 +38,6 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
         case .zoomTool: "Zoom Tool"
         case .selectArea: "Select Area"
         case .liveText: "Live Text"
-        case .copyPictureText: "Copy Text in Picture"
         case .navigator: "Navigator"
         case .rawPreview: "Embedded JPEG"
         case .find: "Find"
@@ -64,7 +63,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     public var kinds: Set<ViewerFileKind> {
         switch self {
         case .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .zoomTool, .selectArea,
-            .liveText, .copyPictureText, .navigator, .rawPreview, .compare, .makeSelect, .swapCompare, .sync,
+            .liveText, .navigator, .rawPreview, .compare, .makeSelect, .swapCompare, .sync,
             .extendSelection, .faces, .focusZoom, .rotate:
             [.picture]
         case .wrapLines, .lineNumbers, .textSize: [.text]
@@ -79,7 +78,7 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
     }
 
     /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, the focus
-    /// point among them (the owner, 2026-12-05; Scores, Zoom to Focus Point and Copy Text in Picture are left to Show
+    /// point among them (the owner, 2026-12-05; Scores and Zoom to Focus Point are left to Show
     /// in Toolbar, the bar being full), the three pointer tools, so they read as one group (the owner, 2026-12-06),
     /// Compare, Sync Pictures and the filmstrip, the faces, the zoom and the turn.
     public static let defaults: Set<ViewerToolbarItem> = [
@@ -98,7 +97,7 @@ public struct ViewerToolbarSection: Sendable, Equatable {
         ViewerToolbarSection(
             title: "Picture Tools",
             items: [.histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview]),
-        ViewerToolbarSection(title: "Pointer Tools", items: [.zoomTool, .selectArea, .liveText, .copyPictureText]),
+        ViewerToolbarSection(title: "Pointer Tools", items: [.zoomTool, .selectArea, .liveText]),
         ViewerToolbarSection(
             title: "Compare, Sync and Selection", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSelection]),
         ViewerToolbarSection(title: "Text", items: [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor]),
@@ -140,11 +139,14 @@ public enum ViewerToolbar {
         setting(item, shown: !shown(kept).contains(item), in: kept)
     }
 
-    /// A saved value read back: a list of the items' names in any order, unknown and repeated names left out; nil for
-    /// none or anything that isn't a list, which is the default. An empty list is kept: every button unticked.
+    /// A saved value read back: a list of the items' names in any order, unknown and repeated names left out (a button
+    /// a later version took away, Copy Text in Picture's); nil for none or anything that isn't a list, which is the
+    /// default, and for the default's ticks, as `setting` keeps them, so a bar that had only a button since taken away
+    /// added follows the default again. An empty list is kept: every button unticked.
     public static func sanitize(_ value: JSONNode?) -> [ViewerToolbarItem]? {
         guard let names = value?.array else { return nil }
-        return ordered(Set(names.compactMap { $0.string.flatMap(ViewerToolbarItem.init(rawValue:)) }))
+        let items = Set(names.compactMap { $0.string.flatMap(ViewerToolbarItem.init(rawValue:)) })
+        return items == ViewerToolbarItem.defaults ? nil : ordered(items)
     }
 
     private static func ordered(_ items: Set<ViewerToolbarItem>) -> [ViewerToolbarItem] {

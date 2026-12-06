@@ -77,7 +77,7 @@ import Testing
     // No pointer tool at first, so a Mac that never turns Live Text on never analyzes a picture; one at a time, each
     // turning the one before off (the owner, 2026-12-06); kept with the other tools, but on a line of its own in Tab
     // View Options and Folder View Options, not in the Picture Tools pull-down. T is Live Text's, M Select Area's, and
-    // the Zoom tool and Copy Text in Picture have no key.
+    // the Zoom tool has no key.
     @Test func pointerToolIsOneAtATimeAndKept() throws {
         let shown = PictureToolsShown()
         #expect(shown.pointer == .none)
@@ -128,8 +128,18 @@ import Testing
         #expect(resolved.viewerCommand(pressed: "T") == .viewerLiveText)
         #expect(resolved.viewerCommand(pressed: "M") == .viewerSelectArea)
         #expect(ShortcutCommands.definition(.viewerZoomTool).defaults.isEmpty)
-        #expect(ShortcutCommands.definition(.viewerCopyPictureText).defaults.isEmpty)
-        #expect(ShortcutCommands.definition(.viewerCopyPictureText).label == "Copy Text in Picture")
+    }
+
+    // Copy Text in Picture is gone (the owner, 2026-12-06: Select All then Copy does what it did): no command, and a
+    // key given to it in Settings → Shortcuts is let go as the settings are read, the keys of the others kept.
+    @Test func copyTextInPictureIsGoneAndItsKeyLetGo() {
+        #expect(ShortcutCommandID(rawValue: "viewerCopyPictureText") == nil)
+        #expect(!ShortcutCommands.all.contains { $0.label == "Copy Text in Picture" })
+        let saved = ShortcutCommands.sanitizeOverrides(
+            .object([
+                "viewerCopyPictureText": .array([.string("Cmd+K")]), "viewerZoomTool": .array([.string("Shift+M")]),
+            ]))
+        #expect(saved == ["viewerZoomTool": ["Shift+M"]])
     }
 
     // Settings saved before the pointer tools said Live Text on or off: on is Live Text still, off no pointer tool, and

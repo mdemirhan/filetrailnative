@@ -136,6 +136,9 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The pages of the PDF, or the slides of the presentation, the pane shows, which Go to Page goes among; 0 for
     /// anything else.
     public var filePageCount = 0
+    /// Whether Select All selects something in the Viewer view while it has the keyboard (`ViewerSelectAll`): nil
+    /// anywhere else, where Select All is always on.
+    public var viewerSelectsAll: Bool?
 
     public init(
         shortcutContext: ShortcutContext = ShortcutContext(), currentPath: String = "",
@@ -680,6 +683,10 @@ public enum CommandAvailability {
         // A preview view's background, or the Viewer view's own.
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
             return (context.previewsShown ?? true) || context.viewerViewShown
+        // In the Viewer view, what is in front: nothing to select there (a movie, a card, an empty text, slides, Live
+        // Text still finding the text) dims it.
+        case .editSelectAll:
+            return context.viewerSelectsAll ?? true
         default:
             return true
         }

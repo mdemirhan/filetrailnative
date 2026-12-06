@@ -481,42 +481,129 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isDirty && tab.viewerInView === viewer)
         }
 
-        // Select All selects every item the strip shows, folders too, the file shown leading, and the Viewer shows them
-        // together;
-        // Deselect All selects nothing, as in a list, and the Viewer says so; Invert Selection the rest, then every item
-        // but the one selected.
+        // Select All with two or more shown together selects every item the strip shows, folders too, the item leading
+        // kept, and the Viewer shows them together; with nothing selected, every item too. Deselect All selects
+        // nothing, as in a list, and the Viewer says so; Invert Selection the rest, then every item but the one
+        // selected.
         @Test func selectAllDeselectAndInvertInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p2.jpg")])
+            pane.content.select(paths: [real(harness, "p2.jpg"), real(harness, "t.txt")], leadingWithFirstListed: true)
             tab.perform(.viewAsViewer)
             let viewer = try viewer(tab)
-            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            #expect(await waitUntil { viewer.showsSeveral })
             tab.focusPane(pane)
+            #expect(tab.viewerSelectAll(in: pane) == .items && tab.canPerform(.editSelectAll))
             tab.perform(.editSelectAll)
-            #expect(
-                names(pane.content.selection.paths) == [
-                    "Alpha", "Beta", "Gamma", "note.txt", "p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg", "t.txt",
-                ])
+            let everything = [
+                "Alpha", "Beta", "Gamma", "note.txt", "p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg", "t.txt",
+            ]
+            #expect(names(pane.content.selection.paths) == everything)
             #expect(pane.content.selection.leadPath == real(harness, "p2.jpg"))
             #expect(await waitUntil { viewer.showsSeveral && viewer.severalLead == real(harness, "p2.jpg") })
             tab.perform(.deselectAll)
             #expect(pane.content.selection.paths.isEmpty)
             #expect(await waitUntil { viewer.showsNothing })
+            // Nothing selected: every item too.
+            #expect(tab.viewerSelectAll(in: pane) == .items && tab.canPerform(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(names(pane.content.selection.paths) == everything)
+            #expect(await waitUntil { viewer.showsSeveral })
+            tab.perform(.deselectAll)
+            #expect(await waitUntil { viewer.showsNothing })
             tab.perform(.invertSelection)
-            let everything = pane.content.selection.paths.count
-            #expect(everything == pane.content.entries.count)
+            #expect(pane.content.selection.paths.count == pane.content.entries.count)
             #expect(await waitUntil { viewer.showsSeveral })
             pane.content.select(paths: [real(harness, "p2.jpg")])
             #expect(await waitUntil { !viewer.showsSeveral && viewer.path == real(harness, "p2.jpg") })
             tab.perform(.invertSelection)
             #expect(!pane.content.selection.paths.contains(real(harness, "p2.jpg")))
-            #expect(pane.content.selection.paths.count == everything - 1)
+            #expect(pane.content.selection.paths.count == everything.count - 1)
             #expect(
                 await waitUntil { viewer.showsSeveral && !viewer.pictures.pathsShown.contains(real(harness, "p2.jpg")) }
             )
+        }
+
+        /// ⌘A as it is pressed, or held down, for the window's keys.
+        private func commandA(repeating: Bool = false) throws -> NSEvent {
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+                    context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: repeating, keyCode: 0))
+        }
+
+        // One folder shown, its card: nothing to select, so Select All is dimmed, and its key, which the dimmed item
+        // would keep and do nothing with, is the window's, which beeps and selects no item; a text shown alone selects
+        // its own text, not the items, and its key is the menu's.
+        @Test func selectAllOverAFoldersCardSelectsNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "Beta")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.shownCard == .folder })
+            tab.focusPane(pane)
+            #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
+            #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
+            #expect(!tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(try tab.keyOfDimmedItem(commandA()))
+            // Held down, the window keeps taking it.
+            #expect(try tab.keyOfDimmedItem(commandA(repeating: true)))
+            tab.perform(.editSelectAll)
+            #expect(pane.content.selection.paths == [real(harness, "Beta")])
+            #expect(viewer.shownCard == .folder && !viewer.showsSeveral)
+            pane.content.select(paths: [real(harness, "t.txt")])
+            #expect(await waitUntil { viewer.path == real(harness, "t.txt") && viewer.textView.string == "words\n" })
+            #expect(tab.viewerSelectAll(in: pane) == .text && tab.canPerform(.editSelectAll))
+            #expect(try !tab.keyOfDimmedItem(commandA()))
+            #expect(tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(viewer.textView.selectedRange() == NSRange(location: 0, length: 6))
+            #expect(pane.content.selection.paths == [real(harness, "t.txt")])
+            // A key held down selects once: its repeats select nothing again.
+            viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
+            let held = try commandA(repeating: true)
+            let pressed = try commandA()
+            tab.currentEvent = { held }
+            tab.perform(.editSelectAll)
+            #expect(viewer.textView.selectedRange().length == 0)
+            tab.currentEvent = { pressed }
+            tab.perform(.editSelectAll)
+            #expect(viewer.textView.selectedRange() == NSRange(location: 0, length: 6))
+        }
+
+        // With two panes, Select All acts where the keyboard is: in the list of the other pane, its items, the Viewer's
+        // pane left as it was; the menu's Select All isn't dimmed by what the Viewer shows there.
+        @Test func selectAllActsInThePaneWithTheKeyboard() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let first = tab.activePane
+            first.content.select(paths: [real(harness, "Beta")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            #expect(await waitUntil { viewer.shownCard == .folder })
+            tab.perform(.toggleTwoPanes)
+            let second = try #require(tab.panes.first { $0 !== first })
+            #expect(await waitUntil { second.content.listedEntry(at: real(harness, "t.txt")) != nil })
+            tab.focusPane(second)
+            #expect(await waitUntil { tab.activePane === second })
+            // A pane opened from another takes its view: this one goes to List.
+            tab.perform(.viewAsList)
+            #expect(await waitUntil { tab.viewerInView == nil })
+            #expect(tab.viewerSelectAll(in: second) == nil && viewer.shownCard == .folder)
+            #expect(tab.canPerform(.editSelectAll))
+            tab.perform(.editSelectAll)
+            #expect(second.content.selection.paths.count == second.content.entries.count)
+            #expect(first.content.selection.paths == [real(harness, "Beta")])
+            #expect(viewer.shownCard == .folder)
+            // Back in the Viewer's pane: its card again has nothing to select.
+            tab.focusPane(first)
+            #expect(await waitUntil { tab.activePane === first })
+            #expect(!tab.canPerform(.editSelectAll))
         }
 
         // MARK: Compare is a layout of the selection

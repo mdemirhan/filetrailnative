@@ -60,6 +60,15 @@ final class PictureAreaView: NSView {
         window?.invalidateCursorRects(for: self)
     }
 
+    /// Select All: the area is the whole picture, a drag under way ended first; false with no picture drawn.
+    @discardableResult
+    func selectWhole() -> Bool {
+        guard isActive, let size = pictureSize else { return false }
+        if drag != nil { cancelDrag() }
+        area = PictureAreaGeometry.drawn(from: .zero, to: CGPoint(x: size.width, y: size.height), in: size)
+        return area != nil
+    }
+
     /// Sets the area, in the pixels of the picture as it shows: a test seam, as a drag would draw it.
     func select(_ rect: CGRect) {
         guard let size = pictureSize else { return }

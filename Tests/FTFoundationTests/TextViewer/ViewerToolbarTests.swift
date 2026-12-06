@@ -12,7 +12,7 @@ import Testing
     // The default is the bar before Show in Toolbar, with the faces, Sync Pictures, the focus point and the pointer
     // tools: the picture's four tools, the focus point, the Zoom tool, Select Area and Live Text (the owner,
     // 2026-12-06, so the three read as one group), Compare, Sync Pictures, the filmstrip, the faces, the zoom and the
-    // turn. Scores, Zoom to Focus Point and Copy Text in Picture are Show in Toolbar's to add (the owner, 2026-12-05).
+    // turn. Scores and Zoom to Focus Point are Show in Toolbar's to add (the owner, 2026-12-05).
     @Test func theDefaultIsTheBarAsItWasWithTheFaces() {
         #expect(
             ViewerToolbarItem.defaults == [
@@ -20,7 +20,6 @@ import Testing
                 .compare, .sync, .filmstrip, .faces, .zoom, .rotate,
             ])
         #expect(!ViewerToolbarItem.defaults.contains(.scores) && !ViewerToolbarItem.defaults.contains(.focusZoom))
-        #expect(!ViewerToolbarItem.defaults.contains(.copyPictureText))
         #expect(ViewerToolbar.shown(nil) == ViewerToolbarItem.defaults)
         #expect(ViewerToolbar.shown([]) == [])
         #expect(ViewerToolbar.shown([.find, .histogram]) == [.find, .histogram])
@@ -36,7 +35,7 @@ import Testing
             ViewerToolbarSection.sections(for: .picture).map(\.title) == [
                 "Picture Tools", "Pointer Tools", "Compare, Sync and Selection", "Zoom and Turn", "Every File",
             ])
-        #expect(listed(.picture)["Pointer Tools"] == [.zoomTool, .selectArea, .liveText, .copyPictureText])
+        #expect(listed(.picture)["Pointer Tools"] == [.zoomTool, .selectArea, .liveText])
         #expect(listed(.picture)["Zoom and Turn"] == [.faces, .focusZoom, .zoom, .rotate])
         #expect(
             listed(.picture)["Picture Tools"] == [
@@ -102,5 +101,22 @@ import Testing
         let settings = TextViewerSettings.sanitize(try node(#"{"toolbarItems": ["navigator"]}"#))
         #expect(settings.toolbarItems == [.navigator])
         #expect(TextViewerSettings.sanitize(try node("{}")).toolbarItems == nil)
+    }
+
+    // A button a later version took away (Copy Text in Picture, 2026-12-06: Select All then Copy does what it did) is
+    // left out of what was kept; what is left being the default's ticks, nothing is kept, so the bar follows the
+    // default again as later versions add to it, as it does once a tick brings it back to the default's.
+    @Test func aButtonTakenAwayIsLeftOutOfTheTicksKept() throws {
+        let defaults = ViewerToolbarItem.allCases.filter(ViewerToolbarItem.defaults.contains).map {
+            "\"\($0.rawValue)\""
+        }
+        let withRemoved = "[" + (defaults + [#""copyPictureText""#]).joined(separator: ", ") + "]"
+        #expect(ViewerToolbar.sanitize(try node(withRemoved)) == nil)
+        #expect(TextViewerSettings.sanitize(try node(#"{"toolbarItems": \#(withRemoved)}"#)).toolbarItems == nil)
+        // With another change of the owner's kept beside it, that change stays.
+        #expect(
+            ViewerToolbar.sanitize(try node(#"["copyPictureText", "liveText", "find"]"#)) == [.liveText, .find])
+        // The default's ticks written by hand read as the default too, as `setting` would have kept them.
+        #expect(ViewerToolbar.sanitize(try node("[" + defaults.joined(separator: ", ") + "]")) == nil)
     }
 }

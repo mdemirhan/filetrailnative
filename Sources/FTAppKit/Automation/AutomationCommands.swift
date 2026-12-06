@@ -93,6 +93,14 @@
                     }
                     return .init(.ok)
                 }
+                // In the Viewer view it is the window's to decide, as from the menu: inside the one item shown, or
+                // every item.
+                if command == .editSelectAll, !controller.isDialogOpen, controller.focusedPane == .content,
+                    controller.viewerInView != nil
+                {
+                    controller.perform(command)
+                    return .init(.ok)
+                }
                 // Select All outside a field is the focused pane's.
                 // The window's command sends it to the key window, so here it goes up this window's responder chain.
                 if command == .editSelectAll, !controller.isDialogOpen, let responder = window.firstResponder {
