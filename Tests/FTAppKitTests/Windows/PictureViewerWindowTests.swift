@@ -1142,14 +1142,58 @@ extension ExplorerWindowlessTests {
             pasteboard.setString("newer", forType: .string)
             #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 3 })
             #expect(copied.last == .dropped && pasteboard.string(forType: .string) == "newer")
+            // Copy asked again for the same area once something else was copied: a copy of its own, which lands, the one
+            // before it let go before it began, without a word.
+            #expect(viewer.performEdit(.editCopy))
+            pasteboard.clearContents()
+            pasteboard.setString("newer still", forType: .string)
+            #expect(viewer.performEdit(.editCopy))
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 4 })
+            #expect(copied.last == .copied(drawn.size) && pasteboard.data(forType: .png) != nil, "\(copied)")
+            // Two areas asked one after the other: the later one lands, the earlier one's let go; a copy that takes a
+            // while says so first.
+            var events: [ViewerPictures.AreaCopyEvent] = []
+            viewer.pictures.onAreaCopy = { events.append($0) }
+            viewer.pictures.areaCopySlowDelay = .zero
+            area.select(CGRect(x: 0, y: 0, width: 800, height: 400))
+            #expect(viewer.performEdit(.editCopy))
+            area.select(CGRect(x: 1600, y: 0, width: 400, height: 300))
+            #expect(viewer.performEdit(.editCopy))
+            #expect(
+                await waitUntil {
+                    !viewer.pictures.isCopyingArea && events.contains(.copied(CGSize(width: 400, height: 300)))
+                })
+            #expect(!events.contains(.copied(CGSize(width: 800, height: 400))) && events.contains(.slow))
+            let later = try #require(pasteboard.data(forType: .png).flatMap { NSBitmapImageRep(data: $0) })
+            #expect(later.pixelsWide == 400 && later.pixelsHigh == 300)
+            viewer.pictures.onAreaCopy = { if $0 != .slow { copied.append($0) } }
+            viewer.pictures.areaCopySlowDelay = .milliseconds(500)
+            area.select(drawn)
             // The right-click menu: Copy Area first inside the area, not outside it.
             let inside = try onPicture(image, x: 0.5, down: 0.5)
             let outside = try onPicture(image, x: 0.1, down: 0.1)
-            #expect(viewer.pictures.areaMenu(atWindowPoint: inside)?.items.map(\.title) == ["Copy Area"])
+            #expect(
+                viewer.pictures.areaMenu(atWindowPoint: inside)?.items.map(\.title) == ["Copy Area", "Zoom to Area"])
             #expect(viewer.pictures.areaMenu(atWindowPoint: outside) == nil)
             #expect(
                 viewer.fileContextMenu(adding: viewer.pictures.areaMenu(atWindowPoint: inside))?.items.first?.title
                     == "Copy Area")
+            // A double-click inside the area zooms to it, the area filling the pane, kept; again, the picture fits. ⇧ goes to
+            // 100% as anywhere. The menu's Zoom to Area does the same.
+            try click(area, at: inside, count: 2, in: window)
+            #expect(
+                image.fit == .none && abs(image.scale - image.scale(fillingShown: drawn)) < 0.001 && area.area == drawn)
+            let shown = try #require(area.areaFrame)
+            let room = image.bounds.insetBy(dx: ViewerImageView.margin, dy: ViewerImageView.margin)
+            #expect(abs(shown.width - room.width) <= 2 || abs(shown.height - room.height) <= 2, "\(shown) \(room)")
+            try click(area, at: try onPicture(image, x: 0.5, down: 0.5), count: 2, in: window)
+            #expect(image.fit != .none && area.area == drawn)
+            let zoom = try #require(viewer.pictures.areaMenu(atWindowPoint: inside)?.items.last)
+            _ = zoom.target?.perform(zoom.action)
+            #expect(image.fit == .none && abs(image.scale - image.scale(fillingShown: drawn)) < 0.001)
+            try click(area, at: try onPicture(image, x: 0.5, down: 0.5), count: 2, .shift, in: window)
+            #expect(image.isActualSize && area.area == drawn)
+            image.fitToPane()
             // A drag inside moves it, held inside the picture; one on a corner resizes it.
             try drag(area, from: inside, to: try onPicture(image, x: 0.95, down: 0.5), in: window)
             let moved = try #require(area.area)
@@ -1174,15 +1218,45 @@ extension ExplorerWindowlessTests {
             #expect(image.shownSize == NSSize(width: 1600, height: 2400))
             area.select(CGRect(x: 200, y: 100, width: 1200, height: 900))
             #expect(viewer.performEdit(.editCopy))
-            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 4 })
+            #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 5 })
             let turnedData = try #require(pasteboard.data(forType: .png))
             let turned = try #require(NSBitmapImageRep(data: turnedData))
             #expect(turned.pixelsWide == 1200 && turned.pixelsHigh == 900)
             #expect(try color(of: turnedData, x: 600, y: 450) == "red")
+            // The window losing the keyboard in the middle of a drag ends it: the rest of it moves nothing.
+            area.select(CGRect(x: 100, y: 100, width: 300, height: 200))
+            let before = try #require(area.area)
+            let grab = try #require(area.areaFrame)
+            let grabbed = window.contentView!.convert(NSPoint(x: grab.midX, y: grab.midY), from: area)
+            area.mouseDown(with: try #require(MouseEvents.event(.leftMouseDown, at: grabbed, in: window)))
+            viewer.letGoOfHolds()
+            area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: outside, in: window)))
+            area.mouseUp(with: try #require(MouseEvents.event(.leftMouseUp, at: outside, in: window)))
+            #expect(area.area == before)
+            // A click that only brings the window forward isn't the area's, nor is a press on a scroll bar kept beside
+            // the picture.
+            #expect(!area.acceptsFirstMouse(for: nil))
+            image.scrollerStyle = .legacy
+            image.zoom(to: 1)
+            window.layoutIfNeeded()
+            let scroller = try #require(image.verticalScroller)
+            if !scroller.isHidden {
+                let onScroller = area.superview!.convert(
+                    NSPoint(x: scroller.bounds.midX, y: scroller.bounds.midY), from: scroller)
+                #expect(area.hitTest(onScroller) == nil)
+                let onPictureRoom = area.superview!.convert(
+                    NSPoint(x: image.contentView.bounds.midX, y: image.contentView.bounds.midY), from: image.contentView
+                )
+                #expect(area.hitTest(onPictureRoom) === area)
+            }
+            image.scrollerStyle = NSScroller.preferredScrollerStyle
+            image.fitToPane()
+            area.clear()
             // Another file in the middle of a drag: no area, and the rest of that drag draws none on it; Select Area still
             // on.
             area.mouseDown(with: try #require(MouseEvents.event(.leftMouseDown, at: inside, in: window)))
             area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: outside, in: window)))
+            #expect(area.area != nil)
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "q.jpg") && slot.drawn != nil })
             area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: inside, in: window)))

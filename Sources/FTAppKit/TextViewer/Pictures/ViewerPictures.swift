@@ -793,8 +793,14 @@ final class ViewerPictures {
     /// The copy being made, and how many were asked for: one is made at a time, a later one waiting for the one before
     /// to end (whose work can't be stopped once begun, and whose result is let go), so held-down keys or several
     /// presses never make several pictures of a large file at once.
-    private var areaCopying: (key: AreaCopyKey, task: Task<Void, Never>)?
-    private var areaCopies = 0
+    private var areaCopying: (key: AreaCopyKey, copiedAt: Int, task: Task<Void, Never>)?
+    /// How many copies were asked for, held by each copy's task too, so the latest is known after the viewer is let
+    /// go: only it lands.
+    private final class AreaCopyCount {
+        var asked = 0
+    }
+
+    private let areaCopies = AreaCopyCount()
     /// How many copies had their picture made, for a test.
     private(set) var areaCopiesMade = 0
 
@@ -808,9 +814,12 @@ final class ViewerPictures {
         let key = AreaCopyKey(
             path: path, modified: main.versions.modified, upright: main.imageView.uprightPixels(ofShown: rect).integral,
             rotation: main.imageView.rotation)
-        if areaCopying?.key == key { return true }
-        areaCopies += 1
-        let number = areaCopies
+        // The same area asked again while it is made is that copy, unless something else was copied since, which that
+        // copy would then let go: this one is asked anew, after it.
+        if let copying = areaCopying, copying.key == key, copying.copiedAt == pasteboard.changeCount { return true }
+        let count = areaCopies
+        count.asked += 1
+        let number = count.asked
         let before = areaCopying?.task
         let url = DiskPath(path).url(isDirectory: false)
         let pasteboard = self.pasteboard
@@ -822,7 +831,7 @@ final class ViewerPictures {
             // The copy before ends first; one asked for after this one meanwhile takes its place. A viewer gone
             // meanwhile asks for no other, so its copy still lands.
             await before?.value
-            let current: @MainActor () -> Bool = { self.map { $0.areaCopies == number } ?? true }
+            let current: @MainActor () -> Bool = { count.asked == number }
             guard current() else { return }
             let slow = Task { @MainActor in
                 try? await Task.sleep(for: slowDelay)
@@ -840,7 +849,7 @@ final class ViewerPictures {
             self?.areaCopiesMade += 1
             let made = header.isRaw ? await loader.renderingPart(work) : await PictureWork.run(work)
             slow.cancel()
-            if let self, self.areaCopies == number { self.areaCopying = nil }
+            if current() { self?.areaCopying = nil }
             // A later copy asked for, or something else copied since: this one is let go.
             guard current(), pasteboard.changeCount == copiedAt else { return tell(.dropped) }
             guard let made else { return tell(.failed) }
@@ -848,28 +857,33 @@ final class ViewerPictures {
             pasteboard.setData(made.png, forType: .png)
             tell(.copied(made.size))
         }
-        areaCopying = (key, task)
+        areaCopying = (key, copiedAt, task)
         return true
     }
 
     /// Whether an area is being made for the clipboard, for a test.
     var isCopyingArea: Bool { areaCopying != nil }
 
-    /// The menu's own items for a right-click at `point`, in the window: Copy Area inside the area drawn; nil
-    /// elsewhere.
+    /// The menu's own items for a right-click at `point`, in the window: Copy Area and Zoom to Area inside the area
+    /// drawn; nil elsewhere.
     func areaMenu(atWindowPoint point: NSPoint) -> NSMenu? {
         let view = main.panel.area
         guard hasAreaSelected, let frame = view.areaFrame, frame.contains(view.convert(point, from: nil)) else {
             return nil
         }
         let menu = NSMenu()
-        let item = NSMenuItem(title: "Copy Area", action: #selector(AreaMenuTarget.copyArea), keyEquivalent: "")
-        item.target = areaMenuTarget
-        menu.addItem(item)
+        for (title, action) in [
+            ("Copy Area", #selector(AreaMenuTarget.copyArea)), ("Zoom to Area", #selector(AreaMenuTarget.zoomToArea)),
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = areaMenuTarget
+            menu.addItem(item)
+        }
         return menu
     }
 
-    private lazy var areaMenuTarget = AreaMenuTarget { [weak self] in self?.copyArea() }
+    private lazy var areaMenuTarget = AreaMenuTarget(
+        copy: { [weak self] in self?.copyArea() }, zoom: { [weak self] in self?.main.panel.area.zoomToArea() })
 
     /// Told what Copy Text in Picture copied: its count of lines.
     var onCopiedText: (Int) -> Void = { _ in }

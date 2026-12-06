@@ -1627,7 +1627,9 @@ final class PictureSlot {
     /// Compare, Zoom or none, as Live Text and Select Area are the picture's shown alone.
     private func updatePointer() {
         let tool = tools.pointer
-        imageView.pointerTool = isShownAlone || tool == .zoom ? tool : .none
+        // Select Area chosen where it can't show (an animation, nothing drawn yet): the picture is as with no tool.
+        let shown = tool == .selectArea && !showsArea ? .none : tool
+        imageView.pointerTool = isShownAlone || shown == .zoom ? shown : .none
         panel.area.isActive = showsArea
     }
 

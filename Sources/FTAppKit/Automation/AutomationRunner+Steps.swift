@@ -415,7 +415,14 @@
                     + (area == nil ? "" : " [\(slot.panel.area.drawnReport)]") + "; pointer "
                     + "\(picture.pointerTool.rawValue); first responder "
                     + "\(window.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "none"); zoom "
-                    + String(format: "%.2f", picture.scale) + "; fit \(picture.fit)")
+                    + String(format: "%.2f", picture.scale) + "; fit \(picture.fit); scrollers "
+                    + [picture.verticalScroller, picture.horizontalScroller].map { scroller in
+                        scroller.map {
+                            String(
+                                format: "%@ alpha %.2f%@", $0.scrollerStyle == .overlay ? "overlay" : "legacy",
+                                $0.alphaValue, $0.isHiddenOrHasHiddenAncestor ? " hidden" : "")
+                        } ?? "none"
+                    }.joined(separator: ", "))
         }
 
         // MARK: Dialogs

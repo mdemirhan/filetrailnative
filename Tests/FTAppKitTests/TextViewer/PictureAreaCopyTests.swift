@@ -178,6 +178,51 @@ struct PictureAreaCopyTests {
         }
     }
 
+    // An extended-range float picture (as OpenEXR and Radiance files read), which has no 8-bit context in its own
+    // space, is drawn in sRGB for its PNG.
+    @Test func anExtendedRangePictureIsCopiedInSRGB() throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+        let float = try halves(
+            width: 64, height: 32, space: space, left: [1, 0, 0, 1], right: [0, 0, 1, 1], bits: 32,
+            info: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue)
+        #expect(try redAndBlue(float, x: 8, y: 16).red > 200)
+        let rgb = try #require(PictureAreaCopy.rgb(float))
+        #expect(try redAndBlue(rgb, x: 8, y: 16).red > 200)
+        #expect(rgb.bitsPerComponent == 8 && rgb.colorSpace?.model == .rgb)
+        let png = try #require(PictureAreaCopy.clipboardPNG(float))
+        let read = try #require(
+            CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        let left = try redAndBlue(read, x: 8, y: 16)
+        #expect(read.width == 64 && left.red > 200 && left.blue < 60, "\(left)")
+    }
+
+    // A palette PNG is cut as it is stored, its pixels kept.
+    @Test func aPalettePictureIsCopiedAsStored() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let base = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let table: [UInt8] = [255, 0, 0, 0, 0, 255]
+        let space = try #require(CGColorSpace(indexedBaseSpace: base, last: 1, colorTable: table))
+        var indices = [UInt8](repeating: 0, count: 40 * 20)
+        for y in 0..<20 { for x in 20..<40 { indices[y * 40 + x] = 1 } }
+        let provider = try #require(CGDataProvider(data: Data(indices) as CFData))
+        let palette = try #require(
+            CGImage(
+                width: 40, height: 20, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: 40, space: space,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil,
+                shouldInterpolate: false, intent: .defaultIntent))
+        let url = folder.appending(path: "palette.png")
+        try write(palette, to: url, as: .png)
+        let header = try #require(PictureReader.header(url, path: url.path))
+        let part = try #require(
+            PictureAreaCopy.image(
+                url, header: header, upright: CGRect(x: 10, y: 5, width: 20, height: 10), rotation: PictureRotation()))
+        #expect(part.width == 20 && part.height == 10)
+        let left = try redAndBlue(part, x: 2, y: 5)
+        let right = try redAndBlue(part, x: 17, y: 5)
+        #expect(left.red == 255 && left.blue == 0 && right.blue == 255 && right.red == 0, "\(left) \(right)")
+    }
+
     // A PNG's part is its own pixels, its colour space kept; turned as the Viewer shows it, the part turns too.
     @Test func aPictureIsCopiedAtItsOwnPixelsInItsOwnColorSpace() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "area-copy-\(UUID().uuidString)")

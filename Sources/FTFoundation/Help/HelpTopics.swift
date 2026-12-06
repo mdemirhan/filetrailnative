@@ -767,7 +767,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Pointer tools",
                             description:
-                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area that Copy copies at the picture’s own pixels, and {viewerLiveText} selects the text in the picture."
+                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area that Copy copies at the picture’s own pixels (a double-click inside it zooms to it), and {viewerLiveText} selects the text in the picture."
                         ),
                         HelpRow(
                             label: "Live Text",

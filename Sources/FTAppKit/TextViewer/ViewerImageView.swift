@@ -205,6 +205,39 @@ final class ViewerImageView: NSScrollView {
         canvas.uprightRect(of: rect, pixelSize: pixelSize, rotation: rotation)
     }
 
+    /// The scale at which `rect`, in the pixels of the picture as it shows, fills the pane, its margin around it: the
+    /// side that fits first touches the margin, the picture keeping its shape. Within the scales the viewer has.
+    func scale(fillingShown rect: CGRect) -> CGFloat {
+        let room = NSSize(width: bounds.width - 2 * Self.margin, height: bounds.height - 2 * Self.margin)
+        guard rect.width > 0, rect.height > 0, room.width > 0, room.height > 0 else { return scale }
+        return min(
+            max(min(room.width / rect.width, room.height / rect.height), Self.scales.lowerBound),
+            Self.scales.upperBound)
+    }
+
+    /// Zoom to Area (the owner, 2026-12-06): `rect`, in the pixels of the picture as it shows, fills the pane, at its
+    /// middle; shown so already, the picture fits again, as every zoom here goes back. Not the zoom chosen: Z keeps
+    /// going to the one chosen by hand.
+    func zoomToShown(_ rect: CGRect) {
+        guard image != nil, rect.width > 0, rect.height > 0 else { return }
+        let target = scale(fillingShown: rect)
+        let size = shownSize
+        let middle = CGPoint(x: rect.midX / size.width, y: rect.midY / size.height)
+        let place = self.place
+        byUser {
+            if fit == .none, abs(scale - target) < 0.001, abs(place.middle.x - middle.x) < 0.01,
+                abs(place.middle.y - middle.y) < 0.01
+            {
+                fitToPane()
+                return
+            }
+            fit = .none
+            magnification = target
+            center(on: middle)
+            onChange()
+        }
+    }
+
     /// A click Select Area's area passes on, at `point` of `view`: a double-click zooms there as on the picture.
     func areaClicked(at point: NSPoint, of view: NSView, count: Int, inverts: Bool, shift: Bool) {
         clicked(
