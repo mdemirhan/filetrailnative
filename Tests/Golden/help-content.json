@@ -198,7 +198,7 @@
           {
             "group": "photos",
             "shortcut": "Z",
-            "description": "Show the picture in a file shown at the zoom last chosen, or fit it again"
+            "description": "Zoom the picture to the zoom last chosen or the area drawn, or fit it again"
           },
           {
             "group": "photos",
@@ -1655,7 +1655,7 @@
           {
             "group": "photos",
             "shortcut": "Z",
-            "description": "Show the picture in a file shown at the zoom last chosen, or fit it again"
+            "description": "Zoom the picture to the zoom last chosen or the area drawn, or fit it again"
           },
           {
             "group": "photos",

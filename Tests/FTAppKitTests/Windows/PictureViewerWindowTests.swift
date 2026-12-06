@@ -1191,6 +1191,7 @@ extension ExplorerWindowlessTests {
             // Zoom to Area is the zoom chosen, as ⌘+'s is (the owner, 2026-12-06); Z with an area drawn zooms to the
             // area, as a double-click in it does, and Z again fits. Drawing or moving an area chooses no zoom.
             let areaScale = image.scale(fillingShown: drawn)
+            #expect(abs(areaScale - 1) > 0.01)
             #expect(abs((tab.activePane.viewerLastZoom ?? 0) - areaScale) < 0.001)
             image.zoom(to: 1)
             image.fitToPane()
@@ -1203,6 +1204,18 @@ extension ExplorerWindowlessTests {
             #expect(abs((tab.activePane.viewerLastZoom ?? 0) - areaScale) < 0.001)
             try press("z", 6, in: tab)
             #expect(image.fit != .none)
+            // An area spanning the side that decides the fit fills the pane already: Z makes the ordinary zoom at its
+            // middle, to the zoom chosen, rather than nothing.
+            let wide = CGRect(x: 0, y: 600, width: 2400, height: 300)
+            let tall = CGRect(x: 1100, y: 0, width: 200, height: 1600)
+            let strip = abs(image.scale(fillingShown: wide) - image.scale) < 0.001 ? wide : tall
+            #expect(abs(image.scale(fillingShown: strip) - image.scale) < 0.001)
+            area.select(strip)
+            try press("z", 6, in: tab)
+            #expect(image.fit == .none && abs(image.scale - areaScale) < 0.001)
+            try press("z", 6, in: tab)
+            #expect(image.fit != .none)
+            area.select(drawn)
             // ⌃Z stays 100% or fit, area or not.
             try press("z", 6, .control, in: tab)
             #expect(image.isActualSize)
@@ -1217,7 +1230,7 @@ extension ExplorerWindowlessTests {
             // An area in a corner, and one much narrower than the pane: the place stops at the picture's edges short of
             // the area's middle, and a double-click again still fits.
             for corner in [
-                CGRect(x: 0, y: 0, width: 1200, height: 800), CGRect(x: 2300, y: 0, width: 100, height: 1600),
+                CGRect(x: 0, y: 0, width: 1200, height: 800), CGRect(x: 2300, y: 0, width: 100, height: 900),
             ] {
                 area.select(corner)
                 let frame = try #require(area.areaFrame)
@@ -1248,8 +1261,10 @@ extension ExplorerWindowlessTests {
             #expect(image.fit != .none)
             area.select(drawn)
             // A drag inside moves it, held inside the picture; one on a corner resizes it.
+            let chosenBefore = tab.activePane.viewerLastZoom
             try drag(area, from: inside, to: try onPicture(image, x: 0.95, down: 0.5), in: window)
             let moved = try #require(area.area)
+            #expect(tab.activePane.viewerLastZoom == chosenBefore)
             #expect(moved.size == drawn.size && moved.maxX == 2400 && abs(moved.minY - drawn.minY) <= 2)
             // A click outside clears it; a double-click there zooms, the area gone.
             try click(area, at: outside, in: window)

@@ -328,7 +328,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   `J` (*Embedded JPEG* in the Picture menu, ticked while it shows) switches the picture shown between them, and RAW Files Show in the Picture menu chooses what every RAW shows: *Embedded JPEG, Then RAW*, *Embedded JPEG Only*, or *RAW Only*.
   RAWs from cameras macOS does not yet decode still display their embedded JPEG.
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
-  - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), at the place last zoomed to (the middle at first); double-click a point to zoom there (Shift-double-click for 100%) and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` toggles 100% and fit.
+  - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), or the area drawn with Select Area, at the place last zoomed to (the middle at first); double-click a point to zoom there (Shift-double-click for 100%) and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` toggles 100% and fit.
   - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the Picture menu); with several pictures shown, every zoomed picture has one, all the same size.
   - `H`: RGB histogram with shadow and highlight clipping percentages.
   - `E`: exposure warnings highlighting blown highlights in red and blocked shadows in blue.

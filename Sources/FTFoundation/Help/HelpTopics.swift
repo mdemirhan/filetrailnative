@@ -1220,7 +1220,7 @@ extension HelpContent {
             "Turn Follow on or off: the Viewer view shows what the other pane selects"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoom),
-            "Show the picture in a file shown at the zoom last chosen, or fit it again"),
+            "Zoom the picture to the zoom last chosen or the area drawn, or fit it again"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoomActual), "Show the picture in the viewer at 100%, or fit it again"),
         HelpShortcutItem(

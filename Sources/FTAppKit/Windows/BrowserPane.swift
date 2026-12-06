@@ -132,8 +132,9 @@ final class BrowserPane {
     /// Where another app moved or renamed the file the Viewer view shows, until the list shows it there and selects
     /// it: the selection follows the file, as the viewer does.
     var viewerFileMovedTo: (from: String, to: String)?
-    /// The zoom last chosen for a picture in the pane's viewer, which Z, a click, the holds and the faces zoom to (the
-    /// owner, 2026-12-04): kept while the app runs, through viewers closed and opened, and never saved.
+    /// The zoom last chosen for a picture in the pane's viewer, a Zoom to Area's too, which Z, a double-click, the holds
+    /// and the faces zoom to (the owner, 2026-12-04): kept while the app runs, through viewers closed and opened, and
+    /// never saved.
     var viewerLastZoom: CGFloat?
     /// The place last zoomed to in the pane's viewer, the middle of what showed as a share of the picture, where Z zooms
     /// with the pointer off the picture (the owner, 2026-12-04): kept as the last zoom is.

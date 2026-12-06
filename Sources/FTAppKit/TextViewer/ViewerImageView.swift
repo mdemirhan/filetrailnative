@@ -221,6 +221,10 @@ final class ViewerImageView: NSScrollView {
     func zoomToShown(_ rect: CGRect) {
         guard image != nil, rect.width > 0, rect.height > 0 else { return }
         let target = scale(fillingShown: rect)
+        // An area that fills the pane already with the picture fitted (one as wide as the picture where its width
+        // decides the fit): the zoom Z and a double-click make, at the area's middle, as zooming to it would change
+        // nothing on screen.
+        guard target > fitScale + 0.001 else { return zoomToggle(at: NSPoint(x: rect.midX, y: rect.midY)) }
         let size = shownSize
         let middle = CGPoint(x: rect.midX / size.width, y: rect.midY / size.height)
         let before = view
@@ -358,7 +362,7 @@ final class ViewerImageView: NSScrollView {
     /// The zoom last chosen in the pane (the owner, 2026-12-04): what Z, a double-click, the holds and the faces zoom to.
     /// Nil: none chosen yet, 100%.
     var lastZoom: () -> CGFloat? = { nil }
-    /// A zoom chosen by hand, above the picture fitted: ⌘+ and ⌘−, a pinch, Zoom to 50%, 200% or 100%.
+    /// A zoom chosen by hand, above the picture fitted: ⌘+ and ⌘−, a pinch, Zoom to 50%, 200% or 100%, Zoom to Area.
     var onZoomChosen: (CGFloat) -> Void = { _ in }
     /// The place last zoomed to in the pane, the middle of what showed as a share of the picture (the owner,
     /// 2026-12-04): where Z zooms with the pointer off the picture. Nil: none yet, the middle.
@@ -471,7 +475,7 @@ final class ViewerImageView: NSScrollView {
         canvas.window?.invalidateCursorRects(for: canvas)
     }
 
-    /// Z, and a double-click: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
+    /// Z with no area drawn, and a double-click outside one: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
     /// with none, at the place last zoomed to; zoomed, the picture fits the pane again. A picture smaller than the
     /// pane, which opens at 100%, the zoom it would go to, is enlarged to fit it instead, as Z did before the zoom
     /// last chosen: Z always changes what shows. Z again takes it back as it opens, not to a zoom chosen, so the next
