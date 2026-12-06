@@ -17,19 +17,26 @@ public struct FoundEdits: Equatable, Sendable {
     }
 }
 
-/// Finds the edits another app saved for a RAW: Lightroom's, Camera Raw's or Bridge's develop settings in the XMP
-/// sidecars beside it or, for a DNG, in the file itself; Capture One's in the settings file of a session beside it
-/// (`CaptureOne/Settings…/name.cos`). Where several apps saved edits, those saved last are applied. Reads files: off
-/// the main thread.
+/// Finds the edits another app saved for a RAW: Capture One's in the settings file of a session beside it
+/// (`CaptureOne/Settings…/name.cos`), or else Lightroom's, Camera Raw's or Bridge's develop settings in the XMP sidecars
+/// beside it or, for a DNG, in the file itself. Reads files: off the main thread.
 public enum SavedEditsLookup {
     /// The largest Capture One settings file read: one with many layers runs to a few hundred kilobytes.
     static let largestSettings = 8 << 20
 
-    /// The edits saved for the picture at `path`, those saved last where several apps saved some; nil where none is
-    /// found, or what is found leaves the picture as the app first renders it.
+    /// The edits saved for the picture at `path`; nil where none is found, or what is found leaves the picture as the
+    /// app first renders it. Capture One's come first, wherever its settings hold adjustments: an XMP sidecar's date
+    /// changes with any metadata written to it (stars, tags, by this app or another), so it says nothing of when its
+    /// develop settings were saved. Of Adobe's, found in more than one place (a sidecar by each name, a DNG's own), the
+    /// latest saved.
     /// Its sidecars and Capture One's file are read each time it is asked (a few small files, for the RAW rendered),
     /// and nothing of them is read before, so the views that read sidecars for their stars read no develop settings.
     public static func edits(ofPicture path: String) -> FoundEdits? {
+        if let settings = captureOneSettings(ofPicture: path), let date = modified(settings),
+            let edits = captureOneEdits(at: settings)
+        {
+            return FoundEdits(edits: edits, source: settings, modified: date)
+        }
         var found: [FoundEdits] = []
         for sidecar in XMPLookup.sidecars(ofPicture: path) {
             guard let date = modified(sidecar), let properties = XMPReader.sidecarProperties(at: sidecar),
@@ -43,11 +50,6 @@ public enum SavedEditsLookup {
             let edits = SavedEdits.lightroom(properties)
         {
             found.append(FoundEdits(edits: edits, source: path, modified: date))
-        }
-        if let settings = captureOneSettings(ofPicture: path), let date = modified(settings),
-            let edits = captureOneEdits(at: settings)
-        {
-            found.append(FoundEdits(edits: edits, source: settings, modified: date))
         }
         // The latest saved; of two saved in the same moment, the first found.
         return found.enumerated().max { a, b in

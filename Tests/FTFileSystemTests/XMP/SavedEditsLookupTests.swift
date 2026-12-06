@@ -1,4 +1,4 @@
-// Where a RAW's saved edits are found: Lightroom's sidecars, Capture One's session folders, the latest saved winning
+// Where a RAW's saved edits are found: Capture One's session folders first, then Lightroom's sidecars
 import FTFoundation
 import FTTestSupport
 import Foundation
@@ -87,8 +87,9 @@ struct SavedEditsLookupTests {
         #expect(found.modified == SavedEditsLookup.modified(found.source))
     }
 
-    // Where both apps saved edits, those saved last are applied.
-    @Test func theEditsSavedLastAreApplied() throws {
+    // Where both apps saved edits, Capture One's are applied, whichever file was written last: a sidecar's date moves
+    // with any metadata written to it. Lightroom's are applied once Capture One's settings hold no adjustments.
+    @Test func captureOnesEditsComeBeforeLightrooms() throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
         let raw = root.appending("IMG_1.NEF")
@@ -97,11 +98,32 @@ struct SavedEditsLookupTests {
         let settings = root.appending("CaptureOne/Settings1690/IMG_1.NEF.cos")
         try lightroom(sidecar, exposure: "+1.00")
         try captureOne(settings, exposure: "-2")
-        try date(sidecar, 1_800_000_000)
-        try date(settings, 1_700_000_000)
+        for (sidecarDate, settingsDate) in [(1_800_000_000.0, 1_700_000_000.0), (1_700_000_000, 1_900_000_000)] {
+            try date(sidecar, sidecarDate)
+            try date(settings, settingsDate)
+            let found = try #require(SavedEditsLookup.edits(ofPicture: raw.path))
+            #expect(found.edits.app == .captureOne && found.edits.exposure == -2)
+            #expect(found.source == settings.path && found.modified == SavedEditsLookup.modified(settings.path))
+        }
+        try captureOne(settings, exposure: nil)
         #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.app == .lightroom)
-        try date(settings, 1_900_000_000)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.app == .captureOne)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -2)
+    }
+
+    // Of Lightroom's edits in two sidecars (by the picture's whole name and by its name without its extension), those
+    // saved last are applied.
+    @Test func ofTwoSidecarsTheOneSavedLastIsApplied() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_1.NEF")
+        try Data("raw".utf8).write(to: raw)
+        let whole = root.appending("IMG_1.NEF.xmp")
+        let stem = root.appending("IMG_1.xmp")
+        try lightroom(whole, exposure: "+1.00")
+        try lightroom(stem, exposure: "-1.00")
+        try date(whole, 1_800_000_000)
+        try date(stem, 1_700_000_000)
+        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == 1)
+        try date(stem, 1_900_000_000)
+        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1)
     }
 }
