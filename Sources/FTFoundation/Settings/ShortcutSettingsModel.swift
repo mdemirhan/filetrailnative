@@ -112,7 +112,7 @@ public enum ShortcutSettingsText {
         case .compare:
             "From the list, the pictures selected. The viewer’s key is its only while it has the keyboard."
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
-            .viewerHistogram,
+            .viewerUseSavedEdits, .viewerAutoAdjust, .viewerHistogram,
             .viewerExposureWarnings, .viewerInfo,
             .viewerNavigator, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip,
             .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing,

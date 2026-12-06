@@ -268,10 +268,12 @@ private final class Steps: @unchecked Sendable {
         try await Task.sleep(for: .milliseconds(200))
         for _ in 0..<3 { loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: false) }
         #expect(loader.workCount == 0 && steps.count("/a.jpg", .whole) == 1)
-        #expect(loader.wholeRefused(of: "/a.jpg") && !loader.wholeComing(of: "/a.jpg"))
+        #expect(
+            loader.wholeRefused(of: "/a.jpg", adjustments: .none)
+                && !loader.wholeComing(of: "/a.jpg", adjustments: .none))
         // Changed on disk: asked again.
         loader.forget("/a.jpg")
-        #expect(!loader.wholeRefused(of: "/a.jpg"))
+        #expect(!loader.wholeRefused(of: "/a.jpg", adjustments: .none))
 
         // No larger than the picture made at the screen's size: no step at all.
         let small = Steps()
@@ -279,7 +281,7 @@ private final class Steps: @unchecked Sendable {
             memoryLimit: 64 << 20, pressure: MemoryPressure(), work: try work(side: 100, steps: small))
         show("/s.jpg", on: same, wants(whole: true, now: true))
         #expect(await waitUntil { same.versions(of: "/s.jpg")?.rendered != nil && same.workCount == 0 })
-        #expect(small.count("/s.jpg", .whole) == 0 && same.wholeRefused(of: "/s.jpg"))
+        #expect(small.count("/s.jpg", .whole) == 0 && same.wholeRefused(of: "/s.jpg", adjustments: .none))
     }
 
     // A RAW's whole made by a step of its own takes the one turn RAWs are rendered in: held back, no other whole and
@@ -378,7 +380,7 @@ private final class Steps: @unchecked Sendable {
         gate.open()
         gate.open()
         #expect(await waitUntil { loader.keptWhole(of: "/b.dng") != nil })
-        #expect(!loader.wholeRefused(of: "/b.dng"))
+        #expect(!loader.wholeRefused(of: "/b.dng", adjustments: .none))
         loader.stopListening("/a.dng", a)
         loader.stopListening("/b.dng", b)
     }
@@ -471,12 +473,12 @@ private final class Steps: @unchecked Sendable {
         let refusing = PictureLoader(
             memoryLimit: 64 << 20, pressure: MemoryPressure(), work: try work(side: 100, steps: small))
         show("/r.jpg", on: refusing, wants(whole: true, now: true))
-        #expect(await waitUntil { refusing.workCount == 0 && refusing.wholeRefused(of: "/r.jpg") })
+        #expect(await waitUntil { refusing.workCount == 0 && refusing.wholeRefused(of: "/r.jpg", adjustments: .none) })
         // A file the loader knows (read ahead, its whole never asked for) moved over it.
         refusing.load("/n.jpg", wants: wants(), ahead: true)
         #expect(await waitUntil { refusing.versions(of: "/n.jpg")?.rendered != nil && refusing.workCount == 0 })
         refusing.move("/n.jpg", to: "/r.jpg")
-        #expect(!refusing.wholeRefused(of: "/r.jpg"))
+        #expect(!refusing.wholeRefused(of: "/r.jpg", adjustments: .none))
     }
 
     // A whole is made and kept only for a file a slot that takes wholes shows: one listening that takes none (a place of several)
@@ -552,7 +554,7 @@ private final class Steps: @unchecked Sendable {
         let decomposed = "/s/e\u{301}te\u{301}.jpg"
         let token = show(composed, on: loader, wants(whole: true, now: true))
         #expect(await waitUntil { loader.keptWhole(of: composed) != nil && loader.workCount == 0 })
-        #expect(loader.keptWhole(of: decomposed) == nil && !loader.wholeComing(of: decomposed))
+        #expect(loader.keptWhole(of: decomposed) == nil && !loader.wholeComing(of: decomposed, adjustments: .none))
         let screen = try #require(loader.versions(of: composed)?.rendered?.image)
         #expect(loader.takeWhole(of: decomposed, screen: screen) == nil)
         let whole = try #require(loader.takeWhole(of: composed, screen: screen))
@@ -574,7 +576,7 @@ private final class Steps: @unchecked Sendable {
         try TestPictures.writeDNG(width: 800, height: 600, raw: .green, embedded: .red, embeddedWidth: 200, to: url)
         let header = try #require(PictureReader.header(url, path: url.path))
         let both = try #require(
-            PictureReader.renderedWithWhole(url, header: header, longestSide: 200, hdr: false))
+            PictureReader.renderedWithWhole(url, header: header, longestSide: 200, hdr: false, develop: .plain))
         let whole = try #require(both.whole)
         #expect(whole.image.width == 800 && whole.image.height == 600)
         #expect(max(both.rendered.image.width, both.rendered.image.height) == 200)
@@ -583,7 +585,7 @@ private final class Steps: @unchecked Sendable {
             #expect(color.green > color.red && color.green > color.blue, "\(color)")
         }
         let alone = try #require(
-            PictureReader.renderedWithWhole(url, header: header, longestSide: 800, hdr: false))
+            PictureReader.renderedWithWhole(url, header: header, longestSide: 800, hdr: false, develop: .plain))
         #expect(alone.whole == nil && alone.rendered.image.width == 800)
     }
 
@@ -614,7 +616,7 @@ private final class Steps: @unchecked Sendable {
 
         let header = try #require(PictureReader.header(url, path: url.path))
         #expect(header.pixelSize == CGSize(width: 200, height: 300))
-        let whole = try #require(PictureReader.whole(url, header: header, hdr: false))
+        let whole = try #require(PictureReader.whole(url, header: header, hdr: false, develop: .plain))
         #expect(whole.image.width == 200 && whole.image.height == 300)
         let top = try #require(whole.image.cropping(to: CGRect(x: 0, y: 0, width: 200, height: 100)))
         let foot = try #require(whole.image.cropping(to: CGRect(x: 0, y: 200, width: 200, height: 100)))
@@ -644,7 +646,7 @@ private final class Steps: @unchecked Sendable {
         CGImageDestinationAddImage(destination, stored, nil)
         #expect(CGImageDestinationFinalize(destination))
         let header = try #require(PictureReader.header(url, path: url.path))
-        let whole = try #require(PictureReader.whole(url, header: header, hdr: false))
+        let whole = try #require(PictureReader.whole(url, header: header, hdr: false, develop: .plain))
         #expect(whole.image.width == 400 && whole.image.height == 300)
         let color = try #require(TestPictures.middleColor(of: whole.image))
         #expect(color.red > 0.7 && color.green < 0.4 && color.blue < 0.4, "\(color)")

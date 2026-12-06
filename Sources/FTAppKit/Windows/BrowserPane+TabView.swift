@@ -20,12 +20,16 @@ extension BrowserPane {
         return PaneViewer(follows: own.viewerFollows, editing: own.viewerEditing)
     }
 
-    /// The viewer's settings in this pane: the app's look, with its own picture tools, or, before it has its own,
-    /// the app's; the folder's view's where it keeps the Viewer's, unless `own`.
+    /// The viewer's settings in this pane: the app's look, with its own picture tools and RAW options, or, before it
+    /// has its own, the app's; the folder's view's where it keeps the Viewer's, unless `own`.
     func viewerSettings(_ preferences: AppPreferences, own: Bool = false) -> TextViewerSettings {
         var settings = preferences.textViewerSettings
-        if let own = viewSizes { settings.pictureTools = own.pictureTools }
+        if let own = viewSizes {
+            settings.pictureTools = own.pictureTools
+            settings.rawFiles = own.rawFiles
+        }
         if !own, let tools = folderViewer?.pictureTools { settings.pictureTools = tools }
+        if !own, let raw = folderViewer?.rawFiles { settings.rawFiles = raw }
         return settings
     }
 
@@ -38,17 +42,23 @@ extension BrowserPane {
         if viewer.settings.pictureTools != settings.pictureTools {
             viewer.settings.pictureTools = settings.pictureTools
         }
+        if viewer.settings.rawFiles != settings.rawFiles { viewer.settings.rawFiles = settings.rawFiles }
         let editing = viewerDefaults.editing
         guard viewer.opensForEditing != editing else { return }
         viewer.opensForEditing = editing
         if !viewer.isDirty { viewer.setEditing(editing, focus: false) }
     }
 
-    /// A tab view's Follow, Read or Edit and picture tools for this pane: its own from then on, and the app's Read or
-    /// Edit and picture tools, as those chosen by hand are; a viewer open in it shows the tools at once.
+    /// A tab view's Follow, Read or Edit, picture tools and RAW options for this pane: its own from then on, and the
+    /// app's Read or Edit, picture tools and RAW options, as those chosen by hand are; a viewer open in it shows the
+    /// tools and the RAW options at once.
     func takeViewerDefaults(_ keeps: PaneKeeps) {
         if let tools = keeps.pictureTools, let tab {
             changeOwnSettings { $0.pictureTools = tools }
+            viewer?.settings = viewerSettings(tab.preferences)
+        }
+        if let raw = keeps.rawFiles, let tab {
+            changeOwnSettings { $0.rawFiles = raw }
             viewer?.settings = viewerSettings(tab.preferences)
         }
         if let editing = keeps.viewerEditing {
@@ -79,7 +89,8 @@ extension BrowserPane {
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
             viewerInPlace: self.viewer != nil && viewer == nil && viewerIsPassing, viewerDefaults: ownViewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
-            pictureTools: tab.map { viewerSettings($0.preferences, own: true).pictureTools } ?? PictureToolsShown())
+            pictureTools: tab.map { viewerSettings($0.preferences, own: true).pictureTools } ?? PictureToolsShown(),
+            rawFiles: tab.map { viewerSettings($0.preferences, own: true).rawFiles } ?? RawFilesOptions())
     }
 
     /// How the pane shows search results now, whether they show or not.

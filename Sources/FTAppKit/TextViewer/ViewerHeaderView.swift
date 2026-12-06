@@ -50,7 +50,7 @@ final class ViewerHeaderView: NSView {
         var showsNextAfterTagKey = false
         /// Edit in Text Editor applies: text, and a document a text editor edits (RTF).
         var opensInEditor = false
-        var rawFiles = RawFilesShow.embeddedThenRaw
+        var rawFiles = RawFilesOptions()
         /// The zoom of a picture, a PDF or a document, as the bottom bar says it; nil for a file that doesn't zoom.
         var zoomPercent: Int?
         /// Follow applies: the window shows two panes.
@@ -82,8 +82,11 @@ final class ViewerHeaderView: NSView {
         /// The tools turned on, and those that can be used now.
         var on: Set<PictureTool>
         var enabled: Set<PictureTool>
-        /// "Embedded JPEG", "RAW", "Not supported by macOS"; nil for a picture that isn't a RAW.
+        /// "Embedded JPEG", "RAW", "RAW · Edits", "RAW · Auto", "Not supported by macOS"; nil for a picture that isn't
+        /// a RAW.
         var badge: String?
+        /// What the badge's tooltip says (whose edits are applied); nil for none.
+        var badgeTooltip: String?
         /// The RAW is being rendered: a spinner beside the badge.
         var rendering: Bool
         /// Several pictures shown together, over which the histogram and the info are off and Compare's moves don't
@@ -102,8 +105,7 @@ final class ViewerHeaderView: NSView {
     ]
 
     /// The Picture menu's tools, a group between separators each: how the picture is looked at, where it is in focus
-    /// and how it scores, Compare's moves and Sync Pictures, the selection's, the turn. What RAW files show follows
-    /// them.
+    /// and how it scores, Compare's moves and Sync Pictures, the selection's, the turn. RAW Files follows them.
     static let pictureMenuGroups: [[ShortcutCommandID]] = [
         [
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
@@ -117,6 +119,9 @@ final class ViewerHeaderView: NSView {
         [.viewerRotateRight, .viewerRotateLeft],
     ]
 
+    /// How a pane's RAWs are rendered, under what they show in the Picture menu's RAW Files.
+    static let rawFilesCommands: [ShortcutCommandID] = [.viewerUseSavedEdits, .viewerAutoAdjust]
+
     /// Live Text's command and button, left out on a Mac that doesn't read text in pictures.
     static let liveTextCommands: Set<ShortcutCommandID> = [.viewerLiveText]
     static let liveTextItems: Set<ViewerToolbarItem> = [.liveText]
@@ -125,7 +130,7 @@ final class ViewerHeaderView: NSView {
     /// to Focus Point is in both menus, with the picture's zooms in ⋯ and with the focus point in the Picture menu.
     static let menuTools: [ShortcutCommandID] = {
         var seen = Set<ShortcutCommandID>()
-        return (pictureZooms + pictureMenuGroups.flatMap { $0 } + [.viewerFilmstrip]).filter {
+        return (pictureZooms + pictureMenuGroups.flatMap { $0 } + rawFilesCommands + [.viewerFilmstrip]).filter {
             seen.insert($0).inserted
         }
     }()
@@ -639,6 +644,7 @@ final class ViewerHeaderView: NSView {
         showItemButtons(next)
         badge.stringValue = next.pictureBar?.badge ?? ""
         badge.isHidden = next.pictureBar?.badge == nil
+        badge.toolTip = next.pictureBar?.badgeTooltip
         spinner.isHidden = next.pictureBar?.rendering != true
         if spinner.isHidden { spinner.stopAnimation(nil) } else { spinner.startAnimation(nil) }
         // Rotate, for a picture: its keys in the tooltips.
@@ -832,7 +838,8 @@ final class ViewerHeaderView: NSView {
     }
 
     /// The Picture menu, while a picture shows: its tools in groups, dimmed where they don't apply to it and checked
-    /// where they are on, then what RAW files show, in the menu itself rather than a submenu, to be found.
+    /// where they are on, then RAW Files: what RAW files show, then Use Saved Edits and Auto-Adjust, in the menu itself
+    /// rather than a submenu, to be found.
     private func pictureMenu(_ state: State) -> NSMenu {
         let bar = BarMenu(face: ViewerMenuButton.face("camera.aperture", "Picture")) { [weak self] in
             self?.onAction($0)
@@ -845,10 +852,11 @@ final class ViewerHeaderView: NSView {
             }
         }
         bar.separate()
-        bar.menu.addItem(.sectionHeader(title: "RAW Files Show"))
+        bar.menu.addItem(.sectionHeader(title: "RAW Files"))
         for shown in RawFilesShow.allCases {
-            bar.add(shown.label, .settings { $0.rawFiles = shown }, on: state.rawFiles == shown)
+            bar.add(shown.label, .settings { $0.rawFiles.show = shown }, on: state.rawFiles.show == shown)
         }
+        for command in Self.rawFilesCommands { bar.add(command, in: state) }
         return bar.menu
     }
 

@@ -44,7 +44,8 @@ extension TextViewerController {
     }
 
     /// Runs a picture tool's command: Z, ⇧Z, ⇧A, J, H, E, ⌃P, A, Q, I, M, T, C, L, R and ⇧R, ⇧→ and ⇧←, the Zoom
-    /// tool, the navigator and the filmstrip. False when it doesn't apply now, for the key to beep.
+    /// tool, the navigator, the filmstrip, Use Saved Edits and Auto-Adjust. False when it doesn't apply now, for the key
+    /// to beep.
     @discardableResult
     func runPictureCommand(_ command: ShortcutCommandID) -> Bool {
         guard pictureCommandApplies(command) else { return false }
@@ -59,6 +60,15 @@ extension TextViewerController {
         case .viewerNavigator:
             var next = settings
             next.pictureTools.navigator.toggle()
+            settings = next
+            onSettingsChange(next)
+        case .viewerUseSavedEdits, .viewerAutoAdjust:
+            var next = settings
+            if command == .viewerUseSavedEdits {
+                next.rawFiles.savedEdits.toggle()
+            } else {
+                next.rawFiles.autoAdjust.toggle()
+            }
             settings = next
             onSettingsChange(next)
         case .viewerCompare:
@@ -205,7 +215,8 @@ extension TextViewerController {
             if pictureCommandApplies(tool.command) { enabled.insert(tool) }
         }
         return ViewerHeaderView.PictureBar(
-            on: on, enabled: enabled, badge: pictures.badge?.text, rendering: pictures.isRendering,
+            on: on, enabled: enabled, badge: pictures.badge?.text, badgeTooltip: pictures.badge?.tooltip,
+            rendering: pictures.isRendering,
             several: pictures.showsSeveral, alone: !pictures.showsSeveral && !pictures.isComparing,
             liveText: !pictures.showsSeveral && !pictures.isComparing && PictureTextReader.isSupported)
     }
@@ -216,10 +227,13 @@ extension TextViewerController {
         for command in ViewerHeaderView.menuTools {
             let tool = PictureTool.allCases.first { $0.command == command }
             let on =
-                command == .viewerNavigator
-                ? settings.pictureTools.navigator
-                : tool.map(pictures.isOn)
-                    ?? (command == .viewerRawPreview && pictures.showsEmbedded && showsPicture)
+                switch command {
+                case .viewerNavigator: settings.pictureTools.navigator
+                case .viewerUseSavedEdits: settings.rawFiles.savedEdits
+                case .viewerAutoAdjust: settings.rawFiles.autoAdjust
+                default:
+                    tool.map(pictures.isOn) ?? (command == .viewerRawPreview && pictures.showsEmbedded && showsPicture)
+                }
             tools[command] = ViewerHeaderView.Tool(enabled: pictureCommandApplies(command), on: on)
         }
         return tools

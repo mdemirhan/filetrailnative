@@ -92,6 +92,24 @@ final class OwnXMPReads: Sendable {
         return readAndKeep(path, key: key, stamp: stamp)
     }
 
+    /// Every property of the picture's own XMP, read now, not kept: for the develop settings in a DNG, which only Use
+    /// Saved Edits asks for, as its RAW is rendered. A RAW is read on its disk's lock, as `fields` reads it; nil where
+    /// it has none, can't be read, or is in iCloud only.
+    func properties(ofPicture path: String) -> [XMPProperty]? {
+        var info = stat()
+        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        let read = {
+            CGImageSourceCreateWithURL(
+                DiskPath(path).fileURL() as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary
+            ).flatMap(XMPReader.embeddedProperties(in:))
+        }
+        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else { return read() }
+        let disk = lock(forDisk: Stamp(info).device)
+        disk.lock()
+        defer { disk.unlock() }
+        return read()
+    }
+
     private func readAndKeep(_ path: String, key: DiskPath, stamp: Stamp) -> XMPFields? {
         guard case .fields(let fields) = read(path) else { return nil }
         keep(fields, key: key, stamp: stamp)

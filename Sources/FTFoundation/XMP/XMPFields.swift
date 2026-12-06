@@ -202,7 +202,8 @@ public struct XMPFields: Equatable, Sendable {
     public var sidecarForExtension: String?
     /// The app that last wrote it, as it names itself.
     public var creatorTool: String?
-    /// Whether it carries Camera Raw's or Lightroom's develop settings.
+    /// Whether it carries Camera Raw's or Lightroom's develop settings. The settings themselves are read only where
+    /// Use Saved Edits asks for a RAW's (`SavedEditsLookup`).
     public var hasDevelopSettings = false
 
     public init() {}

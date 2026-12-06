@@ -447,7 +447,7 @@ extension ExplorerWindowlessTests {
             slot.switchRaw()
             #expect(slot.badge == .embedded && slot.partDrawn == nil && slot.imageView.detailRect == nil)
             slot.switchRaw()
-            #expect(slot.badge == .raw)
+            #expect(slot.badge == .raw(.nothing))
             // Kept aside, it shows again at once.
             #expect(isWhole(slot, 1600, 1200) && slot.wholesAsked == 1)
         }

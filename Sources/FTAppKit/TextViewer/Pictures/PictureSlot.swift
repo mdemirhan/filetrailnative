@@ -8,16 +8,34 @@ import FTFoundation
 /// What the bar's badge says of a RAW shown.
 enum PictureBadge: Equatable {
     case embedded
-    case raw
+    /// The RAW rendered, with what was applied: nothing, its saved edits, or its auto adjustment.
+    case raw(RawApplied)
     /// A camera macOS can't render: its embedded JPEG shows.
     case unsupported
 
     var text: String {
         switch self {
         case .embedded: "Embedded JPEG"
-        case .raw: "RAW"
+        case .raw(.nothing): "RAW"
+        case .raw(.edits): "RAW · Edits"
+        case .raw(.auto): "RAW · Auto"
         case .unsupported: "Not supported by macOS"
         }
+    }
+
+    /// What the badge's tooltip says: whose edits are applied, or that Core Image adjusted it; nil for the rest.
+    var tooltip: String? {
+        switch self {
+        case .raw(.edits(let app)): "Rendered with the edits saved in \(app.name)"
+        case .raw(.auto): "Rendered with Core Image’s automatic adjustment"
+        default: nil
+        }
+    }
+
+    /// The RAW rendered, whatever was applied.
+    var isRaw: Bool {
+        if case .raw = self { return true }
+        return false
     }
 }
 
@@ -57,7 +75,10 @@ final class PictureSlot {
     private(set) var prefersEmbedded = false
     /// J chose the embedded JPEG of this RAW, one of several shown: a zoom doesn't render the RAW in its place.
     private var embeddedChosen = false
-    private var rawFiles = RawFilesShow.embeddedThenRaw
+    private(set) var rawFiles = RawFilesOptions()
+    /// The switches were turned while this RAW showed: the picture rendered before stands in until it is rendered as
+    /// they are now, the badge's spinner turning meanwhile.
+    private var awaitingAdjusted = false
     /// The zoom the picture opens at once its first version comes, and where the middle of what shows is when it opens
     /// zoomed in (a share of the picture's width and height).
     private var opening: (fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint?)?
@@ -274,11 +295,74 @@ final class PictureSlot {
         show(path, modified: nil, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true)
     }
 
+    /// The pane's RAW options changed: kept for the files shown from now on, and where the switches changed, the file
+    /// shown is asked for as they are now (`renderedAgain`). What it shows (Embedded JPEG, Then RAW and the others) is
+    /// the next file's, as ever.
+    func rawFilesChanged(_ next: RawFilesOptions) {
+        let before = rawFiles
+        rawFiles = next
+        guard before.adjustments != next.adjustments, let path else { return }
+        renderedAgain(path)
+    }
+
+    /// The pane's RAW options, taken with nothing asked for them: for the file hidden behind several shown, which is
+    /// shown anew or cleared next, as they end.
+    func takeRawFiles(_ next: RawFilesOptions) {
+        rawFiles = next
+    }
+
+    /// The file shown asked for again as it is asked for now (`currentWants`), its zoom, parts and findings kept. A RAW
+    /// whose rendering is drawn keeps it drawn, standing in, the badge's spinner turning, until it is rendered as asked
+    /// now (`arrived`): it changes once, never by way of its embedded JPEG or the RAW as macOS renders it. A RAW shown
+    /// from its embedded JPEG (J, several shown) keeps it, and any other picture is the same however it is asked for.
+    private func renderedAgain(_ path: String) {
+        if versions.header?.isRaw == true, !isUnsupported, !prefersEmbedded, let drawn,
+            drawn.image === versions.rendered?.image
+        {
+            versions.standsIn = true
+            awaitingAdjusted = true
+            // A whole asked for, or waited for at rest, is of the picture standing in: the one rendered as asked now
+            // asks for its own once drawn (`settled`).
+            forgetWhole()
+        } else if versions.header?.isRaw == true, !isUnsupported {
+            // Not drawn (its embedded JPEG is): what it rendered the other way goes, so J back renders it as asked
+            // now, never showing that first; nothing stands in, so nothing is waited for. One macOS can't render keeps
+            // what it has, saying so.
+            versions = versions.shared
+            awaitingAdjusted = false
+        }
+        // What is kept the new way, heard at once, has its saved edits looked for again (`checkSavedEdits`); a check
+        // waiting or running is of the way asked before.
+        editsCheck?.cancel()
+        editsCheck = nil
+        editsChecked = 0
+        relisten(path)
+        onChange()
+    }
+
+    /// Listens for the file shown as it is asked for now (`currentWants`), keeping what it shows.
+    private func relisten(_ path: String) {
+        loader.stopListening(path, token)
+        token = nil
+        let number = shows
+        hearingKept = true
+        let token = loader.load(path, wants: currentWants, ahead: false, takesWholes: takesWholes) { [weak self] made in
+            guard let self, self.shows == number else { return }
+            self.arrived(made)
+        }
+        hearingKept = false
+        guard shows == number else { return loader.stopListening(path, token) }
+        self.token = token
+    }
+
+    /// The loader is telling of what it kept of the file as it is asked for, at once: not of a picture made since.
+    private var hearingKept = false
+
     /// Shows the picture at `path` (nil: none), at `fit` and `scale` once it comes, or keeping the zoom of the one
-    /// shown and the version chosen when `again`, the same file changed on disk. `handed`: the whole of `path` the
-    /// other picture showed (Swap), drawn as soon as the picture is, not made again.
+    /// shown and the version chosen when `again`, the same file changed on disk, which forgets what was kept of it.
+    /// `handed`: the whole of `path` the other picture showed (Swap), drawn as soon as the picture is, not made again.
     func show(
-        _ path: String?, modified: Date?, rawFiles: RawFilesShow, fit: ViewerImageView.Fit, scale: CGFloat,
+        _ path: String?, modified: Date?, rawFiles: RawFilesOptions, fit: ViewerImageView.Fit, scale: CGFloat,
         middle: CGPoint? = nil, again: Bool = false, handed: HandedWhole? = nil
     ) {
         if let old = self.path { loader.stopListening(old, token) }
@@ -287,6 +371,8 @@ final class PictureSlot {
         token = nil
         shows += 1
         let number = shows
+        editsCheck?.cancel()
+        editsCheck = nil
         largestRoomAsked = 0
         readModified = nil
         detailWork.cancel()
@@ -349,9 +435,10 @@ final class PictureSlot {
         self.rawFiles = rawFiles
         // The same file read again shows the version it showed; another starts as `rawFiles` says.
         if !again {
-            prefersEmbedded = rawFiles == .embeddedOnly
+            prefersEmbedded = rawFiles.show == .embeddedOnly
             embeddedChosen = false
         }
+        awaitingAdjusted = false
         if again, let path { loader.forget(path) }
         self.path = path
         // Read again, the same file keeps its shape and stars until they are read anew; another file has none yet.
@@ -378,12 +465,14 @@ final class PictureSlot {
         guard let path else { return }
         // What is kept already is heard of at once, before the loader gives back the token: shown and given up in
         // that moment (a picture ImageIO can't read is Quick Look's), the slot stops listening, and hears no more.
+        hearingKept = true
         let token = loader.load(
             path, wants: currentWants, modified: modified, ahead: false, takesWholes: takesWholes
         ) { [weak self] made in
             guard let self, self.shows == number else { return }
             self.arrived(made)
         }
+        hearingKept = false
         guard shows == number else { return loader.stopListening(path, token) }
         self.token = token
         onChange()
@@ -470,15 +559,17 @@ final class PictureSlot {
         let (size, hdr) = room()
         let withPicture = memory == .more && makesWholes && !prefersEmbedded && !wholeLetGo
         return PictureWants(
-            embedded: rawFiles.showsEmbedded || prefersEmbedded || isUnsupported, rendered: !prefersEmbedded,
-            room: size, hdr: hdr, whole: withPicture || wholeAsked != nil, wholeNow: wholeAsked != nil)
+            embedded: rawFiles.show.showsEmbedded || prefersEmbedded || isUnsupported, rendered: !prefersEmbedded,
+            room: size, hdr: hdr, whole: withPicture || wholeAsked != nil, wholeNow: wholeAsked != nil,
+            adjustments: rawFiles.adjustments)
     }
 
     /// What `rawFiles` asks of the files ahead, the files on either side, for the screen the viewer is on.
-    func wantsAhead(_ rawFiles: RawFilesShow) -> PictureWants {
+    func wantsAhead(_ rawFiles: RawFilesOptions) -> PictureWants {
         let (size, hdr) = room()
         return PictureWants(
-            embedded: rawFiles.showsEmbedded, rendered: rawFiles.rendersRaw, room: size, hdr: hdr)
+            embedded: rawFiles.show.showsEmbedded, rendered: rawFiles.show.rendersRaw, room: size, hdr: hdr,
+            adjustments: rawFiles.adjustments)
     }
 
     /// Nothing shown. `keepingBehind`: the part of the file shown is kept as the file left's, for a step back to it
@@ -489,10 +580,20 @@ final class PictureSlot {
     }
 
     private func arrived(_ made: PictureVersions) {
+        // The picture standing in for the RAW rendered as the switches are now stays drawn until that comes (or is
+        // found unrenderable): what comes of the file meanwhile (its header and embedded JPEG) would draw the JPEG.
+        // J pressed meanwhile asks for the embedded JPEG, which is then what is drawn; a file found unreadable shows so.
+        if awaitingAdjusted, versions.standsIn, !made.renderTried, !made.isUnreadable, !prefersEmbedded { return }
         // Never less than was had: a file read again from its start, once let go from the budget, keeps what was
-        // drawn of it meanwhile. What stood in for the picture until it was made for this room gives way to it whole:
-        // a smaller RAW rendering kept would say the RAW is rendered already.
+        // drawn of it meanwhile. What stood in for the picture until it was made for this room, or as the switches
+        // are, gives way to it whole: a RAW rendering kept would say the RAW is rendered already.
         versions = versions.standsIn ? made : made.adding(versions)
+        // Rendered as the switches are now, or found unrenderable: the wait for it is over, and what was let go as it
+        // began (a whole asked for, a rest waited for) is asked for again, even where the picture drawn stays the same
+        // (a switch turned back to a way kept).
+        let waitEnded = awaitingAdjusted && !versions.standsIn && (versions.renderTried || versions.isUnreadable)
+        if waitEnded { awaitingAdjusted = false }
+        if hearingKept { checkSavedEdits() }
         if madeAgainIfChanged() { return }
         takeBackFindings()
         // RAW Only, and the RAW couldn't be rendered: its embedded JPEG, not read until now, shows in its place.
@@ -500,8 +601,52 @@ final class PictureSlot {
             loader.load(path, wants: currentWants, ahead: false)
         }
         redraw()
+        if waitEnded { settled() }
         adoptWhole()
         onChange()
+    }
+
+    /// What the RAW shown is rendered with as the pane's switches are now, where its rendering that way is kept to say
+    /// (not while another stands in for it, nor where only its embedded JPEG was read); nil where it has to be worked
+    /// out (`RawDevelop.workedOut`). Nothing for any other picture, or with both switches off.
+    var developShown: RawDevelop? {
+        guard versions.header?.isRaw == true, !rawFiles.adjustments.isNone else { return .plain }
+        guard !versions.standsIn, versions.renderTried else { return nil }
+        return versions.develop
+    }
+
+    /// The show whose RAW's saved edits were checked (`checkSavedEdits`), and the check waiting or running.
+    private var editsChecked = 0
+    private var editsCheck: Task<Void, Never>?
+    /// How long a RAW shown rests before its saved edits are looked for again.
+    static let editsCheckRest: Duration = .milliseconds(150)
+
+    /// A RAW rendered with Use Saved Edits on and kept from before, shown: its edits are looked for again, off the
+    /// main thread, once each time it is shown, and it is rendered again where they changed since, by the file they
+    /// come from or its date (edited in Capture One, whose settings sit in a folder the app doesn't watch, or saved by
+    /// another app since), the picture kept drawn until then. A sidecar beside it changing while it shows reads it
+    /// again as ever (`readAgain`). A RAW rendered since it was asked for read its edits as it was rendered.
+    private func checkSavedEdits() {
+        guard rawFiles.savedEdits, editsChecked != shows, !versions.standsIn, versions.renderTried,
+            versions.header?.isRaw == true, versions.rendered != nil, let path
+        else { return }
+        editsChecked = shows
+        let number = shows
+        let applied = versions.develop?.edits.map { ($0.source, $0.modified) }
+        editsCheck?.cancel()
+        // After a rest, as the scores wait: stepping past kept RAWs reads nothing of theirs.
+        editsCheck = Task { [weak self] in
+            try? await Task.sleep(for: PictureSlot.editsCheckRest)
+            guard !Task.isCancelled, self?.shows == number, self?.rawFiles.savedEdits == true else { return }
+            let found = await PictureWork.run(qos: .utility) {
+                SavedEditsLookup.edits(ofPicture: path).map { ($0.source, $0.modified) }
+            }
+            guard !Task.isCancelled, let self, self.shows == number, self.rawFiles.savedEdits, let shown = self.path,
+                samePath(shown, path), found?.0 != applied?.0 || found?.1 != applied?.1
+            else { return }
+            self.loader.forgetSavedEdits(of: path)
+            self.renderedAgain(path)
+        }
     }
 
     /// The file shown was read, with its date: a picture begun before (a step after a picture begins the next at
@@ -524,7 +669,7 @@ final class PictureSlot {
     /// The version to draw: the RAW rendered or its embedded JPEG as J says, the other while it is being made
     /// unless RAW Only is chosen; any other picture decoded.
     private var toDraw: DecodedPicture? {
-        Self.toDraw(versions, rawFiles: rawFiles, prefersEmbedded: prefersEmbedded)
+        Self.toDraw(versions, rawFiles: rawFiles.show, prefersEmbedded: prefersEmbedded)
     }
 
     /// The version of `versions` a slot showing `rawFiles` draws, preferring a RAW's embedded JPEG where
@@ -607,14 +752,17 @@ final class PictureSlot {
     var badge: PictureBadge? {
         guard let header = versions.header, header.isRaw else { return nil }
         if isUnsupported { return .unsupported }
-        if let drawn, drawn.image === versions.rendered?.image { return .raw }
+        if let drawn, drawn.image === versions.rendered?.image {
+            return .raw(versions.develop?.applied ?? .nothing)
+        }
         return .embedded
     }
 
-    /// The RAW is being rendered, to show in place of its embedded JPEG.
+    /// The RAW is being rendered, to show in place of its embedded JPEG, or of the picture rendered before the
+    /// switches were turned.
     var isRendering: Bool {
-        guard let header = versions.header, header.isRaw, !isUnsupported else { return false }
-        return !prefersEmbedded && !versions.renderTried
+        guard let header = versions.header, header.isRaw, !isUnsupported, !prefersEmbedded else { return false }
+        return !versions.renderTried || awaitingAdjusted
     }
 
     /// Whether J does anything: a RAW macOS renders.
@@ -653,7 +801,7 @@ final class PictureSlot {
     /// J: the embedded JPEG, or the RAW rendered, made now if it wasn't.
     func switchRaw() {
         guard switchesRaw else { return }
-        show(embedded: badge == .raw)
+        show(embedded: badge?.isRaw == true)
     }
 
     /// Whether the RAW is shown from its embedded JPEG, as asked for (the version drawn may not have come yet).
@@ -671,6 +819,22 @@ final class PictureSlot {
         guard let path else { return }
         prefersEmbedded = embedded
         embeddedChosen = embedded
+        // J while a picture stands in for the RAW rendered as the switches are now: it goes, the embedded JPEG kept,
+        // so J back shows the RAW only as rendered now.
+        if embedded, awaitingAdjusted {
+            awaitingAdjusted = false
+            // A part or a whole of the picture that stood in isn't of any picture J back shows.
+            partShown = nil
+            partReturning = nil
+            // Its embedded JPEG read, here or by the loader while the picture stood in, it draws now; not read yet
+            // (RAW Only), the picture standing in stays until it comes, whatever comes taking its place whole
+            // (`arrived`).
+            if let kept = loader.versions(of: path, adjustments: rawFiles.adjustments), kept.embedded != nil {
+                versions = kept
+            } else if versions.embedded != nil {
+                versions = versions.shared
+            }
+        }
         // A whole asked for is of the version drawn until now; the loader is told what is asked now, which no longer
         // includes it, even where nothing is to be made. A whole shown is kept aside, for J back to the RAW.
         forgetWhole()
@@ -782,12 +946,15 @@ final class PictureSlot {
         let wanted = visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4).intersection(whole)
         let url = DiskPath(path).url(isDirectory: false)
         let hdr = drawn.isHDR
+        // A RAW's part is rendered as its picture drawn was: with its saved edits or its auto adjustment.
+        let develop = versions.develop ?? .plain
         detailAsked = (wanted, resolution, drawn.image)
         let loader = loader
         detailWork.run { [weak self] isCurrent in
             // A RAW's part is a rendering of the RAW: one at a time with the RAWs rendered ahead, before them.
             let read = { @Sendable in
-                PictureReader.part(url, header: header, rect: wanted, hdr: hdr, resolution: resolution)
+                PictureReader.part(
+                    url, header: header, rect: wanted, hdr: hdr, resolution: resolution, develop: develop)
             }
             let part = header.isRaw ? await loader.renderingPart(read) : await PictureWork.run(read)
             guard isCurrent(), let self, self.path.map({ samePath($0, path) }) == true,
@@ -819,7 +986,9 @@ final class PictureSlot {
         // Refused at once, or none on its way and none to take: the part shown is made instead, and this whole isn't
         // asked for again while the picture shows.
         let taken = loader.takeWhole(of: path, screen: drawn.image)
-        if loader.wholeRefused(of: path) || (taken == nil && !loader.wholeComing(of: path)) {
+        if loader.wholeRefused(of: path, adjustments: rawFiles.adjustments)
+            || (taken == nil && !loader.wholeComing(of: path, adjustments: rawFiles.adjustments))
+        {
             wholeAsked = nil
             wholeDenied = drawn.image
             return false
@@ -864,13 +1033,13 @@ final class PictureSlot {
             return
         }
         guard wholeAsked === drawn.image else { return }
-        if loader.wholeRefused(of: path) {
+        if loader.wholeRefused(of: path, adjustments: rawFiles.adjustments) {
             // Refused: the part shown is made from now on, and the loader is told the whole is no longer asked for.
             wholeAsked = nil
             wholeDenied = drawn.image
             loader.load(path, wants: currentWants, ahead: false)
             settled()
-        } else if !loader.wholeComing(of: path) {
+        } else if !loader.wholeComing(of: path, adjustments: rawFiles.adjustments) {
             // Lost on its way (let go when memory was short, or kept by a slot that let go of it since): asked for again
             // (`askWhole` turns to the part shown where no whole will come, so this ends).
             wholeAsked = nil

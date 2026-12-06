@@ -714,7 +714,7 @@ extension ExplorerWindowlessTests {
             raws[1].showRaw(embedded: false)
             #expect(viewer.runPictureCommand(.viewerRawPreview))
             #expect(raws.allSatisfy { !$0.showsEmbedded } && !pictures.showsEmbedded)
-            #expect(await waitUntil { raws.allSatisfy { $0.badge == .raw } })
+            #expect(await waitUntil { raws.allSatisfy { $0.badge == .raw(.nothing) } })
             #expect(viewer.runPictureCommand(.viewerRawPreview))
             #expect(raws.allSatisfy { $0.showsEmbedded } && pictures.showsEmbedded)
             #expect(await waitUntil { raws.allSatisfy { $0.badge == .embedded } })

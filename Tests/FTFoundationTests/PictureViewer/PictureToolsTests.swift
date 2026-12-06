@@ -17,7 +17,7 @@ import Testing
         #expect(changed == shown)
         changed[.histogram] = true
         #expect(changed.histogram && changed[.histogram])
-        #expect(TextViewerSettings().rawFiles == .embeddedThenRaw)
+        #expect(TextViewerSettings().rawFiles == RawFilesOptions(show: .embeddedThenRaw))
     }
 
     // Saved and read back; what isn't understood takes its default.
@@ -26,7 +26,7 @@ import Testing
         settings.pictureTools.histogram = true
         settings.pictureTools.filmstrip = false
         settings.pictureTools.navigator = false
-        settings.rawFiles = .rawOnly
+        settings.rawFiles = RawFilesOptions(show: .rawOnly, savedEdits: true)
         let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(settings))
         #expect(TextViewerSettings.sanitize(saved) == settings)
         let odd = JSONNode.object([
@@ -38,7 +38,7 @@ import Testing
         let read = TextViewerSettings.sanitize(odd)
         #expect(read.pictureTools.info && !read.pictureTools.histogram && read.pictureTools.filmstrip)
         #expect(read.pictureTools.navigator)
-        #expect(read.rawFiles == .embeddedThenRaw)
+        #expect(read.rawFiles == RawFilesOptions())
     }
 
     // The focus point and the scores are off at first, kept with the other tools, and read back off from settings

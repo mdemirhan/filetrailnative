@@ -490,8 +490,9 @@ extension MainWindowController {
             self.infoController?.viewerMayHaveChanged()
         }
         viewer.onSettingsChange = { [weak self, weak pane] settings in
-            // The picture tools are the pane's, and the app's as chosen last, or the folder's view's where it keeps
-            // the Viewer's; Read or Edit the same (`onEditingChosen`). The viewer's look is the app's.
+            // The picture tools and the RAW options are the pane's, and the app's as chosen last, or the folder's
+            // view's where it keeps the Viewer's; Read or Edit the same (`onEditingChosen`). The viewer's look is the
+            // app's.
             guard let self else { return }
             if let pane, settings.pictureTools != pane.viewerSettings(self.preferences).pictureTools {
                 if pane.folderViewKeeps(.viewer) {
@@ -501,12 +502,22 @@ extension MainWindowController {
                 }
                 self.group?.tabChanged(self)
             }
+            if let pane, settings.rawFiles != pane.viewerSettings(self.preferences).rawFiles {
+                if pane.folderViewKeeps(.viewer) {
+                    pane.changeShownFolderView { $0.viewer?.rawFiles = settings.rawFiles }
+                } else {
+                    pane.changeOwnSettings { $0.rawFiles = settings.rawFiles }
+                }
+                self.group?.tabChanged(self)
+            }
             self.updatePreferences {
                 let editing = $0.textViewerSettings.opensForEditing
                 let tools = $0.textViewerSettings.pictureTools
+                let raw = $0.textViewerSettings.rawFiles
                 $0.textViewerSettings = settings
                 $0.textViewerSettings.opensForEditing = editing
                 $0.textViewerSettings.pictureTools = tools
+                $0.textViewerSettings.rawFiles = raw
             }
         }
         viewer.onEditingChosen = { [weak self, weak pane] editing in

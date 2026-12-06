@@ -741,6 +741,9 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// The viewer's picture tools shown in the pane: the filmstrip, the histogram, the exposure warnings, the info
     /// over the picture and the navigator (the app's are the ones chosen last in any pane).
     public var pictureTools: PictureToolsShown
+    /// How the pane's viewer shows RAW files: what it shows of them and what a RAW rendered is adjusted with (the app's
+    /// is the one chosen last in any pane).
+    public var rawFiles: RawFilesOptions
     /// How each of the pane's preview views shows a picture's sidecar files: as items, or folded into the picture
     /// (View ▸ Sidecar Files).
     public var previewSidecars: PreviewSidecars
@@ -775,6 +778,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         viewerEditing = preferences.textViewerSettings.opensForEditing
         viewerFollows = true
         pictureTools = preferences.textViewerSettings.pictureTools
+        rawFiles = preferences.textViewerSettings.rawFiles
         previewSidecars = preferences.previewSidecars
         searchPreviewSidecars = preferences.searchPreviewSidecars
         viewerBackground = preferences.viewerBackground
@@ -829,6 +833,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
         next.textViewerSettings.pictureTools = pictureTools.changes(
             from: before.pictureTools, appliedTo: next.textViewerSettings.pictureTools)
+        next.textViewerSettings.rawFiles = rawFiles.changes(
+            from: before.rawFiles, appliedTo: next.textViewerSettings.rawFiles)
         return next
     }
 

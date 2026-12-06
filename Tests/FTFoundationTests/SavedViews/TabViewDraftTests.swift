@@ -29,7 +29,7 @@ struct TabViewDraftTests {
     {
         PaneKeeps(
             view: FolderViewKeeps(view: view, viewer: ViewerKeeps()), opensViewer: opens, viewerFollows: follows,
-            viewerEditing: editing, pictureTools: PictureToolsShown())
+            viewerEditing: editing, pictureTools: PictureToolsShown(), rawFiles: RawFilesOptions())
     }
 
     // A pane showing the Viewer view now, following the other pane or on its own, starts in it to begin with, closing to
@@ -100,7 +100,7 @@ struct TabViewDraftTests {
             draft.keeps.pane
                 == PaneKeeps(
                     view: FolderViewKeeps(viewer: look), viewerFollows: true, viewerEditing: false,
-                    pictureTools: PictureToolsShown()))
+                    pictureTools: PictureToolsShown(), rawFiles: RawFilesOptions()))
         draft[.onePane].set(follows: false)
         #expect(draft.keeps.pane?.viewerFollows == false)
         draft[.onePane].keep(.viewer, false)
@@ -306,6 +306,29 @@ extension TabViewDraftTests {
         #expect(edited[.activePane].values.viewer?.pictureTools == kept)
         draft.reset()
         #expect(draft.keeps.pane?.pictureTools == nil)
+    }
+
+    // How RAW files show is kept with the Viewer's row, as the picture tools are: as the pane has it to begin with,
+    // the value chosen kept, listed, and shown again when the tab view is edited.
+    @Test func theRawFilesAreKeptWithTheViewersRow() {
+        var state = Self.tab(["/a"])
+        state.panes[0].rawFiles = RawFilesOptions(show: .rawOnly)
+        var draft = TabViewDraft(tab: state, columnWidth: 1009)
+        #expect(draft[.onePane].values.viewer?.rawFiles == RawFilesOptions(show: .rawOnly))
+        #expect(draft.keeps.pane?.rawFiles == nil)
+        draft[.onePane].set(.viewer) { $0.viewer?.rawFiles?.savedEdits = true }
+        let kept = RawFilesOptions(show: .rawOnly, savedEdits: true)
+        #expect(draft.keeps.pane?.rawFiles == kept)
+        #expect(SavedViewText.parts(draft.keeps).contains("RAW files: RAW only, saved edits"))
+
+        let saved = TabView(id: "t", name: "Saved", keeps: draft.keeps)
+        let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: saved)
+        #expect(edited[.activePane].kept.contains(.viewer))
+        #expect(edited[.activePane].values.viewer?.rawFiles == kept)
+        // A tab view saved before RAW files were kept keeps none: the pane's own stay.
+        let earlier = TabView(id: "e", name: "E", keeps: TabViewKeeps(pane: PaneKeeps(viewerFollows: false)))
+        let before = TabViewDraft(tab: state, columnWidth: 1009, editing: earlier)
+        #expect(before.active.values.viewer?.rawFiles == RawFilesOptions(show: .rawOnly))
     }
 
     // Written and read back, the picture tools stay; a file without them, or with a part not understood, reads.

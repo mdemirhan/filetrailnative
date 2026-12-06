@@ -55,13 +55,16 @@ public struct TabViewDraft: Equatable, Sendable {
                 values.setView(.viewer, closingTo: under)
                 kept.insert(.view)
             }
-            // The Viewer's on one row: its look, and the pane's own Read or Edit, picture tools and Follow.
+            // The Viewer's on one row: its look, and the pane's own Read or Edit, picture tools, RAW files and Follow.
             var viewer = values.viewer ?? ViewerKeeps()
             viewer.editing = keeps?.viewerEditing ?? state.viewerDefaults.editing
             viewer.pictureTools = keeps?.pictureTools ?? state.pictureTools
+            viewer.rawFiles = keeps?.rawFiles ?? state.rawFiles
             values.viewer = viewer
             follows = keeps?.viewerFollows ?? state.viewerDefaults.follows
-            if keeps?.viewerFollows != nil || keeps?.viewerEditing != nil || keeps?.pictureTools != nil {
+            if keeps?.viewerFollows != nil || keeps?.viewerEditing != nil || keeps?.pictureTools != nil
+                || keeps?.rawFiles != nil
+            {
                 kept.insert(.viewer)
             }
             self.values = values
@@ -88,14 +91,15 @@ public struct TabViewDraft: Equatable, Sendable {
             let opensViewer = kept.contains(.view) && values.view == .viewer
             if opensViewer { view.setView(values.viewerClosesTo ?? FolderViewKeeps.viewerClosesToFirst) }
             let keepsViewer = kept.contains(.viewer)
-            // Its look in the view; Read or Edit, the picture tools and Follow are rows of the pane.
+            // Its look in the view; Read or Edit, the picture tools, RAW files and Follow are rows of the pane.
             view.viewer = keepsViewer ? values.viewer?.look : nil
             return PaneKeeps(
                 folder: keepsFolder ? folder : nil, view: view, sizes: sizes.isEmpty ? nil : sizes,
                 opensViewer: opensViewer, viewerFollows: keepsViewer ? follows : nil,
                 viewerEditing: keepsViewer ? values.viewer?.editing : nil,
                 searchResults: keepsSearchResults ? searchResults : nil, filters: keepsFilters ? filters : nil,
-                pictureTools: keepsViewer ? values.viewer?.pictureTools : nil)
+                pictureTools: keepsViewer ? values.viewer?.pictureTools : nil,
+                rawFiles: keepsViewer ? values.viewer?.rawFiles : nil)
         }
 
         /// Keep `setting` or not.
@@ -390,6 +394,7 @@ public enum SavedViewText {
         if let results = pane.searchResults { parts.append(prefix + "search view: " + results.summary) }
         if let filters = pane.filters { parts.append(prefix + "filters " + filters.summary) }
         if let tools = pane.pictureTools { parts.append(prefix + "picture tools: " + tools.summary) }
+        if let raw = pane.rawFiles { parts.append(prefix + "RAW files: " + raw.summary) }
         return parts
     }
 }

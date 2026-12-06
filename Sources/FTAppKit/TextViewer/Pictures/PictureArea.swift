@@ -532,22 +532,22 @@ final class PictureAreaLabel: NSView {
 enum PictureAreaCopy {
     /// The part `upright` of the picture at `url` (in its upright pixels, from the top left) at its own pixels, turned
     /// `rotation` as the Viewer shows it. A picture ImageIO reads is decoded as the file holds it and cut, its colour
-    /// space kept, so the copy is the file's own pixels; a RAW is rendered from its data (`PictureReader.part`), and
-    /// one macOS can't render is cut from its embedded JPEG, which is then the picture's own pixels
-    /// (`PictureReader.unsupportedRaw`). Without the light above white, which pasted pictures don't keep. Nil where it
-    /// can't be made.
+    /// space kept, so the copy is the file's own pixels; a RAW is rendered from its data with what `develop` applies,
+    /// as the pane renders it (`PictureReader.part`), and one macOS can't render is cut from its embedded JPEG, which
+    /// is then the picture's own pixels (`PictureReader.unsupportedRaw`). Without the light above white, which pasted
+    /// pictures don't keep. Nil where it can't be made.
     nonisolated static func image(
-        _ url: URL, header: PictureHeader, upright: CGRect, rotation: PictureRotation
+        _ url: URL, header: PictureHeader, upright: CGRect, rotation: PictureRotation, develop: RawDevelop
     ) -> CGImage? {
         let part: CGImage?
         if header.isRaw {
             part =
-                PictureReader.part(url, header: header, rect: upright, hdr: false)?.image
+                PictureReader.part(url, header: header, rect: upright, hdr: false, develop: develop)?.image
                 ?? embeddedPart(url, header: header, rect: upright)
         } else {
             part =
                 storedPart(url, rect: upright)
-                ?? PictureReader.part(url, header: header, rect: upright, hdr: false)?.image
+                ?? PictureReader.part(url, header: header, rect: upright, hdr: false, develop: .plain)?.image
         }
         guard let part else { return nil }
         guard rotation.quarters != 0 else { return part }

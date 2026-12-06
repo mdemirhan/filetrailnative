@@ -386,25 +386,31 @@ final class TabViewOptionsSheet: SavedViewSheet {
     }
 
     /// The Viewer's lines, all kept with its row: its look (the background behind its pictures, how its strip shows
-    /// sidecars), whether a text opens to be read or edited, Follow, and the picture tools shown.
+    /// sidecars), whether a text opens to be read or edited, Follow, the picture tools shown, and how RAW files show.
     private lazy var viewerBackgroundPopUp = popUp(
-        PictureBackground.allCases.map(\.title), label: "Viewer Background", id: "viewerBackground"
+        PictureBackground.allCases.map(\.title), label: "Viewer Background",
+        width: FolderViewPopover.viewerLineWidth, id: "viewerBackground"
     ) { [weak self] index in
         self?.changePane { $0.set(.viewer) { $0.viewer?.background = PictureBackground.allCases[index] } }
     }
     private lazy var viewerSidecarsPopUp = popUp(
-        SidecarMode.allCases.map(\.title), label: "Viewer Sidecar Files", id: "viewerSidecars"
+        SidecarMode.allCases.map(\.title), label: "Viewer Sidecar Files",
+        width: FolderViewPopover.viewerLineWidth, id: "viewerSidecars"
     ) { [weak self] index in
         self?.changePane { $0.set(.viewer) { $0.viewer?.sidecars = SidecarMode.allCases[index] } }
     }
-    private lazy var editPopUp = popUp(["Read", "Edit"], label: "Read or Edit", id: "readEdit") { [weak self] index in
+    private lazy var editPopUp = popUp(
+        ["Read", "Edit"], label: "Read or Edit", width: FolderViewPopover.viewerLineWidth, id: "readEdit"
+    ) { [weak self] index in
         self?.changePane { $0.set(.viewer) { $0.viewer?.editing = index == 1 } }
     }
-    private lazy var followPopUp = popUp(["On", "Off"], label: "Follow", id: "follow") { [weak self] index in
+    private lazy var followPopUp = popUp(
+        ["On", "Off"], label: "Follow", width: FolderViewPopover.viewerLineWidth, id: "follow"
+    ) { [weak self] index in
         self?.changePane { $0.set(follows: index == 0) }
     }
     private lazy var pictureToolsPullDown = ViewOptionsControls.pictureToolsPullDown(
-        width: FolderViewPopover.popUpWidth, id: "\(identifierPrefix).pictureTools"
+        width: FolderViewPopover.viewerLineWidth, id: "\(identifierPrefix).pictureTools"
     ) { [weak self] tool in
         self?.changePane { pane in
             pane.set(.viewer) { keeps in
@@ -415,7 +421,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         }
     }
     private lazy var pointerToolPopUp = popUp(
-        ViewOptionsControls.pointerTools.map(\.label), label: "Pointer Tool", id: "pointerTool"
+        ViewOptionsControls.pointerTools.map(\.label), label: "Pointer Tool",
+        width: FolderViewPopover.viewerLineWidth, id: "pointerTool"
     ) { [weak self] index in
         let pointers = ViewOptionsControls.pointerTools
         guard pointers.indices.contains(index) else { return }
@@ -427,6 +434,16 @@ final class TabViewOptionsSheet: SavedViewSheet {
             }
         }
     }
+    private lazy var rawFilesPullDown = ViewOptionsControls.rawFilesPullDown(
+        width: FolderViewPopover.viewerLineWidth, id: "\(identifierPrefix).rawFiles"
+    ) { [weak self] choice in
+        self?.changePane { pane in
+            pane.set(.viewer) { keeps in
+                let current = keeps.viewer?.rawFiles ?? RawFilesOptions()
+                keeps.viewer?.rawFiles = choice.applied(to: current)
+            }
+        }
+    }
     private lazy var viewerLines: [NSView] = [
         plainRow("Background", viewerBackgroundPopUp, indented: true, height: Self.lineHeight),
         plainRow("Sidecar Files", viewerSidecarsPopUp, indented: true, height: Self.lineHeight),
@@ -434,6 +451,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         plainRow("Follow", followPopUp, indented: true, height: Self.lineHeight),
         plainRow("Picture Tools", pictureToolsPullDown, indented: true, height: Self.lineHeight),
         plainRow("Pointer Tool", pointerToolPopUp, indented: true, height: Self.lineHeight),
+        plainRow("RAW Files", rawFilesPullDown, indented: true, height: Self.lineHeight),
     ]
 
     private lazy var viewPage = page(
@@ -830,6 +848,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         ViewOptionsControls.show(viewer.pictureTools ?? PictureToolsShown(), in: pictureToolsPullDown)
         let pointer = (viewer.pictureTools ?? PictureToolsShown()).pointer
         pointerToolPopUp.selectItem(at: ViewOptionsControls.pointerTools.firstIndex(of: pointer) ?? 0)
+        ViewOptionsControls.show(viewer.rawFiles ?? RawFilesOptions(), in: rawFilesPullDown)
     }
 
     private func refreshSearchResults(_ pane: TabViewDraft.Pane) {

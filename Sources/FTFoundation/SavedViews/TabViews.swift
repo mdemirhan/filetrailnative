@@ -122,13 +122,15 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     /// The viewer's picture tools in the pane (Filmstrip, Histogram, Exposure Warnings, Info, Navigator), all of them
     /// or nothing.
     public var pictureTools: PictureToolsShown?
+    /// How the pane's viewer shows RAW files, all of it or nothing.
+    public var rawFiles: RawFilesOptions?
 
     /// The sizes `view` keeps, as a folder's view keeps them, are kept as `sizes` where it has none.
     public init(
         folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
         viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil,
-        pictureTools: PictureToolsShown? = nil
+        pictureTools: PictureToolsShown? = nil, rawFiles: RawFilesOptions? = nil
     ) {
         self.folder = folder?.isEmpty == true ? nil : folder
         var view = view
@@ -142,6 +144,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         self.searchResults = searchResults
         self.filters = filters
         self.pictureTools = pictureTools
+        self.rawFiles = rawFiles
     }
 
     /// The keys a file written before the viewer had rows of its own may have: `viewer`, with its Follow and Read or
@@ -168,6 +171,9 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
             filters: PaneFilters.keeps(try? container.decode(JSONNode.self, forKey: .filters)),
             pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
                 $0.object == nil ? nil : PictureToolsShown.sanitize($0)
+            },
+            rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
+                $0.object == nil ? nil : RawFilesOptions.sanitize($0)
             })
     }
 
@@ -185,7 +191,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     public var isEmpty: Bool {
         folder == nil && view.isEmpty && sizes == nil && opensViewer == nil
             && viewerFollows == nil && viewerEditing == nil && searchResults == nil && filters == nil
-            && pictureTools == nil
+            && pictureTools == nil && rawFiles == nil
     }
 
 }
@@ -341,11 +347,14 @@ public struct PaneState: Equatable, Sendable {
     public var filters: PaneFilters
     /// The viewer's picture tools in it now.
     public var pictureTools: PictureToolsShown
+    /// How its viewer shows RAW files now.
+    public var rawFiles: RawFilesOptions
 
     public init(
         folder: String?, settings: FolderViewKeeps, viewer: PaneViewer? = nil, viewerInPlace: Bool = false,
         viewerDefaults: PaneViewer = PaneViewer(), searchResults: SearchResultsKeeps = .defaults,
-        filters: PaneFilters = PaneFilters(), pictureTools: PictureToolsShown = PictureToolsShown()
+        filters: PaneFilters = PaneFilters(), pictureTools: PictureToolsShown = PictureToolsShown(),
+        rawFiles: RawFilesOptions = RawFilesOptions()
     ) {
         self.folder = folder
         self.settings = settings
@@ -355,6 +364,7 @@ public struct PaneState: Equatable, Sendable {
         self.searchResults = searchResults
         self.filters = filters
         self.pictureTools = pictureTools
+        self.rawFiles = rawFiles
     }
 }
 

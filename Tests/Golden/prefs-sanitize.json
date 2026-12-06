@@ -199,7 +199,7 @@
             "lineNumbers": true,
             "opensForEditing": false,
             "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true, "sync": true},
-            "rawFiles": "embeddedThenRaw"
+            "rawFiles": {"show": "embeddedThenRaw", "savedEdits": false, "autoAdjust": false}
           },
           "tabViews": [],
           "windowViews": [],
@@ -464,7 +464,7 @@
             "lineNumbers": true,
             "opensForEditing": false,
             "pictureTools": {"histogram": false, "exposureWarnings": false, "focusPeaking": false, "info": false, "filmstrip": true, "navigator": true, "sync": true},
-            "rawFiles": "embeddedThenRaw"
+            "rawFiles": {"show": "embeddedThenRaw", "savedEdits": false, "autoAdjust": false}
           },
           "tabViews": [],
           "windowViews": [],
@@ -6461,6 +6461,18 @@
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"toolbarItems\":\"zoom\"}}}"},
       "changes": {}
+    },
+    {
+      "name": "322: an earlier version's RAW choice, a string, is what RAW files show, the switches off",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"rawFiles\":\"rawOnly\"}}}"},
+      "changes": {"preferences": {"textViewerSettings": {"rawFiles": {"show": "rawOnly", "savedEdits": false, "autoAdjust": false}}}}
+    },
+    {
+      "name": "323: how RAW files show is read part by part, a part not understood as at first",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"rawFiles\":{\"show\":\"never\",\"savedEdits\":true,\"autoAdjust\":\"yes\"}}}}"},
+      "changes": {"preferences": {"textViewerSettings": {"rawFiles": {"show": "embeddedThenRaw", "savedEdits": true, "autoAdjust": false}}}}
     }
   ]
 }

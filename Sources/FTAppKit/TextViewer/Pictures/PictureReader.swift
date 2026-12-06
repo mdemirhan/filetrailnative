@@ -179,7 +179,7 @@ enum PictureReader {
         let fileSide = Int(max(header.pixelSize.width, header.pixelSize.height))
         let drawnSide = max(drawn.width, drawn.height)
         if !header.isRaw, drawnSide < min(side, fileSide), decodesSmall(url),
-            let decoded = rendered(url, header: header, longestSide: side, hdr: false)?.image
+            let decoded = rendered(url, header: header, longestSide: side, hdr: false, develop: .plain)?.image
         {
             return shrunk(decoded, to: side)
         }
@@ -291,16 +291,15 @@ enum PictureReader {
         return filter
     }
 
-    /// The picture whole, no larger than `longestSide`: a RAW rendered by Core Image from its data, any other decoded
-    /// by ImageIO at that size; nil for a RAW macOS can't render. `hdr`: with the light above white it holds, for a
-    /// display that shows it.
-    static func rendered(_ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool) -> DecodedPicture? {
+    /// The picture whole, no larger than `longestSide`: a RAW rendered by Core Image from its data with what `develop`
+    /// applies, any other decoded by ImageIO at that size; nil for a RAW macOS can't render. `hdr`: with the light
+    /// above white it holds, for a display that shows it.
+    static func rendered(
+        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool, develop: RawDevelop
+    ) -> DecodedPicture? {
         if header.isRaw {
-            guard let filter = rawFilter(url, header: header), let native = filter.outputImage?.extent.size else {
-                return nil
-            }
-            filter.scaleFactor = Float(min(1, CGFloat(longestSide) / max(native.width, native.height, 1)))
-            return render(filter, part: nil, hdr: hdr && header.isProRaw)
+            guard let filter = screenFilter(url, header: header, longestSide: longestSide) else { return nil }
+            return render(filter, part: nil, hdr: hdr && header.isProRaw, develop: develop)
         }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else { return nil }
         var options: [CFString: Any] = [
@@ -329,11 +328,54 @@ enum PictureReader {
         }
     }
 
+    /// A RAW's filter set to render it no larger than `longestSide`; nil for a RAW macOS can't render.
+    private static func screenFilter(_ url: URL, header: PictureHeader, longestSide: Int) -> CIRAWFilter? {
+        guard let filter = rawFilter(url, header: header), let native = filter.outputImage?.extent.size else {
+            return nil
+        }
+        filter.scaleFactor = Float(min(1, CGFloat(longestSide) / max(native.width, native.height, 1)))
+        return filter
+    }
+
+    /// A RAW rendered at the screen's size, no larger than `longestSide`: with `edits`, the edits found saved for it
+    /// (`RawDevelop.savedEdits`), where there are some, else Core Image's auto adjustment of it where `autoAdjust`, else
+    /// as macOS renders it; with what was applied, kept with the file's pictures so its part at 100% and its whole are
+    /// rendered the same way. Auto-adjusted, the picture is rendered plain first, in half floats so the adjustment
+    /// doesn't band, then analyzed and adjusted; the plain picture is never shown.
+    static func developed(
+        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool, edits: FoundEdits?, autoAdjust: Bool
+    ) -> (picture: DecodedPicture?, develop: RawDevelop) {
+        guard edits == nil, autoAdjust else {
+            let develop = RawDevelop(edits: edits, auto: nil)
+            return (rendered(url, header: header, longestSide: longestSide, hdr: hdr, develop: develop), develop)
+        }
+        guard let filter = screenFilter(url, header: header, longestSide: longestSide) else { return (nil, .plain) }
+        let wantsHDR = hdr && header.isProRaw
+        if wantsHDR { filter.extendedDynamicRangeAmount = 1 }
+        guard let output = filter.outputImage, let plain = halfFloats(output, hdr: wantsHDR) else {
+            return (nil, .plain)
+        }
+        let kept = CIImage(cgImage: plain)
+        let develop = RawDevelop(edits: nil, auto: AutoAdjustment.analyzing(kept))
+        guard let auto = develop.auto else { return (render(kept, hdr: wantsHDR), develop) }
+        return (render(auto.apply(to: kept), hdr: wantsHDR), develop)
+    }
+
+    /// `image` rendered in half floats, in the space a picture shown is made in.
+    private static func halfFloats(_ image: CIImage, hdr: Bool) -> CGImage? {
+        let name = hdr ? CGColorSpace.extendedLinearDisplayP3 : CGColorSpace.displayP3
+        guard let space = CGColorSpace(name: name) else { return nil }
+        return context.createCGImage(
+            image, from: image.extent.integral, format: .RGBAh, colorSpace: space, deferred: false)
+    }
+
     /// The part `rect` of the picture at its own pixels (in its upright pixels, from the top left), for a picture
-    /// zoomed past the size it was decoded at, or at `resolution`, a share of them: a RAW rendered from its data, any
-    /// other decoded and cut (`upright`; a part of a JPEG of 144 megapixels took 0.1 s and 0.5 GB while it was made).
+    /// zoomed past the size it was decoded at, or at `resolution`, a share of them: a RAW rendered from its data with
+    /// what `develop` applies, as its picture at the screen's size was, any other decoded and cut (`upright`; a part
+    /// of a JPEG of 144 megapixels took 0.1 s and 0.5 GB while it was made).
     static func part(
-        _ url: URL, header: PictureHeader, rect: CGRect, hdr: Bool, resolution: CGFloat = 1
+        _ url: URL, header: PictureHeader, rect: CGRect, hdr: Bool, resolution: CGFloat = 1,
+        develop: RawDevelop
     ) -> DecodedPicture? {
         let bounds = CGRect(origin: .zero, size: header.pixelSize)
         let wanted = rect.integral.intersection(bounds)
@@ -352,7 +394,7 @@ enum PictureReader {
             let part = CGRect(
                 x: native.minX + flipped.minX * sx, y: native.minY + flipped.minY * sy, width: flipped.width * sx,
                 height: flipped.height * sy)
-            return render(filter, part: part, hdr: hdr && header.isProRaw)
+            return render(filter, part: part, hdr: hdr && header.isProRaw, develop: develop)
         }
         let wantsHDR = hdr && header.hasGainMap
         let read =
@@ -374,30 +416,32 @@ enum PictureReader {
     }
 
     /// The picture whole at all its pixels, as `part` makes it.
-    static func whole(_ url: URL, header: PictureHeader, hdr: Bool) -> DecodedPicture? {
-        part(url, header: header, rect: CGRect(origin: .zero, size: header.pixelSize), hdr: hdr)
+    static func whole(_ url: URL, header: PictureHeader, hdr: Bool, develop: RawDevelop) -> DecodedPicture? {
+        part(url, header: header, rect: CGRect(origin: .zero, size: header.pixelSize), hdr: hdr, develop: develop)
     }
 
     /// A RAW rendered once whole at all its pixels, and its picture at the screen's size, no larger than
     /// `longestSide`, made from that whole rather than by a second rendering: the two took 0.02 to 0.2 s more than the
     /// picture at the screen's size alone, against 0.2 to 0.65 s for a rendering of its own (measured 2026-12-04).
     /// Nil for a RAW macOS can't render; the whole alone nil where it adds nothing to the picture at the screen's size.
+    /// `develop` is applied to both: one that needs the picture analyzed first (Auto-Adjust) is never asked for here,
+    /// as its analysis is of the picture at the screen's size.
     static func renderedWithWhole(
-        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool
+        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool, develop: RawDevelop
     ) -> (rendered: DecodedPicture, whole: DecodedPicture?)? {
         guard header.isRaw, let filter = rawFilter(url, header: header) else { return nil }
         let wantsHDR = hdr && header.isProRaw
         // Not rendered whole (memory for so many pixels refused): rendered at the screen's size as before, so a RAW
         // macOS renders is never taken for one it doesn't.
-        guard let whole = render(filter, part: nil, hdr: wantsHDR) else {
-            return rendered(url, header: header, longestSide: longestSide, hdr: hdr).map { ($0, nil) }
+        guard let whole = render(filter, part: nil, hdr: wantsHDR, develop: develop) else {
+            return rendered(url, header: header, longestSide: longestSide, hdr: hdr, develop: develop).map { ($0, nil) }
         }
         // Made no larger than the screen's size: it is that picture, and no whole is drawn over it.
         guard max(whole.image.width, whole.image.height) > longestSide else { return (whole, nil) }
         // Made smaller it couldn't be: the picture at the screen's size is rendered as before, never the whole in its
         // place, which would be kept with the pictures at many times their size.
         guard let smaller = smaller(whole, longestSide: longestSide) else {
-            return rendered(url, header: header, longestSide: longestSide, hdr: hdr).map { ($0, nil) }
+            return rendered(url, header: header, longestSide: longestSide, hdr: hdr, develop: develop).map { ($0, nil) }
         }
         return (smaller, whole)
     }
@@ -431,9 +475,17 @@ enum PictureReader {
         return CIImage(cgImage: image).oriented(orientation)
     }
 
-    private static func render(_ filter: CIRAWFilter, part: CGRect?, hdr: Bool) -> DecodedPicture? {
+    /// The RAW `filter` renders, with what `develop` applies, cut to `part` where it is one.
+    private static func render(_ filter: CIRAWFilter, part: CGRect?, hdr: Bool, develop: RawDevelop) -> DecodedPicture?
+    {
         if hdr { filter.extendedDynamicRangeAmount = 1 }
+        develop.prepare(filter)
         guard var output = filter.outputImage else { return nil }
+        if !develop.isPlain {
+            let native = filter.nativeSize
+            output = develop.apply(
+                to: output, scale: CGFloat(filter.scaleFactor), longestSide: max(native.width, native.height))
+        }
         if let part { output = output.cropped(to: part) }
         return render(output, hdr: hdr)
     }

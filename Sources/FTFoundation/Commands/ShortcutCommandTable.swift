@@ -237,6 +237,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerZoomToPreviousFace
     case viewerZoomToFocusPoint
     case viewerRawPreview
+    case viewerUseSavedEdits
+    case viewerAutoAdjust
     case viewerHistogram
     case viewerExposureWarnings
     case viewerFocusPeaking
@@ -874,6 +876,9 @@ extension ShortcutCommands {
             id: .viewerZoomToFocusPoint, label: "Zoom to Focus Point", group: .viewer, defaults: ["Shift+A"]),
         ShortcutCommandDefinition(
             id: .viewerRawPreview, label: "Embedded JPEG", group: .viewer, defaults: ["J"]),
+        // How a pane's RAWs are rendered: no keys to begin with, as none was asked for; Settings may give them some.
+        ShortcutCommandDefinition(id: .viewerUseSavedEdits, label: "Use Saved Edits", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerAutoAdjust, label: "Auto-Adjust", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
         ShortcutCommandDefinition(
             id: .viewerExposureWarnings, label: "Exposure Warnings", group: .viewer, defaults: ["E"]),

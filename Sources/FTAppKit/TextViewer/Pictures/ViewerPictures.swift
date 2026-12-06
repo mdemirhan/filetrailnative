@@ -62,6 +62,30 @@ final class ViewerPictures {
             main.tools = settings.pictureTools
             candidate.tools = settings.pictureTools
             for slot in severalSlots { slot.tools = severalTools }
+            if settings.rawFiles != oldValue.rawFiles { rawFilesChanged() }
+        }
+    }
+
+    /// How the pictures among several shown show a RAW: from its embedded JPEG until zoomed, rendered as the pane's
+    /// switches say.
+    private var severalRawFiles: RawFilesOptions {
+        var options = settings.rawFiles
+        options.show = .embeddedOnly
+        return options
+    }
+
+    /// The pane's RAW options changed: each picture shown takes them, a RAW shown rendered again where the switches
+    /// changed (`PictureSlot.rawFilesChanged`), and the files ahead are asked for as they are now, so a step lands on
+    /// one rendered so. The file hidden behind several shown takes them as they end (`endSeveral`), never rendered for
+    /// no one.
+    private func rawFilesChanged() {
+        if !showsSeveral { main.rawFilesChanged(settings.rawFiles) }
+        candidate.rawFilesChanged(settings.rawFiles)
+        for slot in severalPictures { slot.rawFilesChanged(severalRawFiles) }
+        if let asked = aheadAsked {
+            prepareAhead(asked.paths, aheadCount: asked.count, memory: memory)
+        } else {
+            keepWanted()
         }
     }
     /// The bar and the menus follow what changed.
@@ -244,7 +268,7 @@ final class ViewerPictures {
         }
         tiles = followed
         if isComparing, let path = candidate.path { candidate.moved(to: rename(path)) }
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        keepWanted()
     }
 
     /// Nothing shown: another kind of file is.
@@ -267,6 +291,7 @@ final class ViewerPictures {
         clear()
         main.clear(keepingBehind: false)
         ahead = []
+        aheadAsked = nil
         faceWalk = nil
         facesWork?.cancel()
         facesWork = nil
@@ -283,6 +308,7 @@ final class ViewerPictures {
     /// not begun is taken back.
     func prepareAhead(_ paths: [String], aheadCount: Int, memory: MemoryForSpeed = .standard) {
         self.memory = memory
+        aheadAsked = (paths, aheadCount)
         var wanted: [(path: String, wants: PictureWants)] = []
         for (index, path) in paths.enumerated() where PictureReader.isPicture(path: path) {
             var wants = main.wantsAhead(settings.rawFiles)
@@ -294,6 +320,9 @@ final class ViewerPictures {
         keepWanted()
         for each in wanted { loader.load(each.path, wants: each.wants, ahead: true) }
     }
+
+    /// The files ahead and how many of them have their RAW rendered, as asked last (`prepareAhead`).
+    private var aheadAsked: (paths: [String], count: Int)?
 
     /// The files the pictures shown and those ahead are of: each by its own spelling, which the loader tells apart.
     private var wantedPaths: [String] {
@@ -312,7 +341,7 @@ final class ViewerPictures {
 
     /// Takes back the work not begun for the files no longer wanted.
     private func keepWanted() {
-        loader.keep(only: wantedPaths, for: ObjectIdentifier(self))
+        loader.keep(only: wantedPaths, adjustments: settings.rawFiles.adjustments, for: ObjectIdentifier(self))
     }
 
     /// The slots that show a picture now.
@@ -500,7 +529,7 @@ final class ViewerPictures {
     /// placed as the picture leading them shows; off, as a picture opens.
     private func openSynced(_ slot: PictureSlot) {
         // A RAW coming in among several takes J's choice for those shown, once its header says it is one.
-        if showsSeveral, let severalRaw { slot.showRaw(embedded: severalRaw == .embedded) }
+        if showsSeveral, let severalEmbedded { slot.showRaw(embedded: severalEmbedded) }
         guard syncs, let from = syncSource(besides: slot) else { return }
         syncing = true
         defer { syncing = false }
@@ -718,6 +747,11 @@ final class ViewerPictures {
             return !showsSeveral && !isComparing && main.drawn != nil && !main.isAnimated
                 && PictureTextReader.isSupported
         }
+        // How the pane's RAWs are rendered, while a picture shows: dimmed while it shows their embedded JPEG only,
+        // which renders none.
+        if command == .viewerUseSavedEdits || command == .viewerAutoAdjust {
+            return showsPicture && settings.rawFiles.show != .embeddedOnly
+        }
         if showsSeveral {
             if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores]
                 .contains(command)
@@ -786,6 +820,8 @@ final class ViewerPictures {
         let modified: Date?
         let upright: CGRect
         let rotation: PictureRotation
+        /// How a RAW is rendered for it.
+        let adjustments: RawAdjustments
     }
 
     /// The copy being made, and how many were asked for: one is made at a time, a later one waiting for the one before
@@ -811,7 +847,7 @@ final class ViewerPictures {
         else { return false }
         let key = AreaCopyKey(
             path: path, modified: main.versions.modified, upright: main.imageView.uprightPixels(ofShown: rect).integral,
-            rotation: main.imageView.rotation)
+            rotation: main.imageView.rotation, adjustments: main.rawFiles.adjustments)
         // The same area asked again while it is made is that copy, unless something else was copied since, which that
         // copy would then let go: this one is asked anew, after it.
         if let copying = areaCopying, copying.key == key, copying.copiedAt == pasteboard.changeCount { return true }
@@ -820,6 +856,11 @@ final class ViewerPictures {
         let number = count.asked
         let before = areaCopying?.task
         let url = DiskPath(path).url(isDirectory: false)
+        // A RAW's part is rendered as the pane renders it: with what its rendering kept applies, or, with none kept
+        // that way yet, what that would apply, worked out as the copy is made.
+        let develop = main.developShown
+        let adjustments = key.adjustments
+        let longestSide = PictureLoader.longestSide(header, room: room().size)
         let pasteboard = self.pasteboard
         let copiedAt = pasteboard.changeCount
         let loader = self.loader
@@ -839,7 +880,10 @@ final class ViewerPictures {
             let work: @Sendable () -> (png: Data, size: CGSize)? = {
                 guard
                     let image = PictureAreaCopy.image(
-                        url, header: header, upright: key.upright, rotation: key.rotation),
+                        url, header: header, upright: key.upright, rotation: key.rotation,
+                        develop: develop
+                            ?? RawDevelop.workedOut(
+                                ofPicture: path, header: header, adjustments: adjustments, longestSide: longestSide)),
                     let png = PictureAreaCopy.clipboardPNG(image)
                 else { return nil }
                 return (png, CGSize(width: image.width, height: image.height))
@@ -944,7 +988,7 @@ final class ViewerPictures {
 
     /// J: the RAWs shown between their embedded JPEG and the RAW rendered, the select's and the candidate's each; with
     /// several shown, every RAW among them to the other of what the RAW leading them was asked to show (`rawGuide`),
-    /// whatever each draws yet, so they end alike; a RAW coming in among them takes the choice (`severalRaw`).
+    /// whatever each draws yet, so they end alike; a RAW coming in among them takes the choice (`severalEmbedded`).
     private func switchRaw() {
         guard showsSeveral else {
             for slot in slots where slot.switchesRaw { slot.switchRaw() }
@@ -952,13 +996,13 @@ final class ViewerPictures {
         }
         guard let guide = rawGuide else { return }
         let embedded = !guide.showsEmbedded
-        severalRaw = embedded ? .embedded : .raw
+        severalEmbedded = embedded
         for slot in severalPictures where slot.switchesRaw { slot.showRaw(embedded: embedded) }
     }
 
     /// What J chose for the RAWs among several shown, which one coming in takes; nil before J, each then showing its
     /// embedded JPEG until zoomed.
-    private var severalRaw: PictureBadge?
+    private var severalEmbedded: Bool?
 
     /// The RAW among several shown that J goes by and its check tells of: the lead where it is a RAW, else the first.
     private var rawGuide: PictureSlot? {
@@ -1159,7 +1203,7 @@ final class ViewerPictures {
         // The walk through the faces of the picture shown alone doesn't go on over several.
         if !showsSeveral {
             faceWalk = nil
-            severalRaw = nil
+            severalEmbedded = nil
         }
         showsSeveral = true
         leadPath = lead
@@ -1175,6 +1219,7 @@ final class ViewerPictures {
         main.makesWholes = false
         // No file is stepped to from here: those made ready ahead are let go, those not begun never made.
         ahead = []
+        aheadAsked = nil
         while severalSlots.count < pictures.count { severalSlots.append(makeSeveralSlot()) }
         // Each picture shown already keeps its slot, matched by its path; the others take the slots left.
         var free = severalSlots[...]
@@ -1226,9 +1271,12 @@ final class ViewerPictures {
         picturesComing = [:]
         // One of no shape known yet is made for a place as large as one of those coming, as its shape may give it a
         // larger place than the square it was laid out as: placed once its shape is read.
-        for (slot, path) in comingIn where loader.versions(of: path)?.header == nil { slot.panel.frame = .zero }
+        for (slot, path) in comingIn
+        where loader.versions(of: path, adjustments: settings.rawFiles.adjustments)?.header == nil {
+            slot.panel.frame = .zero
+        }
         for (slot, path) in comingIn {
-            slot.show(path, modified: nil, rawFiles: .embeddedOnly, fit: .opening, scale: 1)
+            slot.show(path, modified: nil, rawFiles: severalRawFiles, fit: .opening, scale: 1)
             slot.confirmWithDisk()
         }
         placingSeveral = false
@@ -1257,7 +1305,8 @@ final class ViewerPictures {
             case .picture(let panel):
                 // A picture coming in has the shape kept of it, upright, as it opens; one shown, its own, turned.
                 if let coming = picturesComing[ObjectIdentifier(panel)] {
-                    let size = loader.versions(of: coming)?.header?.pixelSize
+                    let size = loader.versions(of: coming, adjustments: settings.rawFiles.adjustments)?.header?
+                        .pixelSize
                     items.append(.picture(aspect: size.map { Double($0.width / max(1, $0.height)) }))
                     continue
                 }
@@ -1417,15 +1466,17 @@ final class ViewerPictures {
         guard showsSeveral else { return }
         showsSeveral = false
         faceWalk = nil
-        severalRaw = nil
+        severalEmbedded = nil
         leadPath = nil
         placesShown = []
         tiles = [:]
         for slot in severalSlots where slot.path != nil { slot.clear() }
         stage.showSeveral([])
         // Shown alone again: zoomed in, it asks for its whole again; its tools work out what they want of it as its
-        // panel shows again (`PicturePanel.onShownAgain`).
+        // panel shows again (`PicturePanel.onShownAgain`). RAW options changed meanwhile are taken, nothing rendered for
+        // them: a file is shown anew next, or the viewer put away (`TextViewerController.leaveSeveral`, `putAway`).
         main.makesWholes = true
+        main.takeRawFiles(settings.rawFiles)
         keepWanted()
         onChange()
     }

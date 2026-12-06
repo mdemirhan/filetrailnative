@@ -114,15 +114,17 @@ extension MainWindowController {
             let room = TextViewerController.pictureRoom(on: window.screen)
             // As the viewer will ask for it (`PictureSlot.currentWants`), at the screen's size and whole where More
             // makes one with the picture, so what is made now is what it draws, not made again.
+            let shows = rawFiles.show
             let wants = PictureWants(
-                embedded: rawFiles.showsEmbedded || rawFiles == .embeddedOnly, rendered: rawFiles != .embeddedOnly,
+                embedded: shows.showsEmbedded || shows == .embeddedOnly, rendered: shows != .embeddedOnly,
                 room: room.size, hdr: room.hdr,
-                whole: preferences.memoryForSpeed == .more && rawFiles != .embeddedOnly)
+                whole: preferences.memoryForSpeed == .more && shows != .embeddedOnly,
+                adjustments: rawFiles.adjustments)
             let loader = PictureLoader.shared
             // Kept wanted, so another viewer telling the loader what it wants doesn't take this work back.
-            loader.keep(only: [lead], for: ObjectIdentifier(opening))
+            loader.keep(only: [lead], adjustments: rawFiles.adjustments, for: ObjectIdentifier(opening))
             let token = loader.load(lead, wants: wants, ahead: false) { [weak self, weak pane, weak opening] versions in
-                guard let opening, !opening.pictureReady, PictureSlot.canDraw(versions, rawFiles: rawFiles) else {
+                guard let opening, !opening.pictureReady, PictureSlot.canDraw(versions, rawFiles: shows) else {
                     return
                 }
                 opening.pictureReady = true

@@ -339,6 +339,65 @@ enum ViewOptionsControls {
         pullDown.toolTip = on.isEmpty ? "No picture tools shown" : on.joined(separator: ", ")
     }
 
+    /// What is chosen in the RAW Files pull-down: what RAW files show, or one of the two switches, to turn.
+    enum RawFilesChoice: Equatable {
+        case show(RawFilesShow)
+        case savedEdits
+        case autoAdjust
+
+        /// `options` with this chosen.
+        func applied(to options: RawFilesOptions) -> RawFilesOptions {
+            var next = options
+            switch self {
+            case .show(let shown): next.show = shown
+            case .savedEdits: next.savedEdits.toggle()
+            case .autoAdjust: next.autoAdjust.toggle()
+            }
+            return next
+        }
+    }
+
+    /// How RAW files show, in one pull-down holding what the Picture menu's RAW Files holds: what they show, then Use
+    /// Saved Edits and Auto-Adjust, ticked as there and dimmed as there while only the embedded JPEG shows; its title
+    /// says them all (`show`). What is chosen is given to `choose`.
+    static func rawFilesPullDown(width: Double, id: String, _ choose: @escaping (RawFilesChoice) -> Void)
+        -> NSPopUpButton
+    {
+        let pullDown = NSPopUpButton(frame: .zero, pullsDown: true)
+        pullDown.autoenablesItems = false
+        pullDown.menu?.addItem(NSMenuItem(title: "", action: nil, keyEquivalent: ""))
+        for shown in RawFilesShow.allCases {
+            pullDown.menu?.addItem(ClosureMenuItem(title: shown.label) { choose(.show(shown)) })
+        }
+        pullDown.menu?.addItem(.separator())
+        pullDown.menu?.addItem(
+            ClosureMenuItem(title: ShortcutCommands.definition(.viewerUseSavedEdits).label) { choose(.savedEdits) })
+        pullDown.menu?.addItem(
+            ClosureMenuItem(title: ShortcutCommands.definition(.viewerAutoAdjust).label) { choose(.autoAdjust) })
+        (pullDown.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
+        pullDown.setAccessibilityIdentifier(id)
+        pullDown.setAccessibilityLabel("RAW Files")
+        pullDown.translatesAutoresizingMaskIntoConstraints = false
+        pullDown.widthAnchor.constraint(equalToConstant: width).isActive = true
+        return pullDown
+    }
+
+    /// `pullDown`, made by `rawFilesPullDown`, shows `options`: its title and tooltip, its items' ticks, and the
+    /// switches dimmed while only the embedded JPEG shows.
+    static func show(_ options: RawFilesOptions, in pullDown: NSPopUpButton) {
+        if pullDown.item(at: 0)?.title != options.title { pullDown.item(at: 0)?.title = options.title }
+        for (index, shown) in RawFilesShow.allCases.enumerated() {
+            pullDown.item(at: index + 1)?.state = options.show == shown ? .on : .off
+        }
+        let switches = RawFilesShow.allCases.count + 2
+        for (offset, on) in [options.savedEdits, options.autoAdjust].enumerated() {
+            let item = pullDown.item(at: switches + offset)
+            item?.state = on ? .on : .off
+            item?.isEnabled = options.show != .embeddedOnly
+        }
+        pullDown.toolTip = options.title
+    }
+
     /// The "Each View's Options" checkbox over the views' rows: on with every view's kept, off with none, mixed with
     /// some.
     static func allViewsBox(id: String, _ toggled: @escaping () -> Void) -> ClosureButton {

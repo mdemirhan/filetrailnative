@@ -487,6 +487,27 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewerSettings(tab.preferences).pictureTools == tools)
         }
 
+        // A tab view keeping how RAW files show gives it to the pane, and the app's, the viewer open in it taking it at
+        // once; one that doesn't keep it leaves the pane's.
+        @Test func aTabViewGivesItsRawFilesToThePane() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let note = harness.folder.appending("note.txt").path
+            let pane = tab.activePane
+            pane.content.select(paths: [note])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path.map { samePath($0, note) } == true })
+            let raw = RawFilesOptions(show: .rawOnly, savedEdits: true)
+            await apply(TabViewKeeps(pane: PaneKeeps(rawFiles: raw)), to: tab)
+            #expect(pane.viewSizes?.rawFiles == raw && pane.viewerSettings(tab.preferences).rawFiles == raw)
+            #expect(viewer.settings.rawFiles == raw && viewer.pictures.settings.rawFiles == raw)
+            #expect(tab.preferences.textViewerSettings.rawFiles == raw)
+            await apply(TabViewKeeps(pane: PaneKeeps(viewerFollows: false)), to: tab, id: "tv-2")
+            #expect(pane.viewerSettings(tab.preferences).rawFiles == raw)
+        }
+
         // Edits not saved in a viewer are never dropped unasked: the same tab view again keeps them; one that closes
         // the viewer asks, Cancel keeping the viewer as it was and Don't Save closing it.
         @Test func aViewersEditsAreAskedAboutBeforeATabViewTakesItsPlace() async throws {

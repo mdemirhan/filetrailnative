@@ -1,7 +1,8 @@
 import Foundation
 
 /// The viewer's own look, one for the whole app: its appearance apart from the app's, a theme for each, the font size,
-/// and whether lines wrap and are numbered; and for pictures, the tools shown and what a RAW file shows.
+/// and whether lines wrap and are numbered; and for pictures, the tools shown and how RAW files show, each as chosen
+/// last in any pane (each pane has its own, `PaneViewSizes`).
 public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var appearance: String
     public var lightTheme: String
@@ -13,8 +14,9 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var opensForEditing: Bool
     /// The picture tools shown, as last turned on or off.
     public var pictureTools: PictureToolsShown
-    /// What a camera's RAW file shows: its embedded JPEG, the RAW rendered, or the one then the other.
-    public var rawFiles: RawFilesShow
+    /// How a camera's RAW file shows: its embedded JPEG, the RAW rendered, or the one then the other, and what a RAW
+    /// rendered is adjusted with.
+    public var rawFiles: RawFilesOptions
     /// The buttons Show in Toolbar has ticked, for every viewer's bar: nil for a bar never changed, which follows
     /// today's default (`ViewerToolbar`).
     public var toolbarItems: [ViewerToolbarItem]?
@@ -26,7 +28,7 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
         appearance: TextViewerAppearance = .matchApp, lightTheme: String = TextViewerTheme.defaultLightID,
         darkTheme: String = TextViewerTheme.defaultDarkID, fontSize: Double = 13, wrapLines: Bool = true,
         lineNumbers: Bool = true, opensForEditing: Bool = false, pictureTools: PictureToolsShown = PictureToolsShown(),
-        rawFiles: RawFilesShow = .embeddedThenRaw, toolbarItems: [ViewerToolbarItem]? = nil
+        rawFiles: RawFilesOptions = RawFilesOptions(), toolbarItems: [ViewerToolbarItem]? = nil
     ) {
         self.appearance = appearance.rawValue
         self.lightTheme = lightTheme
@@ -70,7 +72,7 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
             lineNumbers: record["lineNumbers"]?.bool ?? d.lineNumbers,
             opensForEditing: record["opensForEditing"]?.bool ?? d.opensForEditing,
             pictureTools: PictureToolsShown.sanitize(record["pictureTools"]),
-            rawFiles: record["rawFiles"]?.string.flatMap(RawFilesShow.init(rawValue:)) ?? d.rawFiles,
+            rawFiles: RawFilesOptions.sanitize(record["rawFiles"], defaults: d.rawFiles),
             toolbarItems: ViewerToolbar.sanitize(record["toolbarItems"]))
     }
 }

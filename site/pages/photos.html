@@ -8,6 +8,7 @@ navTitle: Photos
 <p>Select a photo and press <kbd>Space</kbd>. It opens right in the pane, in the Viewer, on the Viewer's own background, with each picture's sidecar files folded into it so they go along when you move or trash it (View ▸ Background Behind Pictures, View ▸ Sidecar Files, or the options button in the status bar). <kbd>→</kbd> and <kbd>←</kbd> select the next and previous photo, the files on either side already loading, and <kbd>Esc</kbd> goes back to the view you were in with that photo selected.</p>
 <ul>
   <li><strong>RAW files show at once.</strong> A camera RAW first shows the JPEG the camera put inside it, then the full RAW as soon as it's ready. <kbd>J</kbd> switches between the two.</li>
+  <li><strong>RAWs with your edits, or adjusted for you.</strong> RAW Files in the viewer's Picture menu has <em>Use Saved Edits</em>, which shows a RAW with the edits Lightroom or Capture One saved for it, and <em>Auto-Adjust</em>, which adjusts the RAWs that have none. <a href="#raw-edits">More below</a>.</li>
   <li><strong>The filmstrip</strong> along the bottom jumps to any shot. <kbd>F</kbd> shows or hides it.</li>
   <li><strong>Select a few, see them together.</strong> Select some photos and press <kbd>Space</kbd>: they show side by side, and the arrows move through just that selection, ringed in the filmstrip.</li>
   <li><strong>Keep a shoot in the Viewer.</strong> <kbd>⌘6</kbd> makes the Viewer the pane's view, and <kbd>⌘J</kbd> can give a folder the Viewer as its own view, so the shoot opens in it.</li>
@@ -46,6 +47,13 @@ navTitle: Photos
 <h3 id="focus-and-scores">Where it's in focus, and who blinked</h3>
 <p><kbd>A</kbd> marks where the camera focused with yellow brackets, as Sony's ARW and JPEG files, Canon's CR2 and JPEG files and iPhones record it, and <kbd>⇧A</kbd> zooms straight there, at the zoom <kbd>Z</kbd> uses. The status bar says when a photo doesn't record it (one exported from another app, say), or comes from a camera whose point File Trail doesn't read yet (Nikon, Fuji, Canon's CR3).</p>
 <p><kbd>Q</kbd> scores the photos on screen: how sharp each is where it matters (the eyes of its largest face, or where the camera focused), how many faces it has and which have an eye closed, in orange, and its quality as macOS rates it. It works on your Mac, only on the photos you're looking at, and only while it's on.</p>
+<h3 id="raw-edits">RAWs with your edits, or adjusted for you</h3>
+<p>macOS shows a RAW as it comes off the camera, which often looks flat next to the same photo in your editor. Under <strong>RAW Files</strong> in the Picture menu:</p>
+<ul>
+  <li><strong>Use Saved Edits</strong> shows a RAW with the edits saved for it: Lightroom's and Camera Raw's in an XMP sidecar or inside a DNG, and Capture One's in a session's settings, from the folder of your latest version of Capture One. Exposure, white balance, tone, curves, color, texture and clarity, sharpening, noise reduction and vignette are applied; crops, straightening and local adjustments aren't. It's a close estimate, not the same picture: macOS renders RAWs its own way.</li>
+  <li><strong>Auto-Adjust</strong> lets macOS adjust each RAW that has no saved edits applied: its exposure, contrast, color and skin tones.</li>
+</ul>
+<p>Both are off until you turn them on, and each pane keeps its own; a folder's view and a tab view can keep them too. The badge on the viewer's bar says <em>RAW · Edits</em> or <em>RAW · Auto</em>, and the photo changes once, from the camera's JPEG to the adjusted RAW.</p>
 <aside class="tip"><p><strong>Every one of these keys can be changed</strong> in Settings → Shortcuts → Viewer. The viewer's Picture menu lists them all, and a right-click on its bar chooses which buttons it shows.</p></aside>
 
 <h2>Compare two shots</h2>

@@ -117,9 +117,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.drawn != nil })
             // The embedded JPEG first, unless the RAW was rendered already by then.
             let first = slot.badge
-            #expect(first == .embedded || first == .raw)
+            #expect(first == .embedded || first == .raw(.nothing))
             #expect(viewer.imageView.pixelSize == NSSize(width: 900, height: 600))
-            #expect(await waitUntil { slot.badge == .raw && !slot.isRendering })
+            #expect(await waitUntil { slot.badge == .raw(.nothing) && !slot.isRendering })
             #expect(isGreen(shownColor(slot)), "\(String(describing: shownColor(slot)))")
             #expect(
                 identified("textViewer.badge", in: viewer.view).first.map { ($0 as? NSTextField)?.stringValue }
@@ -133,7 +133,7 @@ extension ExplorerWindowlessTests {
             #expect(isRed(shownColor(slot)), "\(String(describing: shownColor(slot)))")
             #expect(menuItem("Embedded JPEG", in: viewer)?.state == .on)
             try press("j", 38, in: tab)
-            #expect(await waitUntil { slot.badge == .raw })
+            #expect(await waitUntil { slot.badge == .raw(.nothing) })
 
             // A picture that isn't a RAW: J doesn't apply, its item is dimmed and the key beeps.
             try arrow(right: true, in: tab)
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
                     to: harness.folder.appending("d.dng"))
             }
             let d = real(harness, "d.dng")
-            tab.updatePreferences { $0.textViewerSettings.rawFiles = .embeddedOnly }
+            tab.activePane.changeOwnSettings { $0.rawFiles.show = .embeddedOnly }
             let viewer = try open(d, in: tab)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
@@ -162,15 +162,15 @@ extension ExplorerWindowlessTests {
             #expect(PictureLoader.shared.versions(of: d)?.renderTried == false)
             #expect(isRed(shownColor(slot)))
             #expect(viewer.runPictureCommand(.viewerRawPreview))
-            #expect(await waitUntil { slot.badge == .raw })
+            #expect(await waitUntil { slot.badge == .raw(.nothing) })
             #expect(isGreen(shownColor(slot)))
 
             PictureLoader.shared.forget(d)
-            tab.updatePreferences { $0.textViewerSettings.rawFiles = .rawOnly }
+            tab.activePane.changeOwnSettings { $0.rawFiles.show = .rawOnly }
             await tab.closeViewer(in: tab.activePane)
             let again = try open(d, in: tab)
             #expect(await waitUntil { again.pictures.main.drawn != nil })
-            #expect(again.pictures.main.badge == .raw)
+            #expect(again.pictures.main.badge == .raw(.nothing))
             #expect(PictureLoader.shared.versions(of: d)?.embedded == nil)
         }
 
@@ -1978,7 +1978,8 @@ extension ExplorerWindowlessTests {
                     "Focus Point", "Zoom to Focus Point", "Scores", "Compare",
                     "Make Select", "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
-                    "Rotate Left", "RAW Files Show", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
+                    "Rotate Left", "RAW Files", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
+                    "Use Saved Edits", "Auto-Adjust",
                 ])
             let pictureItems = titles()
             #expect(
@@ -2234,7 +2235,7 @@ extension ExplorerWindowlessTests {
             try #require(tab.window).layoutIfNeeded()
             #expect(viewer.runPictureCommand(.viewerZoom))
             #expect(!navigator.isHidden && navigator.image === slot.drawn?.image)
-            #expect(await waitUntil { slot.badge == .raw && !slot.isRendering })
+            #expect(await waitUntil { slot.badge == .raw(.nothing) && !slot.isRendering })
             #expect(navigator.image === slot.drawn?.image)
             #expect(isGreen(navigator.image.flatMap { TestPictures.middleColor(of: $0) }))
         }
@@ -3168,7 +3169,7 @@ extension ExplorerWindowlessTests {
                     width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300,
                     to: harness.folder.appending("d.dng"))
             }
-            tab.updatePreferences { $0.textViewerSettings.rawFiles = .embeddedOnly }
+            tab.activePane.changeOwnSettings { $0.rawFiles.show = .embeddedOnly }
             let viewer = try open(real(harness, "d.dng"), in: tab)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.badge == .embedded })
@@ -3184,7 +3185,7 @@ extension ExplorerWindowlessTests {
             let embedded = try #require(slot.panel.text.analysis)
             gate.isOpen = false
             #expect(viewer.runPictureCommand(.viewerRawPreview))
-            #expect(await waitUntil { slot.badge == .raw && gate.looks == 2 })
+            #expect(await waitUntil { slot.badge == .raw(.nothing) && gate.looks == 2 })
             #expect(slot.panel.text.analysis === embedded && !slot.panel.text.isHidden)
             gate.isOpen = true
             #expect(await waitUntil { slot.panel.text.analysis !== embedded && slot.pictureText != nil })

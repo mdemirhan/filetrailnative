@@ -215,6 +215,8 @@
           "viewerZoomToPreviousFace": ["Option+Shift+Z"],
           "viewerZoomToFocusPoint": ["Shift+A"],
           "viewerRawPreview": ["J"],
+          "viewerUseSavedEdits": [],
+          "viewerAutoAdjust": [],
           "viewerHistogram": ["H"],
           "viewerExposureWarnings": ["E"],
           "viewerFocusPeaking": ["Ctrl+P"],

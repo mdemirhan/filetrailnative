@@ -149,7 +149,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Its Folder has the folder and Filters, the pane's filter bar kept whole: shown or hidden and what is chosen in it, an empty bar taking a pane's filters off.
     Every value starts at what the pane has now, or at what the tab view being edited keeps;
     Columns names the columns, "as this pane has them now" or "as saved".
-    **The sheet shows everything a tab view sets** (the owner, 2026-11-30): no value is kept without a row of its own. Left out because a tab view doesn't set them: the app's own settings (Use More Memory for Speed, what a RAW shows, the opening rules, the tag keys) and the moment's state (the selection, the scroll, the zoom).
+    **The sheet shows everything a tab view sets** (the owner, 2026-11-30): no value is kept without a row of its own. Left out because a tab view doesn't set them: the app's own settings (Use More Memory for Speed, the opening rules, the tag keys; what a RAW shows was one until 2026-12-06, when it became each pane's, with the Viewer's other lines) and the moment's state (the selection, the scroll, the zoom).
     Replaced one column of cards that grew with each row, with a Left Pane / Right Pane switch, and a fifth row that showed only the size of the view chosen.
   - **The sheets are made once**: every control exists from the start, and a change shows itself in the controls it touches;
     a row that doesn't apply is hidden or dimmed, never made again, so a field keeps what is typed and the keyboard stays where it is.

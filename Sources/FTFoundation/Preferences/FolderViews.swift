@@ -76,9 +76,9 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
 }
 
 /// The Viewer's own, which a folder's view and a tab view keep: the background behind its pictures and how its strip
-/// shows sidecar files, a passing look's as well; and, kept by a folder's view with them, Read or Edit and the picture
-/// tools. A tab view keeps those two on rows of its own
-/// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`), and leaves them out here.
+/// shows sidecar files, a passing look's as well; and, kept by a folder's view with them, Read or Edit, the picture
+/// tools and how RAW files show. A tab view keeps those three on rows of its own
+/// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`, `PaneKeeps.rawFiles`), and leaves them out here.
 public struct ViewerKeeps: Codable, Equatable, Sendable {
     public var background: PictureBackground
     public var sidecars: SidecarMode
@@ -86,15 +86,18 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     public var editing: Bool?
     /// The picture tools shown; nil where the pane's own stay.
     public var pictureTools: PictureToolsShown?
+    /// How RAW files show; nil where the pane's own stays.
+    public var rawFiles: RawFilesOptions?
 
     public init(
         background: PictureBackground = .window, sidecars: SidecarMode = .fold, editing: Bool? = nil,
-        pictureTools: PictureToolsShown? = nil
+        pictureTools: PictureToolsShown? = nil, rawFiles: RawFilesOptions? = nil
     ) {
         self.background = background
         self.sidecars = sidecars
         self.editing = editing
         self.pictureTools = pictureTools
+        self.rawFiles = rawFiles
     }
 
     /// Each read on its own: one the app doesn't know is as it first is.
@@ -107,6 +110,10 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
             // Tool by tool, as a tab view reads them: one the app gains later is as it first is, the others kept.
             pictureTools: (try? container.decode(JSONNode.self, forKey: .pictureTools)).flatMap {
                 $0.object == nil ? nil : PictureToolsShown.sanitize($0)
+            },
+            // Part by part, as the pane's own is read: one the app gains later is as it first is, the others kept.
+            rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
+                $0.object == nil ? nil : RawFilesOptions.sanitize($0)
             })
     }
 

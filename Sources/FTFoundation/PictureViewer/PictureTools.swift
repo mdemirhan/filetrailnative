@@ -255,23 +255,3 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         return shown
     }
 }
-
-/// What the viewer shows of a camera's RAW file: its embedded JPEG at once and then the RAW rendered from its data,
-/// only the JPEG, or only the RAW rendered.
-public enum RawFilesShow: String, CaseIterable, Codable, Sendable {
-    case embeddedThenRaw, embeddedOnly, rawOnly
-
-    /// The name in Settings and the Picture menu.
-    public var label: String {
-        switch self {
-        case .embeddedThenRaw: "Embedded JPEG, Then RAW"
-        case .embeddedOnly: "Embedded JPEG Only"
-        case .rawOnly: "RAW Only"
-        }
-    }
-
-    /// Whether the embedded JPEG is shown first.
-    public var showsEmbedded: Bool { self != .rawOnly }
-    /// Whether the RAW is rendered once the file is chosen.
-    public var rendersRaw: Bool { self != .embeddedOnly }
-}

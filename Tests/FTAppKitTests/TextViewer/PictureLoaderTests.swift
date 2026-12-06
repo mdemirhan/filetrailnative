@@ -267,15 +267,17 @@ private final class HeldWork: @unchecked Sendable {
         let header = try #require(PictureReader.header(url, path: url.path))
         // The right half, grey.
         let rect = CGRect(x: 600, y: 100, width: 300, height: 400)
-        let full = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false))
+        let full = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false, develop: .plain))
         #expect(full.image.width == 300 && full.image.height == 400)
         #expect(near(color(full), .grey, within: 0.1), "\(String(describing: color(full)))")
-        let half = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false, resolution: 0.5))
+        let half = try #require(
+            PictureReader.part(url, header: header, rect: rect, hdr: false, resolution: 0.5, develop: .plain))
         #expect(half.image.width == 150 && half.image.height == 200)
         #expect(near(color(half), .grey, within: 0.1), "\(String(describing: color(half)))")
         // The left half, black: the place is the one asked for.
         let left = PictureReader.part(
-            url, header: header, rect: CGRect(x: 100, y: 100, width: 200, height: 200), hdr: false, resolution: 0.5)
+            url, header: header, rect: CGRect(x: 100, y: 100, width: 200, height: 200), hdr: false, resolution: 0.5,
+            develop: .plain)
         #expect(color(left).map { $0.red < 0.1 && $0.green < 0.1 } == true)
 
         // A RAW's part, rendered at the share asked for.
@@ -284,10 +286,11 @@ private final class HeldWork: @unchecked Sendable {
             width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, to: dng)
         let raw = try #require(PictureReader.header(dng, path: dng.path))
         let square = CGRect(x: 200, y: 100, width: 200, height: 200)
-        let rawHalf = try #require(PictureReader.part(dng, header: raw, rect: square, hdr: false, resolution: 0.5))
+        let rawHalf = try #require(
+            PictureReader.part(dng, header: raw, rect: square, hdr: false, resolution: 0.5, develop: .plain))
         #expect(abs(rawHalf.image.width - 100) <= 1 && abs(rawHalf.image.height - 100) <= 1)
         #expect(color(rawHalf).map { $0.green > $0.red && $0.green > $0.blue } == true)
-        let rawFull = try #require(PictureReader.part(dng, header: raw, rect: square, hdr: false))
+        let rawFull = try #require(PictureReader.part(dng, header: raw, rect: square, hdr: false, develop: .plain))
         #expect(abs(rawFull.image.width - 200) <= 1)
 
         #expect(PictureSlot.partResolution(shown: 1.5) == 1)
@@ -805,7 +808,7 @@ private final class HeldWork: @unchecked Sendable {
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let pictures = ViewerPictures(loader: loader)
         var settings = TextViewerSettings()
-        settings.rawFiles = .rawOnly
+        settings.rawFiles.show = .rawOnly
         pictures.settings = settings
         pictures.show("/shot.arw", modified: nil, fit: .opening, scale: 1)
         #expect(await waitUntil { pictures.main.drawn != nil }, "\(pictures.main.versions)")
@@ -950,7 +953,7 @@ private final class HeldWork: @unchecked Sendable {
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let pictures = ViewerPictures(loader: loader)
         var settings = TextViewerSettings()
-        settings.rawFiles = .rawOnly
+        settings.rawFiles.show = .rawOnly
         pictures.settings = settings
         let ahead = ["/a1.arw", "/a2.arw", "/a3.arw"]
         pictures.prepareAhead(ahead + ["/b1.arw"], aheadCount: MemoryForSpeed.standard.filesAhead, memory: .standard)

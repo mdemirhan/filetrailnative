@@ -122,10 +122,11 @@ extension TestPictures {
 
     /// A DNG, `width` by `height`: a camera's RAW file, its data `raw`'s color as linear RGB (a LinearRaw DNG, which
     /// needs no demosaicing), with a JPEG of `embedded`'s color in it, `embeddedWidth` wide, as cameras put one in.
-    /// `camera`: the camera it says took it; "Unknown" for one macOS can't render, which writes no DNG tags.
+    /// `camera`: the camera it says took it; "Unknown" for one macOS can't render, which writes no DNG tags. `xmp`: an XMP
+    /// packet of its own, as Lightroom writes a DNG's edits into it.
     public static func dng(
         width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "File Trail",
-        model: String = "Test Camera"
+        model: String = "Test Camera", xmp: String? = nil
     ) -> Data? {
         let embeddedHeight = max(1, embeddedWidth * height / width)
         guard let preview = image(width: embeddedWidth, height: embeddedHeight, color: embedded),
@@ -161,6 +162,7 @@ extension TestPictures {
             .long(273, [UInt32(jpegOffset)]), .short(274, [1]), .short(277, [3]), .long(278, [UInt32(embeddedHeight)]),
             .long(279, [UInt32(jpeg.count)]), .long(330, [UInt32(rawIFDOffset)]),
         ]
+        if let xmp { main.append(.bytes(700, Array(xmp.utf8))) }
         if make != "Unknown" {
             main += [
                 .bytes(50706, [1, 4, 0, 0]), .bytes(50707, [1, 1, 0, 0]), .ascii(50708, "\(make) \(model)"),
@@ -174,11 +176,12 @@ extension TestPictures {
     /// Writes `dng(…)` to `url`.
     public static func writeDNG(
         width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "File Trail",
-        to url: URL
+        xmp: String? = nil, to url: URL
     ) throws {
         guard
             let data = dng(
-                width: width, height: height, raw: raw, embedded: embedded, embeddedWidth: embeddedWidth, make: make)
+                width: width, height: height, raw: raw, embedded: embedded, embeddedWidth: embeddedWidth, make: make,
+                xmp: xmp)
         else { throw CocoaError(.fileWriteUnknown) }
         try data.write(to: url)
     }

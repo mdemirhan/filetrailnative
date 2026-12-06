@@ -1971,7 +1971,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
         .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
-        .viewerHistogram,
+        .viewerUseSavedEdits, .viewerAutoAdjust, .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerZoomTool,
         .viewerSelectArea, .viewerLiveText, .viewerNavigator, .viewerCompare, .viewerMakeSelect,

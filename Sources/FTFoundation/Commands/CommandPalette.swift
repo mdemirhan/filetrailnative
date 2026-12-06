@@ -184,7 +184,7 @@ public enum CommandPalette {
         case .quit: return .system(.quit)
         case .pageUp, .pageDown, .halfPageUp, .halfPageDown, .openSelectedItem, .saveViewerFile, .nextViewerFile,
             .previousViewerFile, .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace,
-            .viewerRawPreview,
+            .viewerRawPreview, .viewerUseSavedEdits, .viewerAutoAdjust,
             .viewerHistogram,
             .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores,
             .viewerInfo, .viewerZoomTool, .viewerSelectArea, .viewerLiveText,

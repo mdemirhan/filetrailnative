@@ -38,9 +38,10 @@ final class FolderViewPopover {
 
     /// The popover's two columns (the View, the settings of every view and Apply to Subfolders on the left, each view's
     /// options on the right) and the gap between them; its width, and the margin round its content; a setting's row
-    /// (Tab View Options' rows are this tall, the popover's a little less, as it hangs over the window).
+    /// (Tab View Options' rows are this tall, the popover's a little less, as it hangs over the window). The right
+    /// column is as wide as the Viewer's lines need, their controls being the widest.
     static let leftWidth = 376.0
-    static let rightWidth = 324.0
+    static let rightWidth = linesControlColumn + viewerLineWidth
     static let columnGap = 20.0
     static let margin = 16.0
     static let width = 2 * margin + leftWidth + columnGap + rightWidth
@@ -56,13 +57,17 @@ final class FolderViewPopover {
     /// A pop-up's width, the same for every choice so it doesn't change as one is chosen; Sort By's direction is
     /// narrower, beside its field. The popover's left column has them a little narrower.
     static let popUpWidth = 160.0
+    /// The Viewer's lines' controls: wider, so RAW Files' title, "JPEG, Then RAW · Edits, Auto", fits whole (the owner,
+    /// 2026-12-06), and the picture tools named are cut off less.
+    static let viewerLineWidth = 230.0
     static let directionWidth = 110.0
     static let leftPopUpWidth = 140.0
     static let leftDirectionWidth = 100.0
-    /// Where a view's lines' names start: under its checkbox's title; and the most lines a view has (the Viewer's
-    /// five), the room for which, as a line with a pop-up measures, the panel keeps whichever view shows.
+    /// Where a view's lines' names start: under its checkbox's title; and the most lines a view has (the Viewer's six:
+    /// Background, Sidecar Files, Read or Edit, Picture Tools, Pointer Tool and RAW Files), the room for which, as a
+    /// line with a pop-up measures, the panel keeps whichever view shows.
     static let lineIndent = 20.0
-    static let mostLines = 5.0
+    static let mostLines = 6.0
     /// Between the View's pop-up and the view the Viewer closes to.
     static let closesToGap = 16.0
 
@@ -883,13 +888,13 @@ final class FolderViewPopover {
     }
 
     /// The Viewer's lines: the background behind its pictures, how its strip shows sidecar files,
-    /// whether a text opens to be read or edited, the picture tools shown and the pointer tool. Follow is how two panes go together,
-    /// not the folder's: a tab view keeps it.
+    /// whether a text opens to be read or edited, the picture tools shown, the pointer tool and how RAW files show.
+    /// Follow is how two panes go together, not the folder's: a tab view keeps it.
     private func viewerLines(_ look: ViewerKeeps, pane: BrowserPane, kept: Bool) -> [NSView] {
         let backgrounds = PictureBackground.allCases
         let background = popUp(
             backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background) ?? 0,
-            width: Self.popUpWidth
+            width: Self.viewerLineWidth
         ) { [weak pane] index in
             pane?.setFolderViewValue(.viewer) { $0.viewer?.background = backgrounds[index] }
         }
@@ -897,13 +902,13 @@ final class FolderViewPopover {
         background.setAccessibilityLabel("Viewer Background")
         let modes = SidecarMode.allCases
         let sidecars = popUp(
-            modes.map(\.title), selected: modes.firstIndex(of: look.sidecars) ?? 0, width: Self.popUpWidth
+            modes.map(\.title), selected: modes.firstIndex(of: look.sidecars) ?? 0, width: Self.viewerLineWidth
         ) { [weak pane] index in
             pane?.setFolderViewValue(.viewer) { $0.viewer?.sidecars = modes[index] }
         }
         sidecars.setAccessibilityIdentifier("folderViewPopover.viewerSidecars")
         sidecars.setAccessibilityLabel("Viewer Sidecar Files")
-        let editing = popUp(["Read", "Edit"], selected: look.editing == true ? 1 : 0, width: Self.popUpWidth) {
+        let editing = popUp(["Read", "Edit"], selected: look.editing == true ? 1 : 0, width: Self.viewerLineWidth) {
             [weak pane] index in
             pane?.setFolderViewValue(.viewer) { $0.viewer?.editing = index == 1 }
         }
@@ -911,7 +916,7 @@ final class FolderViewPopover {
         editing.setAccessibilityLabel("Read or Edit")
         let shown = look.pictureTools ?? PictureToolsShown()
         let tools = ViewOptionsControls.pictureToolsPullDown(
-            width: Self.popUpWidth, id: "folderViewPopover.pictureTools"
+            width: Self.viewerLineWidth, id: "folderViewPopover.pictureTools"
         ) { [weak pane] tool in
             pane?.setFolderViewValue(.viewer) { keeps in
                 var next = keeps.viewer?.pictureTools ?? shown
@@ -922,7 +927,7 @@ final class FolderViewPopover {
         ViewOptionsControls.show(shown, in: tools)
         let pointers = ViewOptionsControls.pointerTools
         let pointer = popUp(
-            pointers.map(\.label), selected: pointers.firstIndex(of: shown.pointer) ?? 0, width: Self.popUpWidth
+            pointers.map(\.label), selected: pointers.firstIndex(of: shown.pointer) ?? 0, width: Self.viewerLineWidth
         ) { [weak pane] index in
             guard pointers.indices.contains(index) else { return }
             pane?.setFolderViewValue(.viewer) { keeps in
@@ -933,11 +938,20 @@ final class FolderViewPopover {
         }
         pointer.setAccessibilityIdentifier("folderViewPopover.pointerTool")
         pointer.setAccessibilityLabel("Pointer Tool")
-        for control in [background, sidecars, editing, tools, pointer] { control.isEnabled = kept }
+        let rawShown = look.rawFiles ?? RawFilesOptions()
+        let raw = ViewOptionsControls.rawFilesPullDown(width: Self.viewerLineWidth, id: "folderViewPopover.rawFiles") {
+            [weak pane] choice in
+            pane?.setFolderViewValue(.viewer) { keeps in
+                let current = keeps.viewer?.rawFiles ?? rawShown
+                keeps.viewer?.rawFiles = choice.applied(to: current)
+            }
+        }
+        ViewOptionsControls.show(rawShown, in: raw)
+        for control in [background, sidecars, editing, tools, pointer, raw] { control.isEnabled = kept }
         return [
             lineRow("Background", background, kept: kept), lineRow("Sidecar Files", sidecars, kept: kept),
             lineRow("Read or Edit", editing, kept: kept), lineRow("Picture Tools", tools, kept: kept),
-            lineRow("Pointer Tool", pointer, kept: kept),
+            lineRow("Pointer Tool", pointer, kept: kept), lineRow("RAW Files", raw, kept: kept),
         ]
     }
 

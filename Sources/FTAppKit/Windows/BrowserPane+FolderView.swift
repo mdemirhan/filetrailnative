@@ -51,9 +51,10 @@ struct SharedSettingChanges: Equatable {
     /// The Viewer's own background and sidecar choice.
     var viewerBackground: Change<PictureBackground>?
     var viewerSidecars: Change<SidecarMode>?
-    /// Read or Edit and the picture tools, the app's as chosen last.
+    /// Read or Edit, the picture tools and the RAW options, the app's as chosen last.
     var viewerEditing: Change<Bool>?
     var pictureTools: Change<PictureToolsShown>?
+    var rawFiles: Change<RawFilesOptions>?
 
     /// The value before the first change stays; one changed back to it is no change.
     private static func noted<Value: Equatable>(_ change: Change<Value>?, _ before: Value, _ after: Value)
@@ -90,6 +91,7 @@ struct SharedSettingChanges: Equatable {
             viewerEditing, before.textViewerSettings.opensForEditing, after.textViewerSettings.opensForEditing)
         pictureTools = Self.noted(
             pictureTools, before.textViewerSettings.pictureTools, after.textViewerSettings.pictureTools)
+        rawFiles = Self.noted(rawFiles, before.textViewerSettings.rawFiles, after.textViewerSettings.rawFiles)
     }
 
     /// `now` with the columns the pane changed as they were before, where they are still as it left them.
@@ -131,8 +133,8 @@ struct SharedSettingChanges: Equatable {
         return next
     }
 
-    /// `now` with the Viewer's look, Read or Edit and picture tools as they were before the pane changed them, where
-    /// they are still as the pane left them.
+    /// `now` with the Viewer's look, Read or Edit, picture tools and RAW options as they were before the pane changed
+    /// them, where they are still as the pane left them.
     func viewerPutBack(in now: AppPreferences) -> AppPreferences {
         var next = now
         if let viewerBackground, now.viewerBackground == viewerBackground.after {
@@ -146,6 +148,9 @@ struct SharedSettingChanges: Equatable {
         }
         if let pictureTools, now.textViewerSettings.pictureTools == pictureTools.after {
             next.textViewerSettings.pictureTools = pictureTools.before
+        }
+        if let rawFiles, now.textViewerSettings.rawFiles == rawFiles.after {
+            next.textViewerSettings.rawFiles = rawFiles.before
         }
         return next
     }
@@ -167,6 +172,7 @@ struct SharedSettingChanges: Equatable {
             self.viewerEditing = nil
         }
         if let pictureTools, now.textViewerSettings.pictureTools != pictureTools.after { self.pictureTools = nil }
+        if let rawFiles, now.textViewerSettings.rawFiles != rawFiles.after { self.rawFiles = nil }
     }
 
     mutating func forgetColumns() {
@@ -192,6 +198,7 @@ struct SharedSettingChanges: Equatable {
         viewerSidecars = nil
         viewerEditing = nil
         pictureTools = nil
+        rawFiles = nil
     }
 }
 
@@ -346,7 +353,8 @@ extension BrowserPane {
                     previewSidecars: preferences.previewSidecars)),
             viewer: ViewerKeeps(
                 background: preferences.viewerBackground, sidecars: preferences.viewerSidecars,
-                editing: viewerDefaults.editing, pictureTools: viewerSettings(tab.preferences).pictureTools))
+                editing: viewerDefaults.editing, pictureTools: viewerSettings(tab.preferences).pictureTools,
+                rawFiles: viewerSettings(tab.preferences).rawFiles))
     }
 
     /// Whether the folder's view keeps `setting`, so a change of it is a change of the view, unsaved until Update.
@@ -492,6 +500,7 @@ extension BrowserPane {
                         $0.viewerSidecars = sizes.viewerSidecars
                         $0.viewerEditing = sizes.viewerEditing
                         $0.pictureTools = sizes.pictureTools
+                        $0.rawFiles = sizes.rawFiles
                     }
                 }
                 let now = tab.preferences
@@ -505,6 +514,9 @@ extension BrowserPane {
                         }
                         if back.textViewerSettings.pictureTools != now.textViewerSettings.pictureTools {
                             $0.textViewerSettings.pictureTools = back.textViewerSettings.pictureTools
+                        }
+                        if back.textViewerSettings.rawFiles != now.textViewerSettings.rawFiles {
+                            $0.textViewerSettings.rawFiles = back.textViewerSettings.rawFiles
                         }
                     }
                 }
@@ -639,14 +651,15 @@ extension BrowserPane {
             if endsLook { showFolderView() }
             return
         }
-        // A folder's Viewer kept without Read or Edit or the picture tools (saved before it kept them) goes on
-        // without them where the change is of something else: the pane's own stay, and a background changed back is
-        // no change.
+        // A folder's Viewer kept without Read or Edit, the picture tools or the RAW options (saved before it kept them)
+        // goes on without them where the change is of something else: the pane's own stay, and a background changed
+        // back is no change.
         if setting == .viewer, let kept = folderView?.shown.viewer, folderView?.shown.keeps(.viewer) == true {
             if kept.editing == nil, keeps.viewer?.editing == current.viewer?.editing { keeps.viewer?.editing = nil }
             if kept.pictureTools == nil, keeps.viewer?.pictureTools == current.viewer?.pictureTools {
                 keeps.viewer?.pictureTools = nil
             }
+            if kept.rawFiles == nil, keeps.viewer?.rawFiles == current.viewer?.rawFiles { keeps.viewer?.rawFiles = nil }
         }
         changeOnScreen { $0.shown.take(setting, from: keeps) }
     }
@@ -722,8 +735,9 @@ enum FolderViewText {
         return parts.joined(separator: " \u{00B7} ")
     }
 
-    /// The Viewer's: "on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool", with Follow where a tab view
-    /// keeps it (`follows`). Three picture tools or more are counted; the pointer tool is named where there is one.
+    /// The Viewer's: "on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool · RAW Only · Edits", with Follow
+    /// where a tab view keeps it (`follows`). Three picture tools or more are counted; the pointer tool is named where
+    /// there is one, and how RAW files show where it isn't as at first.
     static func viewer(_ keeps: ViewerKeeps, follows: Bool? = nil) -> String {
         var parts = ["on \(keeps.background.title)"]
         if keeps.sidecars == .fold { parts.append("sidecars folded") }
@@ -736,6 +750,7 @@ enum FolderViewText {
                     ? "no picture tools" : on.count > 2 ? "\(on.count) picture tools" : on.joined(separator: ", "))
             if let pointer = tools.pointer.tool { parts.append(pointer.label) }
         }
+        if let raw = keeps.rawFiles, raw != RawFilesOptions() { parts.append(raw.title) }
         return parts.joined(separator: " \u{00B7} ")
     }
 

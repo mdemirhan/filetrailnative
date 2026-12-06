@@ -158,9 +158,11 @@ struct ViewerHeaderLayoutTests {
         #expect(item("Histogram")?.keyEquivalent == "h" && item("Histogram")?.keyEquivalentModifierMask == [])
         menu.delegate?.menuDidClose?(menu)
         #expect(item("Histogram")?.keyEquivalent == "")
-        // What a RAW shows is in the menu itself, under its heading, the choice checked; no Pictures submenu.
+        // What a RAW shows is in the menu itself, under its heading, the choice checked, then the two switches; no
+        // Pictures submenu.
         #expect(item("Pictures") == nil)
-        #expect(item("RAW Files Show") != nil && item("Embedded JPEG, Then RAW")?.state == .on)
+        #expect(item("RAW Files") != nil && item("Embedded JPEG, Then RAW")?.state == .on)
+        #expect(item("Use Saved Edits") != nil && item("Auto-Adjust") != nil)
         #expect(item("RAW Only")?.state == .off && item("RAW Only")?.submenu == nil)
 
         // Focus Peaking's button is the first left out as the bar narrows, before Rotate: ⌃P and the menu have it.

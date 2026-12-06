@@ -8,6 +8,9 @@ struct PictureVersions: @unchecked Sendable {
     var header: PictureHeader?
     var embedded: DecodedPicture?
     var rendered: DecodedPicture?
+    /// What a RAW's rendering applied (its saved edits, or its auto adjustment), which its part at 100% and its whole
+    /// apply too; nil for any other picture, and for a RAW not rendered yet.
+    var develop: RawDevelop?
     /// The header was read, or found not to be there: the file isn't a picture ImageIO or the RAW scan reads.
     var headerTried = false
     var embeddedTried = false
@@ -40,6 +43,7 @@ struct PictureVersions: @unchecked Sendable {
         }
         if made.renderTried, !renderTried {
             merged.rendered = made.rendered
+            merged.develop = made.develop
             merged.renderTried = true
         }
         return merged
@@ -47,6 +51,39 @@ struct PictureVersions: @unchecked Sendable {
 
     /// What it costs in memory.
     var bytes: Int { (embedded?.bytes ?? 0) + (rendered?.bytes ?? 0) }
+
+    /// What another key's versions of the same file give one asking anew: its header and a RAW's embedded JPEG, which
+    /// no adjustment changes, so only the RAW is rendered again; another picture whole, which no adjustment touches.
+    var shared: PictureVersions {
+        var shared = self
+        shared.standsIn = false
+        guard header?.isRaw == true else { return shared }
+        shared.rendered = nil
+        shared.develop = nil
+        shared.renderTried = !(header?.readsInImageIO ?? true)
+        return shared
+    }
+}
+
+/// What the loader keeps a file's pictures by: the file, by its path's bytes, and what its RAW's rendering applies, so
+/// a RAW rendered with its saved edits is never drawn where it is asked for without them, and two panes asking for the
+/// same RAW two ways each keep their own. Any other picture is the same whatever is asked; it is kept once for each
+/// way it is asked, which only two panes set apart ever do.
+struct PictureKey: Hashable, Comparable, Sendable {
+    let path: DiskPath
+    let adjustments: RawAdjustments
+
+    init(_ path: DiskPath, _ adjustments: RawAdjustments) {
+        self.path = path
+        self.adjustments = adjustments
+    }
+
+    /// By the path, then the adjustments, nothing applied first.
+    static func < (lhs: PictureKey, rhs: PictureKey) -> Bool {
+        guard lhs.path == rhs.path else { return lhs.path < rhs.path }
+        let order = RawAdjustments.every
+        return (order.firstIndex(of: lhs.adjustments) ?? 0) < (order.firstIndex(of: rhs.adjustments) ?? 0)
+    }
 }
 
 /// Runs a picture's decoding or rendering on a global dispatch queue: the viewer bounds how much runs at once itself
@@ -132,14 +169,18 @@ struct PictureWants: Equatable, Sendable {
     /// The whole made now, by a step of its own once the picture was made; otherwise only with the picture made anyway
     /// (a RAW rendered), which costs little more than that picture alone.
     var wholeNow = false
+    /// What a RAW rendered applies: its saved edits, its auto adjustment. Part of what its pictures are kept by
+    /// (`PictureKey`).
+    var adjustments = RawAdjustments.none
 
-    /// What this and `other` ask for together, made at the larger room.
+    /// What this and `other` ask for together, made at the larger room: of the same key, so with this one's
+    /// adjustments.
     func union(_ other: PictureWants) -> PictureWants {
         PictureWants(
             embedded: embedded || other.embedded, rendered: rendered || other.rendered,
             room: room.width * room.height >= other.room.width * other.room.height ? room : other.room,
             hdr: hdr || other.hdr, rendersRaw: rendersRaw || other.rendersRaw, whole: whole || other.whole,
-            wholeNow: wholeNow || other.wholeNow)
+            wholeNow: wholeNow || other.wholeNow, adjustments: adjustments)
     }
 
     /// Whether this asks for a RAW rendered.
@@ -236,14 +277,14 @@ final class PictureLoader {
     /// What says macOS is short of memory, which the slots showing pictures from here hear too.
     let pressure: MemoryPressure
 
-    /// What is kept of each file, by its path's bytes: two names that differ only in how an accent is stored are two
-    /// files, each with its own pictures (`DiskPath`).
-    private var cache: CostLimitedCache<DiskPath, PictureVersions>
+    /// What is kept of each file, by its path's bytes (two names that differ only in how an accent is stored are two
+    /// files, each with its own pictures, `DiskPath`) and what its RAW's rendering applies (`PictureKey`).
+    private var cache: CostLimitedCache<PictureKey, PictureVersions>
     /// The memory the pictures at the screen's size and the part kept of the file left may take together; what is on
     /// screen is outside it.
     private var budget: Int
     /// The files each viewer wants made, by viewer (`keep(only:for:)`).
-    private var wanted: [ObjectIdentifier: Set<DiskPath>] = [:]
+    private var wanted: [ObjectIdentifier: Set<PictureKey>] = [:]
     /// The parts at their own pixels each slot keeps, by slot: of the file it shows (an area or its whole), outside the
     /// budget, and of the file it showed before (More), counted in it, each picture once however many slots keep it.
     private var parts: [ObjectIdentifier: [HeldPart]] = [:]
@@ -252,32 +293,32 @@ final class PictureLoader {
     private var partBehindRelease: [ObjectIdentifier: () -> Void] = [:]
     /// The wholes made for a file shown and not yet taken by its slot (`takeWhole`), which takes it as it comes: on
     /// screen, outside the budget. One its slot declined (J to the embedded JPEG) goes once no slot shows the file.
-    private var wholes: [DiskPath: WholePicture] = [:]
+    private var wholes: [PictureKey: WholePicture] = [:]
     /// The files whose whole can't be made (its rules don't allow one, it adds nothing to the picture at the screen's
     /// size, or making it failed): not asked for again until the file changes on disk.
-    private var wholesRefused: Set<DiskPath> = []
+    private var wholesRefused: Set<PictureKey> = []
     /// How many times macOS said memory is very short: a whole from a step begun before the last is not kept.
     private var criticalCount = 0
     /// What was asked of a file while a step for it ran, by file: gone on to once that step ends (`finished`).
-    private var askedWhileRunning: [DiskPath: (wants: PictureWants, ahead: Bool)] = [:]
+    private var askedWhileRunning: [PictureKey: (wants: PictureWants, ahead: Bool)] = [:]
     /// Letting go of what is kept of the files stepped away from, while room is made for what is wanted more.
     private var makingRoom = false
     /// Those waiting for each file's pictures, told of each one made.
-    private var listeners: [DiskPath: [Int: (PictureVersions) -> Void]] = [:]
+    private var listeners: [PictureKey: [Int: (PictureVersions) -> Void]] = [:]
     /// Those among them that take the file's whole: a slot showing it that makes wholes (not one of several shown, not one hidden
     /// behind them, not one whose whole was let go when memory was very short). A whole is made, kept and on screen
     /// only for a file one of them shows.
-    private var wholeTakers: [DiskPath: Set<Int>] = [:]
+    private var wholeTakers: [PictureKey: Set<Int>] = [:]
     private var listenerCount = 0
     private var pending: [Job] = []
     private var running: [Job] = []
     private var jobCount = 0
-    /// The file shown, whose work goes first.
-    private var shown: DiskPath?
-    /// How many times each file was forgotten: work begun before is dropped when it ends.
-    private var forgotten: [DiskPath: Int] = [:]
+    /// The file shown, as it is asked for, whose work goes first.
+    private var shown: PictureKey?
+    /// How many times each file was forgotten, as it was asked for: work begun before is dropped when it ends.
+    private var forgotten: [PictureKey: Int] = [:]
     /// What the file shown asks for, which a job begun for it ahead of need, asking for less, goes on to.
-    private var shownWants: (path: DiskPath, wants: PictureWants)?
+    private var shownWants: (key: PictureKey, wants: PictureWants)?
     /// A RAW is being rendered, by a job or for a part at its own pixels: one at a time, as one takes near 1 GB.
     private var rendersRaw = false
     /// The parts at their own pixels waiting for the RAW rendered before them to end.
@@ -286,8 +327,8 @@ final class PictureLoader {
     private struct Job {
         let id: Int
         let path: String
-        /// `path` by its bytes, which the work is compared by.
-        var key: DiskPath { DiskPath(path) }
+        /// `path` by its bytes, with what its RAW's rendering applies, which the work is compared by.
+        var key: PictureKey { PictureKey(DiskPath(path), wants.adjustments) }
         var step: Step
         var wants: PictureWants
         var ahead: Bool
@@ -418,9 +459,10 @@ final class PictureLoader {
         return Self.bytes(of: pictures.filter { shown.contains(ObjectIdentifier($0.image)) })
     }
 
-    /// The files any viewer wants now: shown, or read ahead or behind (`keep(only:for:)`), and those a slot listens to.
-    private func isWanted(_ path: DiskPath) -> Bool {
-        listeners[path] != nil || wanted.values.contains { $0.contains(path) }
+    /// The files any viewer wants now: shown, or read ahead or behind (`keep(only:for:)`), and those a slot listens to,
+    /// as it asks for them.
+    private func isWanted(_ key: PictureKey) -> Bool {
+        listeners[key] != nil || wanted.values.contains { $0.contains(key) }
     }
 
     /// What is kept for later and the pictures at the screen's size share the budget: past it, the pictures of files no
@@ -456,13 +498,15 @@ final class PictureLoader {
     /// the same file), shared and counted once. Nil when there is none, or it was made with another version of the
     /// file.
     func takeWhole(of path: String, screen: CGImage) -> WholePicture? {
-        let key = DiskPath(path)
-        if let whole = wholes[key], whole.screen === screen {
-            wholes[key] = nil
+        let file = DiskPath(path)
+        // Made with `screen`, which only one way of asking for the file has.
+        if let key = wholes.first(where: { $0.key.path == file && $0.value.screen === screen })?.key,
+            let whole = wholes.removeValue(forKey: key)
+        {
             fitParts()
             return whole
         }
-        return heldWhole(of: key, screen: screen)
+        return heldWhole(of: file, screen: screen)
     }
 
     /// A whole of `path` a slot keeps, made with `screen`.
@@ -470,21 +514,27 @@ final class PictureLoader {
         parts.values.joined().first { $0.whole?.screen === screen && DiskPath($0.path) == path }?.whole
     }
 
-    /// Whether the whole of `path` can't be made, for as long as the file is as it is.
-    func wholeRefused(of path: String) -> Bool { wholesRefused.contains(DiskPath(path)) }
+    /// Whether the whole of `path`, asked for with `adjustments`, can't be made, for as long as the file is as it is.
+    func wholeRefused(of path: String, adjustments: RawAdjustments) -> Bool {
+        wholesRefused.contains(PictureKey(DiskPath(path), adjustments))
+    }
 
-    /// Whether a whole of `path` may still come: one is kept, or work for the file waits or runs, after which the
-    /// whole asked for now is made (`finished`).
-    func wholeComing(of path: String) -> Bool {
-        let key = DiskPath(path)
+    /// Whether a whole of `path`, asked for with `adjustments`, may still come: one is kept, or work for the file
+    /// waits or runs, after which the whole asked for now is made (`finished`).
+    func wholeComing(of path: String, adjustments: RawAdjustments) -> Bool {
+        let key = PictureKey(DiskPath(path), adjustments)
         return wholes[key] != nil || pending.contains { $0.key == key } || running.contains { $0.key == key }
     }
 
-    /// The whole kept of `path`, for a test.
-    func keptWhole(of path: String) -> WholePicture? { wholes[DiskPath(path)] }
+    /// The whole kept of `path` asked for with `adjustments`, for a test.
+    func keptWhole(of path: String, adjustments: RawAdjustments = .none) -> WholePicture? {
+        wholes[PictureKey(DiskPath(path), adjustments)]
+    }
 
-    /// What is kept of `path` now.
-    func versions(of path: String) -> PictureVersions? { cache.peek(DiskPath(path)) }
+    /// What is kept of `path`, asked for with `adjustments`, now.
+    func versions(of path: String, adjustments: RawAdjustments = .none) -> PictureVersions? {
+        cache.peek(PictureKey(DiskPath(path), adjustments))
+    }
 
     /// The bytes the pictures kept take.
     var memoryUsed: Int { cache.totalCost }
@@ -495,19 +545,25 @@ final class PictureLoader {
     /// The paths with work waiting, for a test.
     var waitingPaths: [String] { pending.map(\.path) }
 
-    /// How many listen for `path`'s pictures, for a test.
-    func listenerCount(of path: String) -> Int { listeners[DiskPath(path)]?.count ?? 0 }
+    /// How many listen for `path`'s pictures, however they are asked for, for a test.
+    func listenerCount(of path: String) -> Int {
+        let file = DiskPath(path)
+        return listeners.filter { $0.key.path == file }.reduce(0) { $0 + $1.value.count }
+    }
 
     /// Asks for `path`'s pictures as `wants` says, `ahead` of need or for the file shown; `onChange` hears of each one
     /// made, and at once of what is kept already, until the returned number is given to `stopListening`, taking the
     /// file's whole where `takesWholes` (`takesWholes(_:_:token:)`). A file whose date isn't `modified` any more is read
-    /// again.
+    /// again. A RAW asked for with other adjustments than it was kept with is rendered again for them, from its
+    /// header and embedded JPEG kept the other way, which no adjustment changes; what it rendered the other way is never
+    /// handed out for this way (a slot whose switches were turned keeps drawing its own picture meanwhile,
+    /// `PictureSlot.rawFilesChanged`).
     @discardableResult
     func load(
         _ path: String, wants: PictureWants, modified: Date? = nil, ahead: Bool, takesWholes: Bool = true,
         onChange: ((PictureVersions) -> Void)? = nil
     ) -> Int? {
-        let key = DiskPath(path)
+        let key = PictureKey(DiskPath(path), wants.adjustments)
         // What the file shown asks for now (J may ask for the other kind), which its work begun ahead goes on to.
         if !ahead { shownWants = (key, wants) }
         if !ahead, shown != key {
@@ -535,8 +591,12 @@ final class PictureLoader {
                     standIn = kept
                     standIn?.standsIn = true
                 }
-                forget(path)
+                // Changed on disk, every way it was asked for goes; made for a smaller room, only this way.
+                if changed { forget(path) } else { forget(key) }
             }
+        } else if let other = keptOtherwise(key, modified: modified, room: wants.room) {
+            // Kept for another way of asking: what no adjustment changes is taken, so only the RAW is rendered again.
+            cache.write(other.shared, for: key)
         }
         var token: Int?
         if let onChange {
@@ -544,18 +604,29 @@ final class PictureLoader {
             token = listenerCount
             listeners[key, default: [:]][listenerCount] = onChange
             if takesWholes { wholeTakers[key, default: []].insert(listenerCount) }
-            if let kept = cache.peek(key) ?? standIn { onChange(kept) }
+            if let kept = standIn ?? cache.peek(key) { onChange(kept) }
         }
         schedule(path, wants: wants, ahead: ahead)
         return token
     }
 
+    /// What is kept of `key`'s file for another way of asking for it, of the file as it is and made for this room or
+    /// a larger one, its header read: one with its embedded JPEG read too first, as it gives the most.
+    private func keptOtherwise(_ key: PictureKey, modified: Date?, room: CGSize) -> PictureVersions? {
+        let kept = RawAdjustments.every.filter { $0 != key.adjustments }.compactMap { adjustments -> PictureVersions? in
+            guard let kept = cache.peek(PictureKey(key.path, adjustments)), kept.headerTried else { return nil }
+            if modified != nil, kept.modified != nil, modified != kept.modified { return nil }
+            if kept.header != nil, kept.longestSide < Self.longestSide(kept.header, room: room) { return nil }
+            return kept
+        }
+        return kept.first { $0.embeddedTried } ?? kept.first
+    }
+
     func stopListening(_ path: String, _ token: Int?) {
-        guard let token else { return }
-        let key = DiskPath(path)
+        guard let token, let key = listeners.first(where: { $0.value[token] != nil })?.key else { return }
         listeners[key]?[token] = nil
         if listeners[key]?.isEmpty == true { listeners[key] = nil }
-        takesWholes(false, path, token: token)
+        takesWholes(false, key, token: token)
     }
 
     /// Whether the slot listening with `token` takes the whole of `path`: one hidden behind several shown, or whose
@@ -563,7 +634,15 @@ final class PictureLoader {
     /// made of its whole goes: no one would take it.
     func takesWholes(_ takes: Bool, _ path: String, token: Int?) {
         guard let token else { return }
-        let key = DiskPath(path)
+        let file = DiskPath(path)
+        guard
+            let key = (listeners.first { $0.key.path == file && $0.value[token] != nil }?.key)
+                ?? (wholeTakers.first { $0.key.path == file && $0.value.contains(token) }?.key)
+        else { return }
+        takesWholes(takes, key, token: token)
+    }
+
+    private func takesWholes(_ takes: Bool, _ key: PictureKey, token: Int) {
         if takes {
             guard listeners[key]?[token] != nil else { return }
             wholeTakers[key, default: []].insert(token)
@@ -576,15 +655,15 @@ final class PictureLoader {
         if wholes.removeValue(forKey: key) != nil { fitParts() }
     }
 
-    /// Whether a slot that takes wholes shows `path`.
-    private func takesWholes(_ path: DiskPath) -> Bool { wholeTakers[path]?.isEmpty == false }
+    /// Whether a slot that takes wholes shows `key`.
+    private func takesWholes(_ key: PictureKey) -> Bool { wholeTakers[key]?.isEmpty == false }
 
-    /// Takes back the work not begun for every file but `paths`, those `viewer` wants now: the files left behind by
-    /// a step. The loader is every viewer's, so what another viewer wants stays; an empty set gives up all of
-    /// `viewer`'s.
-    func keep(only paths: [String], for viewer: ObjectIdentifier) {
-        wanted[viewer] = paths.isEmpty ? nil : Set(paths.lazy.map(DiskPath.init))
-        let all = wanted.values.reduce(into: Set<DiskPath>()) { $0.formUnion($1) }
+    /// Takes back the work not begun for every file but `paths`, those `viewer` wants now, asked for with
+    /// `adjustments`: the files left behind by a step. The loader is every viewer's, so what another viewer wants
+    /// stays; an empty set gives up all of `viewer`'s.
+    func keep(only paths: [String], adjustments: RawAdjustments = .none, for viewer: ObjectIdentifier) {
+        wanted[viewer] = paths.isEmpty ? nil : Set(paths.lazy.map { PictureKey(DiskPath($0), adjustments) })
+        let all = wanted.values.reduce(into: Set<PictureKey>()) { $0.formUnion($1) }
         pending.removeAll { !all.contains($0.key) }
         askedWhileRunning = askedWhileRunning.filter { all.contains($0.key) }
         // The file shown, which no viewer listens for or wants any more (a viewer closed before its RAW was rendered,
@@ -603,37 +682,64 @@ final class PictureLoader {
         pump()
     }
 
-    /// `old` was moved or renamed to `new`: what is kept of it goes with it, and its work not begun is taken back,
-    /// to be asked for again by its new name.
+    /// `old` was moved or renamed to `new`: what is kept of it, however it was asked for, goes with it, and its work
+    /// not begun is taken back, to be asked for again by its new name.
     func move(_ old: String, to new: String) {
         let (old, new) = (DiskPath(old), DiskPath(new))
-        // Known by its old name: what was kept by the new one, of a file that was there before, is not this one's. Not
-        // known (moved already, for another slot that showed it): what the new name has stays. Nothing more is kept, so
-        // nothing has to make room.
-        let known = cache.peek(old) != nil || wholes[old] != nil || wholesRefused.contains(old)
-        if let kept = cache.peek(old) {
-            cache.remove(old)
-            cache.write(kept, for: new)
+        for adjustments in RawAdjustments.every {
+            let (from, to) = (PictureKey(old, adjustments), PictureKey(new, adjustments))
+            // Known by its old name: what was kept by the new one, of a file that was there before, is not this one's.
+            // Not known (moved already, for another slot that showed it): what the new name has stays. Nothing more is
+            // kept, so nothing has to make room.
+            let known = cache.peek(from) != nil || wholes[from] != nil || wholesRefused.contains(from)
+            if let kept = cache.peek(from) {
+                cache.remove(from)
+                cache.write(kept, for: to)
+            }
+            if known {
+                wholes[to] = wholes.removeValue(forKey: from)
+                if wholesRefused.remove(from) != nil { wholesRefused.insert(to) } else { wholesRefused.remove(to) }
+                askedWhileRunning[to] = nil
+            }
+            askedWhileRunning[from] = nil
         }
-        if known {
-            wholes[new] = wholes.removeValue(forKey: old)
-            if wholesRefused.remove(old) != nil { wholesRefused.insert(new) } else { wholesRefused.remove(new) }
-            askedWhileRunning[new] = nil
-        }
-        askedWhileRunning[old] = nil
-        pending.removeAll { $0.key == old }
+        pending.removeAll { $0.key.path == old }
     }
 
-    /// Forgets what is kept of `path`, which changed on disk.
+    /// Forgets what is kept of `path`, however it was asked for: it changed on disk, or its sidecars did.
     func forget(_ path: String) {
-        let key = DiskPath(path)
+        for adjustments in RawAdjustments.every { forget(PictureKey(DiskPath(path), adjustments)) }
+    }
+
+    /// Forgets what is kept of `path` as it is rendered with its saved edits: they changed (`PictureSlot`'s look
+    /// for them again), and what doesn't apply them stays.
+    func forgetSavedEdits(of path: String) {
+        for adjustments in RawAdjustments.every where adjustments.savedEdits {
+            forget(PictureKey(DiskPath(path), adjustments))
+        }
+    }
+
+    /// Forgets what is kept of `key`, and drops the work begun for it when it ends. Work waiting for it that a slot
+    /// still listens for is asked for again from the start, all it asked together, its whole aside, as work running
+    /// for it is once it ends (`finished`): another pane asking for the file this way isn't left waiting. It begins on
+    /// the main actor's next turn, not now, so what the caller asks next in this one (`load`, a slot asking for the file
+    /// again) joins it first, the larger room among it.
+    private func forget(_ key: PictureKey) {
         cache.remove(key)
         wholes[key] = nil
         wholesRefused.remove(key)
         askedWhileRunning[key] = nil
+        let waiting = listeners[key] == nil ? [] : pending.filter { $0.key == key }
         pending.removeAll { $0.key == key }
         forgotten[key, default: 0] += 1
+        if let first = waiting.first {
+            var wants = waiting.dropFirst().reduce(first.wants) { $0.union($1.wants) }
+            wants.whole = false
+            wants.wholeNow = false
+            schedule(first.path, wants: wants, ahead: waiting.allSatisfy(\.ahead), starts: false)
+        }
         fitParts()
+        if !waiting.isEmpty { Task { [weak self] in self?.pump() } }
     }
 
     /// Lets go of every picture kept.
@@ -658,7 +764,7 @@ final class PictureLoader {
     /// Adds the step `path` wants next, if any, and starts what may start, unless `starts` is false (the caller does
     /// once it has told the file's slots).
     private func schedule(_ path: String, wants: PictureWants, ahead: Bool, starts: Bool = true) {
-        let key = DiskPath(path)
+        let key = PictureKey(DiskPath(path), wants.adjustments)
         let kept = cache.peek(key)
         let step: Step?
         let isRaw = kept?.header?.isRaw
@@ -702,13 +808,13 @@ final class PictureLoader {
     /// slot showing it, which its rules allow and adds to the picture made, with none kept for that picture here or by
     /// a slot (which the slot asking shares, `takeWhole`), and not refused before (a whole that can't be made is
     /// refused here, so it isn't asked for again).
-    private func wantsWholeStep(_ path: DiskPath, wants: PictureWants, kept: PictureVersions) -> Bool {
-        guard wants.wholeNow, wants.whole, takesWholes(path), let header = kept.header,
-            let screen = kept.rendered?.image, !wholesRefused.contains(path)
+    private func wantsWholeStep(_ key: PictureKey, wants: PictureWants, kept: PictureVersions) -> Bool {
+        guard wants.wholeNow, wants.whole, takesWholes(key), let header = kept.header,
+            let screen = kept.rendered?.image, !wholesRefused.contains(key)
         else { return false }
-        if wholes[path]?.screen === screen || heldWhole(of: path, screen: screen) != nil { return false }
+        if wholes[key]?.screen === screen || heldWhole(of: key.path, screen: screen) != nil { return false }
         guard wholeAsk.allows(header, hdr: wants.hdr, longestSide: kept.longestSide) else {
-            wholesRefused.insert(path)
+            wholesRefused.insert(key)
             return false
         }
         return true
@@ -739,7 +845,7 @@ final class PictureLoader {
     /// asked for, is made as fast as the file shown, so a step lands on it made; the rest at a lower priority.
     private func pump() {
         // Files whose whole was refused as its step began: their slots are told after, as one may ask for more at once.
-        var refusedAtStart: [DiskPath] = []
+        var refusedAtStart: [PictureKey] = []
         defer {
             for path in refusedAtStart {
                 guard let kept = cache.peek(path) else { continue }
@@ -757,7 +863,7 @@ final class PictureLoader {
             // than making nothing.
             if next.step != .first, !kept.headerTried {
                 next.step = .first
-                if let shownWants, shownWants.path == next.key { next.wants = next.wants.union(shownWants.wants) }
+                if let shownWants, shownWants.key == next.key { next.wants = next.wants.union(shownWants.wants) }
             }
             let whole = wholeAsk(for: next, kept: kept)
             // A whole step whose whole is refused as it begins has nothing to do. That is rare (its rules were weighed as
@@ -811,8 +917,8 @@ final class PictureLoader {
 
     /// The file shown is a RAW whose rendering it asks for and hasn't had: work ahead doesn't take its turn.
     private var shownAwaitsRendering: Bool {
-        guard let shownWants, shownWants.path == shown, shownWants.wants.rendersARaw else { return false }
-        guard let kept = cache.peek(shownWants.path), kept.headerTried else { return true }
+        guard let shownWants, shownWants.key == shown, shownWants.wants.rendersARaw else { return false }
+        guard let kept = cache.peek(shownWants.key), kept.headerTried else { return true }
         return kept.header?.isRaw == true && kept.header?.readsInImageIO == true && !kept.renderTried
     }
 
@@ -858,7 +964,7 @@ final class PictureLoader {
                 var begun = job.wants
                 begun.whole = false
                 begun.wholeNow = false
-                var wants = shownWants?.path == key ? shownWants!.wants.union(begun) : begun
+                var wants = shownWants?.key == key ? shownWants!.wants.union(begun) : begun
                 if let asked { wants = wants.union(asked.wants) }
                 schedule(job.path, wants: wants, ahead: job.ahead && shown != key && (asked?.ahead ?? true))
             } else {
@@ -875,7 +981,7 @@ final class PictureLoader {
         // shown asks, if it is that, and with what was asked while this ran. Asked for before the file's slots hear of
         // this step, so one asking whether its whole is still coming is told so (`wholeComing`), and begun after they
         // have, so one that forgets the file then (changed on disk) takes the step back before it begins.
-        var wants = shownWants?.path == key ? shownWants!.wants.union(job.wants) : job.wants
+        var wants = shownWants?.key == key ? shownWants!.wants.union(job.wants) : job.wants
         var stillAhead = ahead
         if let asked = askedWhileRunning.removeValue(forKey: key) {
             wants = wants.union(asked.wants)
@@ -883,8 +989,8 @@ final class PictureLoader {
         }
         // Begun before memory was very short: the whole it was asked for is asked no more.
         if job.criticalAtStart != criticalCount {
-            wants.whole = shownWants?.path == key && shownWants!.wants.whole
-            wants.wholeNow = shownWants?.path == key && shownWants!.wants.wholeNow
+            wants.whole = shownWants?.key == key && shownWants!.wants.whole
+            wants.wholeNow = shownWants?.key == key && shownWants!.wants.wholeNow
         }
         if (job.step == .first && wants.rendered && made.header != nil) || wants.wholeNow {
             schedule(job.path, wants: wants, ahead: stillAhead, starts: false)
@@ -945,24 +1051,36 @@ final class PictureLoader {
                 if !header.readsInImageIO { made.renderTried = true }
             } else if wants.decodesAPicture, !made.renderTried {
                 made.rendered = PictureReader.rendered(
-                    url, header: header, longestSide: made.longestSide, hdr: wants.hdr)
+                    url, header: header, longestSide: made.longestSide, hdr: wants.hdr, develop: .plain)
                 made.renderTried = true
             }
         case .render:
             guard let header = made.header else { return PictureMade(made, refused: job.whole != nil) }
-            if let ask = job.whole, ask.allows(header, hdr: wants.hdr, longestSide: made.longestSide) {
+            // What the rendering applies: the saved edits, read now, rendered with the picture; Auto-Adjust's
+            // adjustment is worked out from the picture rendered at the screen's size, so a whole asked for with it is
+            // made by a step of its own after, with the adjustment found.
+            let edits = RawDevelop.savedEdits(ofPicture: job.path, for: wants.adjustments)
+            let analyzes = edits == nil && wants.adjustments.autoAdjust
+            if !analyzes, let ask = job.whole, ask.allows(header, hdr: wants.hdr, longestSide: made.longestSide) {
+                let develop = RawDevelop(edits: edits, auto: nil)
                 let both = PictureReader.renderedWithWhole(
-                    url, header: header, longestSide: made.longestSide, hdr: wants.hdr)
+                    url, header: header, longestSide: made.longestSide, hdr: wants.hdr, develop: develop)
                 made.rendered = both?.rendered
+                made.develop = develop
                 made.renderTried = true
                 guard let picture = both?.whole, let screen = made.rendered?.image else {
                     return PictureMade(made, refused: true)
                 }
                 return PictureMade(made, whole: WholePicture(picture: picture, screen: screen))
             }
-            made.rendered = PictureReader.rendered(url, header: header, longestSide: made.longestSide, hdr: wants.hdr)
+            let developed = PictureReader.developed(
+                url, header: header, longestSide: made.longestSide, hdr: wants.hdr, edits: edits,
+                autoAdjust: wants.adjustments.autoAdjust)
+            made.rendered = developed.picture
+            made.develop = developed.develop
             made.renderTried = true
-            return PictureMade(made, refused: job.whole != nil)
+            // Auto-adjusted, the whole asked for comes by its own step, not refused.
+            return PictureMade(made, refused: !analyzes && job.whole != nil)
         case .whole:
             guard let ask = job.whole else { return PictureMade(made) }
             return wholeMade(ask, url: url, made: made, hdr: wants.hdr)
@@ -977,7 +1095,7 @@ final class PictureLoader {
     ) -> PictureMade {
         guard let header = made.header, let screen = made.rendered?.image,
             ask.allows(header, hdr: hdr, longestSide: made.longestSide),
-            let picture = PictureReader.whole(url, header: header, hdr: hdr)
+            let picture = PictureReader.whole(url, header: header, hdr: hdr, develop: made.develop ?? .plain)
         else { return PictureMade(made, refused: true) }
         return PictureMade(made, whole: WholePicture(picture: picture, screen: screen))
     }

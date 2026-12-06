@@ -129,12 +129,13 @@ struct PictureAreaCopyTests {
         #expect(header.pixelSize == CGSize(width: 200, height: 400))
         let top = try #require(
             PictureAreaCopy.image(
-                url, header: header, upright: CGRect(x: 20, y: 20, width: 160, height: 160), rotation: PictureRotation()
-            ))
+                url, header: header, upright: CGRect(x: 20, y: 20, width: 160, height: 160),
+                rotation: PictureRotation(),
+                develop: .plain))
         let bottom = try #require(
             PictureAreaCopy.image(
                 url, header: header, upright: CGRect(x: 20, y: 220, width: 160, height: 160),
-                rotation: PictureRotation()))
+                rotation: PictureRotation(), develop: .plain))
         #expect(top.width == 160 && top.height == 160)
         let red = try redAndBlue(top, x: 80, y: 80)
         let blue = try redAndBlue(bottom, x: 80, y: 80)
@@ -163,7 +164,7 @@ struct PictureAreaCopyTests {
             let part = try #require(
                 PictureAreaCopy.image(
                     url, header: header, upright: CGRect(x: 10, y: 10, width: 180, height: 80),
-                    rotation: PictureRotation()),
+                    rotation: PictureRotation(), develop: .plain),
                 "\(url.lastPathComponent)")
             let png = try #require(PictureAreaCopy.clipboardPNG(part), "\(url.lastPathComponent)")
             let read = try #require(
@@ -219,7 +220,8 @@ struct PictureAreaCopyTests {
         let header = try #require(PictureReader.header(url, path: url.path))
         let part = try #require(
             PictureAreaCopy.image(
-                url, header: header, upright: CGRect(x: 10, y: 5, width: 20, height: 10), rotation: PictureRotation()))
+                url, header: header, upright: CGRect(x: 10, y: 5, width: 20, height: 10), rotation: PictureRotation(),
+                develop: .plain))
         #expect(part.width == 20 && part.height == 10 && part.colorSpace?.model == .indexed)
         // Its PNG reads back with its pixels.
         let png = try #require(PictureAreaCopy.clipboardPNG(part))
@@ -246,12 +248,14 @@ struct PictureAreaCopyTests {
         #expect(CGImageDestinationFinalize(destination))
         let header = try #require(PictureReader.header(url, path: url.path))
         let rect = CGRect(x: 2, y: 1, width: 4, height: 3)
-        let part = try #require(PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation()))
+        let part = try #require(
+            PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: .plain))
         #expect(part.colorSpace?.name == CGColorSpace.sRGB)
         let wanted = try #require(whole.cropping(to: rect))
         #expect(try pixels(part) == pixels(wanted))
         let turned = try #require(
-            PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(quarters: 1)))
+            PictureAreaCopy.image(
+                url, header: header, upright: rect, rotation: PictureRotation(quarters: 1), develop: .plain))
         #expect(turned.width == 3 && turned.height == 4)
         let cropped = try #require(whole.cropping(to: rect))
         let expected = try #require(PictureTurn.turned(cropped, orientation: 6))

@@ -728,6 +728,11 @@ extension HelpContent {
                                 "The camera’s JPEG shows at once, then the RAW; {viewerRawPreview} switches between them."
                         ),
                         HelpRow(
+                            label: "RAW edits",
+                            description:
+                                "Use Saved Edits shows a RAW with its Lightroom or Capture One edits; Auto-Adjust adjusts the rest. In the Picture menu."
+                        ),
+                        HelpRow(
                             label: "Filmstrip",
                             description: "{viewerFilmstrip} shows the folder’s files in a strip under the picture."),
                     ]
@@ -1241,6 +1246,12 @@ extension HelpContent {
         HelpShortcutItem(
             group: .photos, .command(.viewerRawPreview),
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerUseSavedEdits),
+            "Show RAWs with the edits Lightroom or Capture One saved for them, in this pane"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerAutoAdjust),
+            "Adjust the RAWs that have no saved edits automatically, in this pane"),
         HelpShortcutItem(
             group: .photos, .command(.viewerHistogram), "Show or hide the histogram over the picture in the viewer"),
         HelpShortcutItem(
