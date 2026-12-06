@@ -658,7 +658,9 @@ final class ViewerImageView: NSScrollView {
     private func viewChanged() {
         onViewChange()
         settleSoon()
-        pointerPlaceChanged()
+        // Not while the mouse is down (a drag moving the picture, the loupe following the pointer): set again then, the
+        // place would put the open hand back over the closed one at every step; the mouse let go sets it again.
+        if !canvas.isPressed { pointerPlaceChanged() }
         let now = view
         defer { lastView = now }
         // The person's change: told with how it was just before, so what follows it can tell a move from a zoom. A key's
@@ -928,6 +930,8 @@ private final class PictureCanvas: NSView {
     var detailImage: CGImage? { detailLayer.contents.map { $0 as! CGImage } }
     private var pressedAt: NSPoint?
     private var dragged = false
+    /// Whether the mouse is down on the picture now.
+    var isPressed: Bool { pressedAt != nil }
     /// The animation playing, which stops once told.
     private var animation: AnimationFlag?
 
@@ -1115,11 +1119,15 @@ private final class PictureCanvas: NSView {
 
     override func mouseUp(with event: NSEvent) {
         let wasHeld = holding
+        let wasDragged = dragged
         defer {
             pressedAt = nil
             dragged = false
             endHold()
             window?.invalidateCursorRects(for: self)
+            // A picture with no pointer of its own (Live Text's) has no place to put the drag's closed hand away: the
+            // arrow, until VisionKit sets its own at the next move.
+            if wasDragged, cursor() == nil { NSCursor.arrow.set() }
         }
         // Let go after a hold: fitted again, and no click.
         guard !wasHeld, pressedAt != nil, !dragged else { return }

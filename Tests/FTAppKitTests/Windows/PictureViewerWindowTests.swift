@@ -1055,8 +1055,9 @@ extension ExplorerWindowlessTests {
         }
 
         // The hand is over the picture alone, never the room around it: a portrait picture fitted leaves its sides to
-        // the arrow; zoomed past the pane it covers the pane; fitted again, its sides are the arrow's again, as the
-        // pointer's places follow the zoom.
+        // the arrow, though AppKit gives the picture's view the whole room as its visible rect; zoomed past the pane it
+        // covers the pane; fitted again, its sides are the arrow's again. This checks the place as AppKit would be given
+        // it at each zoom, not that AppKit is told to set it again, which no check here shows.
         @Test func theHandIsOverThePictureAlone() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1751,6 +1752,16 @@ extension ExplorerWindowlessTests {
             }
             try await zoomedAndRested("a.gif")
             #expect(slot.header?.frames == 2)
+            // Live Text chosen over an animation, where it can't show: the picture's open hand, as with no tool.
+            if PictureTextReader.isSupported {
+                #expect(viewer.runPictureCommand(.viewerLiveText) == false)
+                var tools = viewer.settings
+                tools.pictureTools.pointer = .liveText
+                viewer.settings = tools
+                #expect(slot.imageView.pointerTool == PointerTool.none && slot.imageView.cursor === NSCursor.openHand)
+                tools.pictureTools.pointer = .none
+                viewer.settings = tools
+            }
             #expect(slot.partsBegun == 0 && slot.imageView.detailRect == nil, "\(slot.partsBegun) parts")
             try arrow(right: true, in: tab)
             try await zoomedAndRested("b.jpg")
